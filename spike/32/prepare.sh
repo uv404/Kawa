@@ -17,4 +17,4 @@ echo "e935ea2d4633495b5e9ab7bc66bcd982806329c0ee9ecbafc1ac9596a3b34cdb  $out/dl/
 (cd "$app" && unzip -q "$out/dl/electron.zip")
 chs="$out/home/.t3/tools/chrome-headless-shell/win64/158.0.8127.88"; mkdir -p "$chs"; (cd "$chs" && unzip -q "$out/dl/chs.zip" && mv chrome-headless-shell-win64/* . && rmdir chrome-headless-shell-win64)
 echo '{"name":"dep-plugin","version":"1.0.0","private":true,"dependencies":{"ms":"2.1.3"},"devDependencies":{"is-number":"7.0.0"}}' > "$out/npmfixture/package.json"
-cp "$here/run.ps1" "$out/"; echo "Copy $out to %TEMP%\\t3spike on the target, then run run.ps1"
+cp "$here/run.ps1" "$out/"; rm -rf "$out/dl"; echo "Zip $out, unzip anywhere on the target, run run.ps1"
