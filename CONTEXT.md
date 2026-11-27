@@ -29,8 +29,26 @@ A place where a plugin adds something that is not a view: tool-call display, com
 _Avoid_: extension point, hook (for UI)
 
 **Connector**:
-One external API that plugins use: a shared definition (base URL, auth method, and a skill holding what the agent learned about the API) plus each user's own credential. The API is explored once; later users only add their credential.
+An external system a plugin uses. An **API connector** is a shared definition (base URL, auth method, and a skill holding what the agent learned about the API) plus each user's own credential; the API is explored once, later users only add their credential. An **MCP connector** names a server from the MCP server list.
 _Avoid_: integration, API plugin
+
+**MCP server list**:
+The one list of MCP servers that Claude Code and Tonicode share, stored in Claude Code's own config and managed from Tonicode's Settings.
+_Avoid_: MCP config, MCP registry
+
+**Pin**:
+Adding a view from chat to another placement so it stays. Only views can be pinned; pinning a draft keeps it. A one-off `html_render` picture is made live (turned into a draft view) first.
+_Avoid_: save, bookmark
+
+**Skill scope**:
+Where a Claude Code skill lives: **user** (`~/.claude/skills`, yours in every project) or **project** (`<repo>/.claude/skills`, shared through git). Claude Code finds and loads both; plugins install skills to user scope only.
+
+**Plugin workflow**:
+A workflow (T3 Code's durable workflow engine) shipped by a plugin, for work longer than an agent tool's time limit. Plugin server code can start runs and signal them.
+_Avoid_: job, background task
+
+**Plugin storage**:
+Key-value data plus a files folder that a plugin keeps at plugin, project or thread scope. Never exported; thread-scope data is deleted with its thread.
 
 **Safe mode**:
 Starting Tonicode with every plugin turned off, so a broken plugin can be disabled or removed.
