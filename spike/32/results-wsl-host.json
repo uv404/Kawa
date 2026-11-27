@@ -1,0 +1,108 @@
+{
+  "esbuild-native": {
+    "ok": false,
+    "error": "Error: The service was stopped: spawn C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\Programs\\T3 Code (Beta)\\resources\\server.asar\\node_modules\\@esbuild\\win32-x64\\esbuild.exe ENOENT\n    at C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\Programs\\T3 Code (Beta)\\resources\\server.asar\\node_modules\\esbuild\\lib\\main.js:1234:34\n    at responseCallbacks.<computed> (C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\Programs\\T3 Code (Beta)\\resources\\server.asar\\node_modules\\esbuild\\lib\\main.js:886:9)\n    at ChildProcess.afterClose (C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\Programs\\T3 Code (Beta)\\resources\\server.asar\\node_modules\\esbuild\\lib\\main.js:877:28)\n    at ChildProcess.emit (node:events:514:28)\n    at ChildProcess._handle.onexit (node:internal/child_process:322:12)\n    at onErrorNT (node:internal/child_process:554:16)\n    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)",
+    "ms": 31
+  },
+  "esbuild-wasm": {
+    "ok": false,
+    "error": "Error: The service was stopped\n    at C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\Programs\\T3 Code (Beta)\\resources\\server.asar\\node_modules\\esbuild-wasm\\lib\\main.js:1220:34\n    at responseCallbacks.<computed> (C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\Programs\\T3 Code (Beta)\\resources\\server.asar\\node_modules\\esbuild-wasm\\lib\\main.js:874:9)\n    at Socket.afterClose (C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\Programs\\T3 Code (Beta)\\resources\\server.asar\\node_modules\\esbuild-wasm\\lib\\main.js:865:28)\n    at Socket.emit (node:events:526:24)\n    at endReadableNT (node:internal/streams/readable:1783:12)\n    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)",
+    "ms": 399
+  },
+  "esbuild-native-fixed": {
+    "ok": true,
+    "ms": 62,
+    "version": "0.28.2",
+    "bin": "C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\Programs\\T3 Code (Beta)\\resources\\server.asar.unpacked\\node_modules\\@esbuild\\win32-x64\\esbuild.exe",
+    "bytes": 367,
+    "warmBuildMs": 5
+  },
+  "esbuild-wasm-unpacked": {
+    "ok": true,
+    "ms": 823,
+    "version": "0.27.7",
+    "from": "C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\Programs\\T3 Code (Beta)\\resources\\server.asar.unpacked\\node_modules\\esbuild-wasm\\lib\\main.js",
+    "bytes": 367
+  },
+  "tailwind-oxide": {
+    "ok": true,
+    "ms": 203,
+    "oxideAddon": "C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\Programs\\T3 Code (Beta)\\resources\\server.asar\\node_modules\\@tailwindcss\\oxide-win32-x64-msvc\\tailwindcss-oxide.win32-x64-msvc.node",
+    "candidates": 21,
+    "cssBytes": 79110,
+    "hasEmerald": true
+  },
+  "worker-from-asar": {
+    "ok": true,
+    "ms": 71,
+    "message": {
+      "hello": "asar",
+      "url": "file:///C:/Users/UV/AppData/Local/Temp/t3spike/Programs/T3%20Code%20(Beta)/resources/server.asar/apps/server/dist/worker.mjs",
+      "esbuildResolvable": true
+    }
+  },
+  "worker-from-plugin-folder": {
+    "ok": true,
+    "ms": 34,
+    "message": {
+      "hello": "plugin",
+      "cwd": "C:\\",
+      "heap": 4307164
+    }
+  },
+  "http-serve-from-asar": {
+    "ok": true,
+    "ms": 35,
+    "port": 53923,
+    "servedAppShell": true
+  },
+  "chrome-headless-shell": {
+    "ok": true,
+    "ms": 1637,
+    "version": "158.0.8127.88",
+    "title": "spike-shell-js-ran",
+    "screenshot": "C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\work\\chs.png"
+  },
+  "edge": {
+    "ok": true,
+    "ms": 5292,
+    "version": "134.0.3124.83",
+    "title": "spike-shell-js-ran",
+    "screenshot": "C:\\Users\\UV\\AppData\\Local\\Temp\\t3spike\\work\\edge.png"
+  },
+  "whereNpm": [
+    "C:\\Users\\UV\\AppData\\Roaming\\npm\\npm.cmd",
+    "C:\\nvm4w\\nodejs\\npm.cmd"
+  ],
+  "npm-bare-no-shell": {
+    "ok": false,
+    "error": "Error: spawn npm ENOENT\n    at ChildProcess._handle.onexit (node:internal/child_process:316:19)\n    at onErrorNT (node:internal/child_process:554:16)\n    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)",
+    "ms": 9
+  },
+  "npm-cmd-no-shell": {
+    "ok": false,
+    "error": "Error: spawn EINVAL\n    at ChildProcess.spawn (node:internal/child_process:487:11)\n    at spawn (node:child_process:813:9)\n    at file:///C:/Users/UV/AppData/Local/Temp/t3spike/Programs/T3%20Code%20(Beta)/resources/server.asar/apps/server/dist/probe.mjs:135:17\n    at new Promise (<anonymous>)\n    at file:///C:/Users/UV/AppData/Local/Temp/t3spike/Programs/T3%20Code%20(Beta)/resources/server.asar/apps/server/dist/probe.mjs:130:59\n    at t (file:///C:/Users/UV/AppData/Local/Temp/t3spike/Programs/T3%20Code%20(Beta)/resources/server.asar/apps/server/dist/probe.mjs:17:86)\n    at runNpm (file:///C:/Users/UV/AppData/Local/Temp/t3spike/Programs/T3%20Code%20(Beta)/resources/server.asar/apps/server/dist/probe.mjs:130:44)\n    at file:///C:/Users/UV/AppData/Local/Temp/t3spike/Programs/T3%20Code%20(Beta)/resources/server.asar/apps/server/dist/probe.mjs:146:9\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+    "ms": 2
+  },
+  "npm-shell-true": {
+    "ok": true,
+    "ms": 1266,
+    "code": 0,
+    "installed": true,
+    "out": "added 1 package in 968ms"
+  },
+  "npm-cmd-via-cmdexe": {
+    "ok": true,
+    "ms": 771,
+    "code": 0,
+    "installed": true,
+    "out": "added 1 package in 626ms"
+  },
+  "npm-cli-js-via-electron-node": {
+    "ok": true,
+    "ms": 752,
+    "code": 0,
+    "installed": true,
+    "out": "added 1 package in 573ms"
+  }
+}
