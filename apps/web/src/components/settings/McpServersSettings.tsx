@@ -9,6 +9,7 @@ import type {
   McpServerEntry,
   ProjectId,
 } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
 import { PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
@@ -42,10 +43,35 @@ import {
   mcpServerUpsertInput,
   type McpServerDraft,
 } from "./McpServersSettings.logic";
+import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { SecretInput } from "./SecretInput";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
+
+/** The agents that read this list. Claude Code owns it; another provider joins here. */
+const MCP_SERVER_PROVIDERS = [
+  { driverKind: ProviderDriverKind.make("claudeAgent"), name: "Claude Code" },
+] as const;
+
+function McpServersUsedBy() {
+  return (
+    <span className="flex flex-wrap items-center gap-x-1.5">
+      <T>Used by:</T>
+      {MCP_SERVER_PROVIDERS.map((provider) => (
+        <span key={provider.driverKind} className="inline-flex items-center gap-1">
+          <ProviderInstanceIcon
+            driverKind={provider.driverKind}
+            displayName={provider.name}
+            showBadge={false}
+            size="compact"
+          />
+          {provider.name}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 const failureText = (result: Parameters<typeof squashAtomCommandFailure>[0], fallback: string) => {
   const error = squashAtomCommandFailure(result);
@@ -144,6 +170,7 @@ function McpServersSection({
     <>
       <SettingsSection
         {...searchableSetting("mcp-servers")}
+        description={<McpServersUsedBy />}
         headerAction={
           <div className="flex items-center gap-1">
             <Button
@@ -167,14 +194,6 @@ function McpServersSection({
           </div>
         }
       >
-        <SettingsRow
-          title={gt("Shared with Claude Code")}
-          description={
-            projectId
-              ? gt("Your servers and this project's .mcp.json servers.")
-              : gt("Your servers. Pick a project above to see its .mcp.json servers too.")
-          }
-        />
         {failure ? (
           <SettingsRow title={<span className="text-destructive">{failure}</span>} />
         ) : null}

@@ -13019,11 +13019,9 @@
   "af45b8257bfa71e4": "mcp model context protocol claude code herramientas servidores mcp.json conectores",
   "5f125335369a317d": "Usuario",
   "e798a1f37fd2b0db": "Local",
-  "e5239fa74c67c808": "Compartido con Claude Code",
-  "995f6045601acbe5": "Tus servidores y los servidores del .mcp.json de este proyecto.",
-  "94b96d04e29b7a58": "Tus servidores. Elige un proyecto arriba para ver también los servidores de su .mcp.json.",
   "bce0cbcb8a0712e9": "Desactivado en este proyecto",
   "86abcddce1c25e54": "Usar {name} en este proyecto",
   "8e92b5f947edd125": "Elige un proyecto en la barra de arriba para activar o desactivar servidores en él.",
-  "37f4b8c874e86084": "Administrar servidores MCP para este proyecto"
+  "37f4b8c874e86084": "Administrar servidores MCP para este proyecto",
+  "231dc60e45a9a5bd": "Usado por:"
 }
