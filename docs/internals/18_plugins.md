@@ -15,3 +15,19 @@ Plugin views are React components rendered in the app's own window with its comp
 A view shares the host's React through `globalThis.__tonicodePluginRuntime`, so the server builds it with those modules left out. Bundling a second React breaks hooks in a way that only shows at runtime.
 
 An error boundary catches thrown errors, not hangs: a view with an infinite loop freezes the window. Safe mode and crash detection on the next start are the way out, and the agent's text-only check loop is meant to catch problems before the user sees them.
+
+## A plugin declares what it adds in `plugin.json`
+
+Views, slots, agent tools, connectors, skills and workflows are listed in the manifest and implemented in code under the same names. The Plugins tab, safe mode, the Pin menu and the agent's tool list all need to know what a plugin adds without running it, and `plugin_check` can then report a declaration without a handler (or the reverse) as text.
+
+## Plugin server code runs in a worker thread
+
+Each plugin's server code runs in its own worker thread, not in the server's event loop. In the server, a loop in plugin code would freeze every thread and agent, cancel and time limits could not stop it, and reloading would leak modules. A child process per plugin was rejected because every plugin would start its own `node.exe`, which antivirus software on locked-down Windows machines handles badly. Ending a worker does not end processes the plugin started itself, so the plugin API offers a tracked `spawn`. Credentials and storage stay on the main side.
+
+## Draft state is the folder's location
+
+A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the folder. A flag in `plugin.json` or a database row could disagree with the folder after a crash or a manual copy, and would leak thread ids into exports. Editing a kept plugin works on a draft copy, which reads the plugin's storage but writes to a scratch layer.
+
+## Plugin storage has its own database
+
+Key-value storage is in `plugin-storage.sqlite`, not `statev2.sqlite`. Upstream migrates the main database often, so a fork migration there would conflict on merges, and a runaway plugin must not bloat or lock the database the app depends on.

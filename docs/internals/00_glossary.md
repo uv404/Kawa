@@ -46,15 +46,20 @@ Shared vocabulary across T3 Code. Architecture and lifecycle constraints belong 
 | Term                 | Meaning                                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Plugin               | A folder of code that adds views, slot additions, agent tools, connectors, skills, or workflows. Usually written by the agent. See [plugins](./18_plugins.md).       |
+| Plugin manifest      | A plugin's `plugin.json`: what the plugin adds, declared so the app can list and check it without running code. Code implements each entry under the same name.      |
+| Plugin id            | A plugin's kebab-case name, equal to its folder name and never changed once kept. Storage, pins and installs are keyed by it.                                        |
+| Plugin worker        | The worker thread a plugin's server code runs in, one per plugin. Ending it stops a hung or over-time plugin without stopping the app.                               |
 | Draft plugin         | A plugin the agent is building in one thread and has not been kept. Visible only in that thread; deleting the thread removes it.                                     |
 | View                 | A piece of plugin UI, written once and shown in any placement it allows.                                                                                             |
 | Placement            | Where a view shows: chat, side panel tab, page, home widget, or status item. The user can move a view between allowed placements.                                    |
 | Pin                  | Adding a view from chat to another placement. Only views can be pinned; pinning a draft keeps it.                                                                    |
 | Slot                 | A place a plugin adds something that is not a view: tool-call display, command palette action, settings section.                                                     |
 | Connector            | An external system a plugin uses. An API connector is a shared definition plus each user's own credential; an MCP connector names a server from the MCP server list. |
+| Connector definition | A connector's shareable `connector.json` (type `api` or `mcp`) and its skill, kept apart from plugins. Holds no credentials.                                         |
 | MCP server list      | The one list of MCP servers shared with Claude Code, stored in Claude Code's config.                                                                                 |
 | Skill scope          | Where a Claude Code skill lives: user (`~/.claude/skills`) or project (`<repo>/.claude/skills`). Plugins install skills to user scope only.                          |
 | Plugin storage       | Key-value data and files a plugin keeps at plugin, project, or thread scope. Never exported; thread data is deleted with its thread.                                 |
 | Plugin workflow      | A workflow shipped by a plugin, for work longer than an agent tool's time limit.                                                                                     |
-| Shared plugin folder | One team-reachable folder plugins are installed from and shared to by copying. No versions or approvals.                                                             |
+| Marketplace          | The one team Git repo (GitLab) plugins are installed and updated from. Its main branch is the current version of every plugin; rollback is a revert.                 |
+| Publish              | Sending a plugin to the marketplace as a merge request with a changed `version`; merging publishes it.                                                               |
 | Safe mode            | Starting with every plugin off, so a broken plugin can be disabled or removed.                                                                                       |
