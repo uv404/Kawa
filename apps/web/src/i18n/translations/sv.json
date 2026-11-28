@@ -6363,6 +6363,9 @@
   "7f5a37821edc1814": "Tillåten",
   "86a2917f997a6e61": "Tillåt",
   "40baaf84b74b6875": "Kunde inte kontrollera behörigheter. Vi försöker igen automatiskt.",
+  "58ef8ee7976a4c7f": "Den här pluginvyn kunde inte läsas in",
+  "396c5caf94781272": "Vyn stoppades av ett fel.",
+  "d7bf02e922537816": "Vyn måste standardexportera en React-komponent.",
   "1c0244f781a87ef2": "Kunde inte uppdatera röstinmatning för anteckningar",
   "53b9a6ba24deb0e7": "Navigering",
   "c85ddaab914c8e1a": "Bakåt",
@@ -12992,5 +12995,6 @@
   "201490988858b511": "återkallad av {by}",
   "99451a5d2d40440f": "Återkallad av {by}.",
   "3ee30a50b70fffab": "Återkallad av {by}: {reason}",
-  "92e129bf413a1220": "återkallad"
+  "92e129bf413a1220": "återkallad",
+  "c1a443248b02a7c6": "Plugin"
 }
