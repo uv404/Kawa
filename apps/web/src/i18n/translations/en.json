@@ -13038,5 +13038,9 @@
   "8e92b5f947edd125": "Pick a project in the bar above to turn servers on or off for it.",
   "37f4b8c874e86084": "Manage MCP servers for this project",
   "231dc60e45a9a5bd": "Used by:",
-  "1b7c13a54eb1223d": "Only me, in this project"
+  "1b7c13a54eb1223d": "Only me, in this project",
+  "36bae6181197efd1": "checked {time}",
+  "1bdb59c2cee991d3": "Couldn't list its tools",
+  "333b7d196983ac45": "{count, plural, =1 {1 tool} other {{count} tools}}",
+  "8380d3da04806acf": "~{tokens} tokens"
 }

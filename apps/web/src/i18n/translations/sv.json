@@ -13036,5 +13036,9 @@
   "8e92b5f947edd125": "Välj ett projekt i fältet ovan för att slå på eller av servrar för det.",
   "37f4b8c874e86084": "Hantera MCP-servrar för det här projektet",
   "231dc60e45a9a5bd": "Används av:",
-  "1b7c13a54eb1223d": "Bara jag, i det här projektet"
+  "1b7c13a54eb1223d": "Bara jag, i det här projektet",
+  "36bae6181197efd1": "kontrollerad {time}",
+  "1bdb59c2cee991d3": "Det gick inte att lista dess verktyg",
+  "333b7d196983ac45": "{count, plural, =1 {1 verktyg} other {{count} verktyg}}",
+  "8380d3da04806acf": "~{tokens} token"
 }

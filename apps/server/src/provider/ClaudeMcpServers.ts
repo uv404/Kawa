@@ -1,3 +1,6 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest for cache keys.
+import * as NodeCrypto from "node:crypto";
+
 import {
   ClaudeSettings,
   McpServerConfigError,
@@ -11,6 +14,8 @@ import {
   type McpServerSetEnabledInput,
   type McpServerScope,
   type McpServerStatusList,
+  McpServerTools as McpServerToolsSchema,
+  type McpServerTools,
   type McpServerUpsertInput,
   type ProjectId,
 } from "@t3tools/contracts";
@@ -27,6 +32,8 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { ChildProcessSpawner } from "effect/process";
 
+import * as ServerConfig from "../config.ts";
+import * as McpClient from "../mcpClient/McpClient.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as Settings from "../serverSettings.ts";
 import { claudeAccountConfigPath } from "./claudeResetCredits.ts";
@@ -61,6 +68,8 @@ export class ClaudeMcpServers extends Context.Service<
     readonly upsert: (
       input: McpServerUpsertInput,
     ) => Effect.Effect<McpServerList, McpServerConfigError>;
+    /** Lists each enabled server's tools and caches them; starts stdio servers to do it. */
+    readonly refreshTools: (input: McpServerListInput) => Effect.Effect<void, McpServerConfigError>;
     /** Turns a server off or on for one project, as Claude Code's own `/mcp` toggle does. */
     readonly setEnabled: (
       input: McpServerSetEnabledInput,
@@ -105,12 +114,102 @@ function toEntry(name: string, config: JsonObject, scope: McpServerScope): McpSe
   };
 }
 
-const entriesOf = (servers: unknown, scope: McpServerScope) =>
+interface RawServer {
+  readonly name: string;
+  readonly scope: McpServerScope;
+  readonly config: JsonObject;
+}
+
+const rawServersOf = (servers: unknown, scope: McpServerScope): RawServer[] =>
   isObject(servers)
     ? Object.entries(servers).flatMap(([name, config]) =>
-        isObject(config) ? [toEntry(name, config, scope)] : [],
+        isObject(config) ? [{ name, scope, config }] : [],
       )
     : [];
+
+const stringsOf = (value: unknown) =>
+  isObject(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      )
+    : {};
+
+/** Claude Code expands `${VAR}` and `${VAR:-default}` in server configs. */
+const expandEnv = (value: string, env: NodeJS.ProcessEnv) =>
+  value.replace(
+    /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g,
+    (_match, name: string, fallback: string | undefined) => env[name] ?? fallback ?? "",
+  );
+
+function launchFor(
+  entry: McpServerEntry,
+  config: JsonObject,
+  cwd: string | undefined,
+  env: NodeJS.ProcessEnv,
+): McpClient.McpServerLaunch | undefined {
+  const expandAll = (values: Record<string, string>) =>
+    Object.fromEntries(Object.entries(values).map(([key, value]) => [key, expandEnv(value, env)]));
+  if (entry.transport === "stdio" && entry.command) {
+    return {
+      transport: "stdio",
+      command: expandEnv(entry.command, env),
+      args: (entry.args ?? []).map((arg) => expandEnv(arg, env)),
+      env: expandAll(stringsOf(config.env)),
+      cwd,
+    };
+  }
+  if ((entry.transport === "http" || entry.transport === "sse") && entry.url) {
+    return {
+      transport: entry.transport,
+      url: expandEnv(entry.url, env),
+      headers: expandAll(stringsOf(config.headers)),
+    };
+  }
+  return undefined;
+}
+
+/** Keyed by everything but env and header values, so a cache file never holds a secret. */
+const toolsCacheKey = (entry: McpServerEntry) =>
+  NodeCrypto.createHash("sha256")
+    .update(
+      JSON.stringify([
+        entry.transport,
+        entry.command ?? null,
+        entry.args ?? [],
+        entry.url ?? null,
+        entry.envKeys.toSorted(),
+        entry.headerKeys.toSorted(),
+      ]),
+    )
+    .digest("hex");
+
+/** Roughly what the tool list costs in context: its JSON at ~4 characters a token. */
+const approxToolTokens = (tools: ReadonlyArray<McpClient.McpToolInfo>) =>
+  Math.round(
+    tools.reduce(
+      (total, tool) =>
+        total +
+        JSON.stringify({
+          name: tool.name,
+          description: tool.description,
+          input_schema: tool.inputSchema,
+        }).length,
+      0,
+    ) / 4,
+  );
+
+const firstLine = (text: string | undefined) => {
+  const line = text?.trim().split(/\r?\n/)[0]?.trim();
+  return line ? (line.length > 200 ? `${line.slice(0, 199)}…` : line) : undefined;
+};
+
+const TOOLS_TIMEOUT = "20 seconds";
+const TOOLS_CACHE_FILE = "mcp-tools-cache.json";
+const decodeToolsCache = Schema.decodeUnknownOption(
+  Schema.Record(Schema.String, McpServerToolsSchema),
+);
 
 /**
  * Claude keys a project's entry in `.claude.json` by its folder, with `/` separators on Windows.
@@ -211,6 +310,9 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const writeLock = yield* Semaphore.make(1);
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const mcpClient = yield* McpClient.McpClient;
+  const toolsCachePath = path.join((yield* ServerConfig.ServerConfig).stateDir, TOOLS_CACHE_FILE);
+  const cacheLock = yield* Semaphore.make(1);
 
   const readFailed = (filePath?: string) => (cause: unknown) =>
     new McpServerConfigError({
@@ -264,12 +366,14 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const list = Effect.fn("ClaudeMcpServers.list")(function* (input: McpServerListInput) {
+  /** Every server Claude Code would load for the project, with its raw config. */
+  const collect = Effect.fn("ClaudeMcpServers.collect")(function* (input: McpServerListInput) {
     const { userConfigPath, projectRoot } = yield* resolvePaths(input.projectId);
     const projectConfigPath = projectRoot ? path.join(projectRoot, ".mcp.json") : null;
     const windows = (yield* HostProcess.Platform) === "win32";
     const problems: Array<McpServerList["problems"][number]> = [];
-    const servers: McpServerEntry[] = [];
+    const raw: RawServer[] = [];
+    let disabled = new Set<string>();
     const note = (filePath: string, read: ConfigRead) => {
       if (read.kind === "malformed")
         problems.push({ path: filePath, message: "Claude Code can't parse this file." });
@@ -279,21 +383,108 @@ const make = Effect.gen(function* () {
 
     const user = yield* readConfig(userConfigPath);
     note(userConfigPath, user);
-    if (user.kind === "ok") servers.push(...entriesOf(user.doc.mcpServers, "user"));
+    if (user.kind === "ok") raw.push(...rawServersOf(user.doc.mcpServers, "user"));
     if (projectConfigPath && projectRoot) {
       const project = yield* readConfig(projectConfigPath);
       note(projectConfigPath, project);
-      if (project.kind === "ok") servers.push(...entriesOf(project.doc.mcpServers, "project"));
+      if (project.kind === "ok") raw.push(...rawServersOf(project.doc.mcpServers, "project"));
       if (user.kind === "ok") {
         const entry = projectEntry(user.doc, projectRoot, windows);
-        servers.push(...entriesOf(entry.mcpServers, "local"));
-        const disabled = new Set(disabledNames(entry));
-        for (const [index, server] of servers.entries()) {
-          if (disabled.has(server.name)) servers[index] = { ...server, enabled: false };
-        }
+        raw.push(...rawServersOf(entry.mcpServers, "local"));
+        disabled = new Set(disabledNames(entry));
       }
     }
-    return { servers, userConfigPath, projectConfigPath, problems } satisfies McpServerList;
+    const servers = raw.map((server) => ({
+      raw: server,
+      entry: {
+        ...toEntry(server.name, server.config, server.scope),
+        enabled: !disabled.has(server.name),
+      },
+    }));
+    return { servers, userConfigPath, projectConfigPath, projectRoot, problems };
+  });
+
+  const readToolsCache = fileSystem.readFileString(toolsCachePath).pipe(
+    Effect.map((text) => {
+      try {
+        return Option.getOrElse(decodeToolsCache(JSON.parse(text)), () => ({}));
+      } catch {
+        return {};
+      }
+    }),
+    Effect.orElseSucceed((): Record<string, McpServerTools> => ({})),
+  );
+
+  const list = Effect.fn("ClaudeMcpServers.list")(function* (input: McpServerListInput) {
+    const collected = yield* collect(input);
+    const cache = yield* readToolsCache;
+    return {
+      servers: collected.servers.map(({ entry }) => {
+        const tools = cache[toolsCacheKey(entry)];
+        return tools ? { ...entry, tools } : entry;
+      }),
+      userConfigPath: collected.userConfigPath,
+      projectConfigPath: collected.projectConfigPath,
+      problems: collected.problems,
+    } satisfies McpServerList;
+  });
+
+  /**
+   * Connects to every enabled server once, lists its tools, and caches the result under T3 Code's
+   * state dir. Runs only when asked (Check connections): stdio servers are started to do it.
+   */
+  const refreshTools = Effect.fn("ClaudeMcpServers.refreshTools")(function* (
+    input: McpServerListInput,
+  ) {
+    const collected = yield* collect(input);
+    const checkedAt = new Date().toISOString();
+    const results = yield* Effect.forEach(
+      collected.servers.filter(({ entry }) => entry.enabled),
+      ({ raw, entry }) => {
+        const launch = launchFor(entry, raw.config, collected.projectRoot, process.env);
+        if (launch === undefined) return Effect.succeed(undefined);
+        return mcpClient.listTools(launch, { timeout: TOOLS_TIMEOUT }).pipe(
+          Effect.map((tools): McpServerTools => ({
+            checkedAt,
+            tools: tools.map((tool) => {
+              const description = firstLine(tool.description);
+              return description ? { name: tool.name, description } : { name: tool.name };
+            }),
+            approxTokens: approxToolTokens(tools),
+          })),
+          Effect.catchTags({
+            McpClientError: (error) =>
+              Effect.succeed<McpServerTools>({
+                checkedAt,
+                tools: [],
+                approxTokens: 0,
+                failure: error.stage,
+              }),
+          }),
+          Effect.map((tools) => [toolsCacheKey(entry), tools] as const),
+        );
+      },
+      { concurrency: 4 },
+    );
+    const fresh = results.filter((result) => result !== undefined);
+    if (fresh.length === 0) return;
+    yield* cacheLock
+      .withPermits(1)(
+        Effect.gen(function* () {
+          const cache = { ...(yield* readToolsCache), ...Object.fromEntries(fresh) };
+          const contents = yield* encodePrettyJson(cache);
+          yield* writeFileStringAtomically({ filePath: toolsCachePath, contents }).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(Path.Path, path),
+          );
+        }),
+      )
+      .pipe(
+        // A cache that can't be written costs only the next page load's tool counts.
+        Effect.catch((error) =>
+          Effect.logWarning("mcp-tools-cache.write-failed", { tag: error._tag }),
+        ),
+      );
   });
 
   /** Re-reads the file under the lock so a write never undoes another one. */
@@ -405,17 +596,28 @@ const make = Effect.gen(function* () {
     const { claude, projectRoot } = yield* resolvePaths(input.projectId);
     const listed = yield* list(input);
     const cwd = projectRoot ?? (yield* HostProcess.HomeDirectory);
-    const result = yield* runClaudeCommand(claude, ["mcp", "list"], process.env, cwd).pipe(
-      Effect.timeout(STATUS_TIMEOUT),
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(Path.Path, path),
-      Effect.mapError((cause) => new McpServerConfigError({ reason: "status_failed", cause })),
+    const [, result] = yield* Effect.all(
+      [
+        refreshTools(input),
+        runClaudeCommand(claude, ["mcp", "list"], process.env, cwd).pipe(
+          Effect.timeout(STATUS_TIMEOUT),
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
+          Effect.mapError((cause) => new McpServerConfigError({ reason: "status_failed", cause })),
+          Effect.result,
+        ),
+      ],
+      { concurrency: 2 },
     );
-    if (result.code !== 0) return yield* new McpServerConfigError({ reason: "status_failed" });
+    if (result._tag === "Failure") return yield* result.failure;
+    const commandResult = result.success;
+    if (commandResult.code !== 0) {
+      return yield* new McpServerConfigError({ reason: "status_failed" });
+    }
     return {
       statuses: parseClaudeMcpListOutput(
-        result.stdout,
+        commandResult.stdout,
         listed.servers.map((server) => server.name),
       ),
     };
@@ -443,7 +645,7 @@ const make = Effect.gen(function* () {
     return yield* list({ projectId: input.projectId });
   });
 
-  return ClaudeMcpServers.of({ list, status, upsert, remove, setEnabled });
+  return ClaudeMcpServers.of({ list, status, refreshTools, upsert, remove, setEnabled });
 });
 
 export const layer = Layer.effect(ClaudeMcpServers, make);

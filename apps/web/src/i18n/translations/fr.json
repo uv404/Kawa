@@ -13029,5 +13029,9 @@
   "8e92b5f947edd125": "Choisissez un projet dans la barre ci-dessus pour y activer ou désactiver des serveurs.",
   "37f4b8c874e86084": "Gérer les serveurs MCP de ce projet",
   "231dc60e45a9a5bd": "Utilisé par :",
-  "1b7c13a54eb1223d": "Moi seul, dans ce projet"
+  "1b7c13a54eb1223d": "Moi seul, dans ce projet",
+  "36bae6181197efd1": "vérifié {time}",
+  "1bdb59c2cee991d3": "Impossible de lister ses outils",
+  "333b7d196983ac45": "{count, plural, =1 {1 outil} other {{count} outils}}",
+  "8380d3da04806acf": "~{tokens} jetons"
 }

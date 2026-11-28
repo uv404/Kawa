@@ -13029,5 +13029,9 @@
   "8e92b5f947edd125": "Escolha um projeto na barra acima para ativar ou desativar servidores nele.",
   "37f4b8c874e86084": "Gerenciar servidores MCP deste projeto",
   "231dc60e45a9a5bd": "Usado por:",
-  "1b7c13a54eb1223d": "Só eu, neste projeto"
+  "1b7c13a54eb1223d": "Só eu, neste projeto",
+  "36bae6181197efd1": "verificado {time}",
+  "1bdb59c2cee991d3": "Não foi possível listar as ferramentas",
+  "333b7d196983ac45": "{count, plural, =1 {1 ferramenta} other {{count} ferramentas}}",
+  "8380d3da04806acf": "~{tokens} tokens"
 }

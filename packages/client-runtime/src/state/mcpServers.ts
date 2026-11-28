@@ -31,10 +31,17 @@ export function createMcpServerEnvironmentAtoms<R, E>(
     input.projectId ? { projectId: input.projectId } : {};
   return {
     servers,
-    /** Claude Code's own health check; it starts every stdio server, so only on request. */
+    /** Claude Code's health check plus a tool listing; both start stdio servers, so only on request. */
     status: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:mcp-servers:status",
       tag: WS_METHODS.providerMcpServersStatus,
+      // The check also refreshes each server's cached tools, which the list carries.
+      onSettled: (target, registry) =>
+        Effect.sync(() =>
+          registry.refresh(
+            servers({ environmentId: target.environmentId, input: listInput(target.input) }),
+          ),
+        ),
     }),
     upsert: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:mcp-servers:upsert",

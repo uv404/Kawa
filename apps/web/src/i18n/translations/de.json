@@ -13029,5 +13029,9 @@
   "8e92b5f947edd125": "Wähle oben in der Leiste ein Projekt, um Server dafür ein- oder auszuschalten.",
   "37f4b8c874e86084": "MCP-Server für dieses Projekt verwalten",
   "231dc60e45a9a5bd": "Verwendet von:",
-  "1b7c13a54eb1223d": "Nur ich, in diesem Projekt"
+  "1b7c13a54eb1223d": "Nur ich, in diesem Projekt",
+  "36bae6181197efd1": "geprüft {time}",
+  "1bdb59c2cee991d3": "Werkzeuge konnten nicht aufgelistet werden",
+  "333b7d196983ac45": "{count, plural, =1 {1 Werkzeug} other {{count} Werkzeuge}}",
+  "8380d3da04806acf": "~{tokens} Token"
 }

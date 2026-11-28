@@ -20,6 +20,20 @@ export const McpServerName = TrimmedNonEmptyString.check(
   }),
 );
 
+/** What the last Check connections found, cached by T3 Code until the server's config changes. */
+export const McpServerTools = Schema.Struct({
+  checkedAt: Schema.String,
+  /** Each tool's name and the first line of its description. */
+  tools: Schema.Array(
+    Schema.Struct({ name: Schema.String, description: Schema.optionalKey(Schema.String) }),
+  ),
+  /** Rough context cost: the JSON of names, descriptions and input schemas at ~4 chars a token. */
+  approxTokens: Schema.Number,
+  /** Set when the server could not be listed; `tools` is then empty. */
+  failure: Schema.optionalKey(Schema.Literals(["timeout", "connect", "request"])),
+});
+export type McpServerTools = typeof McpServerTools.Type;
+
 /** Env and header values can hold tokens, so a listing carries only their names. */
 export const McpServerEntry = Schema.Struct({
   name: Schema.String,
@@ -34,6 +48,7 @@ export const McpServerEntry = Schema.Struct({
   editable: Schema.Boolean,
   /** False when the listed project turned it off (`disabledMcpServers`); true without a project. */
   enabled: Schema.Boolean,
+  tools: Schema.optionalKey(McpServerTools),
 });
 export type McpServerEntry = typeof McpServerEntry.Type;
 

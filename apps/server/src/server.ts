@@ -62,6 +62,7 @@ import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderR
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
 import * as ClaudeMcpServers from "./provider/ClaudeMcpServers.ts";
+import * as McpClient from "./mcpClient/McpClient.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as IssueTrackerBindings from "./persistence/IssueTrackerBindings.ts";
 import * as IssueTrackerRegistry from "./issue/IssueTrackerRegistry.ts";
@@ -949,7 +950,9 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(
     Layer.merge(
       layerIssueService,
-      ClaudeMcpServers.layer.pipe(Layer.provide(RuntimeLayer.layerProjectService)),
+      ClaudeMcpServers.layer.pipe(
+        Layer.provide(Layer.merge(RuntimeLayer.layerProjectService, McpClient.layer)),
+      ),
     ),
   ),
   // The same activity instance RunExecutionService reports to, by layer memoization.

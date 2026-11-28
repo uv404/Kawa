@@ -128,8 +128,10 @@ New threads use the changed list. Servers saved for **You, in every project** go
 committed, so keep tokens in user servers or reference an environment variable such as
 `${API_TOKEN}`. With a project picked, servers saved for **Only me, in this project** (what `claude mcp add`
 saves by default) are listed and edited too. Values of environment variables and headers are never shown again after you save
-them: leave a value empty to keep it. **Check connections** runs Claude Code's own health check,
-which starts every server in the list. Managing servers needs permission to use terminals.
+them: leave a value empty to keep it. **Check connections** runs Claude Code's own health check
+and asks each server that is on for its tools, which starts every stdio server once. Each server
+then shows its tools and a rough context cost (about four characters of tool names, descriptions
+and input schemas per token), remembered until you change that server. Managing servers needs permission to use terminals.
 
 Claude Code has no global off switch: a server is turned off per project. Pick a project in the
 bar at the top of Settings to use the switch on each server; it writes the same setting as

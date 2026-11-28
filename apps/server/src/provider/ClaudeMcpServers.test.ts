@@ -1,11 +1,13 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
+import * as ServerConfig from "../config.ts";
+import * as McpClient from "../mcpClient/McpClient.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ClaudeMcpServers from "./ClaudeMcpServers.ts";
@@ -24,7 +26,10 @@ const setup = Effect.fn(function* (userConfig: string | undefined) {
   yield* fs.makeDirectory(project, { recursive: true });
   const userConfigPath = path.join(home, ".claude.json");
   if (userConfig !== undefined) yield* fs.writeFileString(userConfigPath, userConfig);
+  const stateBase = path.join(root, "t3");
   const layer = ClaudeMcpServers.layer.pipe(
+    Layer.provide(McpClient.layer),
+    Layer.provide(ServerConfig.layerTest(root, stateBase)),
     Layer.provide(
       Layer.succeed(ProjectService.ProjectService, {
         getShell: () => Effect.succeedSome({ id: projectId, workspaceRoot: project }),
@@ -44,7 +49,10 @@ const setup = Effect.fn(function* (userConfig: string | undefined) {
   const service = yield* ClaudeMcpServers.ClaudeMcpServers.pipe(Effect.provide(layer));
   const readJson = (filePath: string) =>
     fs.readFileString(filePath).pipe(Effect.map((text) => JSON.parse(text)));
-  return { service, userConfigPath, project, readJson };
+  const { stateDir } = yield* ServerConfig.ServerConfig.pipe(
+    Effect.provide(ServerConfig.layerTest(root, stateBase)),
+  );
+  return { service, userConfigPath, project, readJson, root, stateDir };
 });
 
 it.layer(NodeServices.layer)("ClaudeMcpServers", (it) => {
@@ -307,5 +315,84 @@ it("parses Claude Code's health check output", () => {
       "proj-one": "pending",
       missing: "unknown",
     },
+  );
+});
+
+/** One stdio MCP server in plain Node, with one tool. */
+const FIXTURE_MCP_SERVER = `
+const readline = require("node:readline");
+const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
+readline.createInterface({ input: process.stdin }).on("line", (line) => {
+  const request = JSON.parse(line);
+  if (request.method === "initialize") {
+    send({ jsonrpc: "2.0", id: request.id, result: {
+      protocolVersion: request.params.protocolVersion,
+      capabilities: { tools: {} },
+      serverInfo: { name: "fixture", version: "1.0.0" },
+    } });
+  } else if (request.method === "tools/list") {
+    send({ jsonrpc: "2.0", id: request.id, result: { tools: [
+      { name: "search", description: "Search the docs.\\nMore detail.", inputSchema: { type: "object" } },
+    ] } });
+  }
+});
+`;
+
+describe("ClaudeMcpServers tools", () => {
+  it.live("caches each server's tools until its config changes, without secrets", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { service, userConfigPath, root, stateDir } = yield* setup(undefined);
+      const script = path.join(root, "server.cjs");
+      yield* fs.writeFileString(script, FIXTURE_MCP_SERVER);
+      const server = { type: "stdio", command: process.execPath, args: [script] };
+      yield* fs.writeFileString(
+        userConfigPath,
+        JSON.stringify({
+          mcpServers: {
+            docs: { ...server, env: { TOKEN: SECRET } },
+            broken: { type: "stdio", command: path.join(root, "missing-binary") },
+          },
+        }),
+      );
+
+      yield* service.refreshTools({});
+      const listed = yield* service.list({});
+      const docs = listed.servers.find((entry) => entry.name === "docs");
+      assert.deepStrictEqual(docs?.tools?.tools, [
+        { name: "search", description: "Search the docs." },
+      ]);
+      assert.isAbove(docs?.tools?.approxTokens ?? 0, 0);
+      assert.strictEqual(
+        listed.servers.find((entry) => entry.name === "broken")?.tools?.failure,
+        "connect",
+      );
+      const cacheText = yield* fs.readFileString(path.join(stateDir, "mcp-tools-cache.json"));
+      assert.notInclude(cacheText, SECRET);
+      assert.notInclude(JSON.stringify(listed), SECRET);
+
+      // Editing the server makes its cached tools stale; a new token alone does not.
+      yield* service.upsert({
+        scope: "user",
+        name: "docs",
+        previousName: "docs",
+        transport: "stdio",
+        command: process.execPath,
+        args: [script],
+        env: { TOKEN: "rotated" },
+      });
+      assert.isDefined((yield* service.list({})).servers[0]?.tools);
+      yield* service.upsert({
+        scope: "user",
+        name: "docs",
+        previousName: "docs",
+        transport: "stdio",
+        command: process.execPath,
+        args: [script, "--changed"],
+        env: { TOKEN: null },
+      });
+      assert.isUndefined((yield* service.list({})).servers[0]?.tools);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

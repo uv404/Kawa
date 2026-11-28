@@ -7,10 +7,11 @@ import type {
   EnvironmentId,
   McpServerConnectionStatus,
   McpServerEntry,
+  McpServerTools,
   ProjectId,
 } from "@t3tools/contracts";
 import { ProviderDriverKind } from "@t3tools/contracts";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -20,7 +21,8 @@ import { mcpServerEnvironment } from "../../state/mcpServers";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
 import {
   Dialog,
   DialogDescription,
@@ -319,7 +321,12 @@ function McpServerRow({
           ) : null}
         </span>
       }
-      description={<span className="break-all font-mono">{target}</span>}
+      description={
+        <>
+          <span className="break-all font-mono">{target}</span>
+          {entry.tools ? <McpServerToolsLine tools={entry.tools} /> : null}
+        </>
+      }
       control={
         <div className="flex items-center gap-1">
           {canEdit ? (
@@ -370,6 +377,44 @@ function McpServerRow({
         </div>
       }
     />
+  );
+}
+
+/** "~3.2k": the estimate is rough, so one decimal is all it earns. */
+const approxCount = (value: number) =>
+  value >= 1000 ? `${(value / 1000).toFixed(1).replace(/\.0$/, "")}k` : `${value}`;
+
+function McpServerToolsLine({ tools }: { readonly tools: McpServerTools }) {
+  const gt = useGT();
+  const messages = useMessages();
+  const [open, setOpen] = useState(false);
+  const checked = gt("checked {time}", {
+    time: formatRelativeTimeLabel(tools.checkedAt, undefined, messages),
+  });
+  if (tools.failure) {
+    return (
+      <span className="block">
+        {gt("Couldn't list its tools")} · {checked}
+      </span>
+    );
+  }
+  return (
+    <span className="block">
+      <InlineButton tone="muted" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
+        {gt("{count, plural, =1 {1 tool} other {{count} tools}}", { count: tools.tools.length })}
+      </InlineButton>{" "}
+      · {gt("~{tokens} tokens", { tokens: approxCount(tools.approxTokens) })} · {checked}
+      {open ? (
+        <span className="mt-1 block space-y-0.5">
+          {tools.tools.map((tool) => (
+            <span key={tool.name} className="block">
+              <span className="font-mono text-foreground">{tool.name}</span>
+              {tool.description ? <>: {tool.description}</> : null}
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
