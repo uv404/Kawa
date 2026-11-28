@@ -13040,5 +13040,6 @@
   "36bae6181197efd1": "kontrollerad {time}",
   "1bdb59c2cee991d3": "Det gick inte att lista dess verktyg",
   "333b7d196983ac45": "{count, plural, =1 {1 verktyg} other {{count} verktyg}}",
-  "8380d3da04806acf": "~{tokens} token"
+  "8380d3da04806acf": "~{tokens} token",
+  "fc98962dc187cdc0": "Sparat. Nya trådar använder det direkt; öppna trådar får det efter /clear."
 }

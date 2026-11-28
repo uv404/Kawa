@@ -13047,5 +13047,6 @@
   "36bae6181197efd1": "检查于 {time}",
   "1bdb59c2cee991d3": "无法列出其工具",
   "333b7d196983ac45": "{count, plural, other {{count} 个工具}}",
-  "8380d3da04806acf": "约 {tokens} 个 token"
+  "8380d3da04806acf": "约 {tokens} 个 token",
+  "fc98962dc187cdc0": "已保存。新线程会立即使用；已打开的线程在 /clear 后生效。"
 }

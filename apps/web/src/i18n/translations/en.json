@@ -13042,5 +13042,6 @@
   "36bae6181197efd1": "checked {time}",
   "1bdb59c2cee991d3": "Couldn't list its tools",
   "333b7d196983ac45": "{count, plural, =1 {1 tool} other {{count} tools}}",
-  "8380d3da04806acf": "~{tokens} tokens"
+  "8380d3da04806acf": "~{tokens} tokens",
+  "fc98962dc187cdc0": "Saved. New threads use it now; open threads pick it up after /clear."
 }

@@ -13028,5 +13028,6 @@
   "36bae6181197efd1": "comprobado {time}",
   "1bdb59c2cee991d3": "No se pudieron listar sus herramientas",
   "333b7d196983ac45": "{count, plural, =1 {1 herramienta} other {{count} herramientas}}",
-  "8380d3da04806acf": "~{tokens} tokens"
+  "8380d3da04806acf": "~{tokens} tokens",
+  "fc98962dc187cdc0": "Guardado. Los hilos nuevos ya lo usan; los abiertos lo aplican después de /clear."
 }

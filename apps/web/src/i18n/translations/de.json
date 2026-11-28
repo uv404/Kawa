@@ -13033,5 +13033,6 @@
   "36bae6181197efd1": "geprüft {time}",
   "1bdb59c2cee991d3": "Werkzeuge konnten nicht aufgelistet werden",
   "333b7d196983ac45": "{count, plural, =1 {1 Werkzeug} other {{count} Werkzeuge}}",
-  "8380d3da04806acf": "~{tokens} Token"
+  "8380d3da04806acf": "~{tokens} Token",
+  "fc98962dc187cdc0": "Gespeichert. Neue Threads verwenden es sofort, offene Threads nach /clear."
 }

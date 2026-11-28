@@ -13033,5 +13033,6 @@
   "36bae6181197efd1": "vérifié {time}",
   "1bdb59c2cee991d3": "Impossible de lister ses outils",
   "333b7d196983ac45": "{count, plural, =1 {1 outil} other {{count} outils}}",
-  "8380d3da04806acf": "~{tokens} jetons"
+  "8380d3da04806acf": "~{tokens} jetons",
+  "fc98962dc187cdc0": "Enregistré. Les nouveaux fils l’utilisent déjà ; les fils ouverts le prennent en compte après /clear."
 }

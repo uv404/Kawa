@@ -13,7 +13,7 @@ import type {
 import { ProviderDriverKind } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, XIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { cn } from "~/lib/utils";
@@ -36,6 +36,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Skeleton } from "../ui/skeleton";
+import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -141,6 +142,18 @@ function McpServersSection({
       setFailure(failureText(result, gt("The request failed.")));
   };
 
+  // Claude Code reads its MCP list when a session starts, so say when a change takes effect.
+  const savedToastRef = useRef<string | null>(null);
+  const confirmSaved = () => {
+    if (savedToastRef.current !== null) toastManager.close(savedToastRef.current);
+    savedToastRef.current = toastManager.add(
+      stackedThreadToast({
+        type: "success",
+        title: gt("Saved. New threads use it now; open threads pick it up after /clear."),
+      }),
+    );
+  };
+
   const removeServer = async (entry: McpServerEntry) => {
     const message = gt("Remove {name}? Claude Code stops using it too.", { name: entry.name });
     const confirmed =
@@ -151,7 +164,8 @@ function McpServersSection({
       environmentId,
       input: { ...input, scope: entry.scope, name: entry.name },
     });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result))
+    if (result._tag === "Success") confirmSaved();
+    else if (!isAtomCommandInterrupted(result))
       setFailure(failureText(result, gt("The request failed.")));
   };
 
@@ -162,7 +176,8 @@ function McpServersSection({
       environmentId,
       input: { projectId, name: entry.name, enabled },
     });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result))
+    if (result._tag === "Success") confirmSaved();
+    else if (!isAtomCommandInterrupted(result))
       setFailure(failureText(result, gt("The request failed.")));
   };
 
@@ -252,6 +267,7 @@ function McpServersSection({
           projectId={projectId}
           entry={editor.entry}
           onClose={() => setEditor(null)}
+          onSaved={confirmSaved}
         />
       ) : null}
     </>
@@ -423,11 +439,13 @@ function McpServerEditorDialog({
   projectId,
   entry,
   onClose,
+  onSaved,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId | undefined;
   readonly entry: McpServerEntry | null;
   readonly onClose: () => void;
+  readonly onSaved: () => void;
 }) {
   const gt = useGT();
   const formId = useId();
@@ -452,8 +470,10 @@ function McpServerEditorDialog({
       input: mcpServerUpsertInput(draft, entry?.name, projectId),
     });
     setBusy(false);
-    if (result._tag === "Success") onClose();
-    else if (!isAtomCommandInterrupted(result))
+    if (result._tag === "Success") {
+      onSaved();
+      onClose();
+    } else if (!isAtomCommandInterrupted(result))
       setFailure(failureText(result, gt("The request failed.")));
   };
 

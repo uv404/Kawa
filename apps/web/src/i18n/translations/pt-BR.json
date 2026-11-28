@@ -13033,5 +13033,6 @@
   "36bae6181197efd1": "verificado {time}",
   "1bdb59c2cee991d3": "Não foi possível listar as ferramentas",
   "333b7d196983ac45": "{count, plural, =1 {1 ferramenta} other {{count} ferramentas}}",
-  "8380d3da04806acf": "~{tokens} tokens"
+  "8380d3da04806acf": "~{tokens} tokens",
+  "fc98962dc187cdc0": "Salvo. Novos threads já usam; threads abertos passam a usar depois de /clear."
 }
