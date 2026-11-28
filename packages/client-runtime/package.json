@@ -395,6 +395,10 @@
       "types": "./src/state/shell.ts",
       "default": "./src/state/shell.ts"
     },
+    "./state/mcp-servers": {
+      "types": "./src/state/mcpServers.ts",
+      "default": "./src/state/mcpServers.ts"
+    },
     "./state/issue-trackers": {
       "types": "./src/state/issueTrackers.ts",
       "default": "./src/state/issueTrackers.ts"

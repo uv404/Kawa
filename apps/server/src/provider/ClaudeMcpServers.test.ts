@@ -1,0 +1,208 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, it } from "@effect/vitest";
+import { ProjectId, ProviderInstanceId } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+
+import * as ProjectService from "../project/ProjectService.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as ClaudeMcpServers from "./ClaudeMcpServers.ts";
+
+const projectId = ProjectId.make("project-1");
+const SECRET = "sk-live-do-not-leak";
+
+/** A Claude home and a project folder in a temp dir, and the service pointed at both. */
+const setup = Effect.fn(function* (userConfig: string | undefined) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-mcp-" });
+  const home = path.join(root, "claude-home");
+  const project = path.join(root, "project");
+  yield* fs.makeDirectory(home, { recursive: true });
+  yield* fs.makeDirectory(project, { recursive: true });
+  const userConfigPath = path.join(home, ".claude.json");
+  if (userConfig !== undefined) yield* fs.writeFileString(userConfigPath, userConfig);
+  const layer = ClaudeMcpServers.layer.pipe(
+    Layer.provide(
+      Layer.succeed(ProjectService.ProjectService, {
+        getShell: () => Effect.succeedSome({ id: projectId, workspaceRoot: project }),
+      } as unknown as ProjectService.ProjectService["Service"]),
+    ),
+    Layer.provide(
+      ServerSettings.layerTest({
+        providerInstances: {
+          [ProviderInstanceId.make("claudeAgent")]: {
+            driver: "claudeAgent",
+            config: { homePath: home },
+          },
+        },
+      } as Parameters<typeof ServerSettings.layerTest>[0]),
+    ),
+  );
+  const service = yield* ClaudeMcpServers.ClaudeMcpServers.pipe(Effect.provide(layer));
+  const readJson = (filePath: string) =>
+    fs.readFileString(filePath).pipe(Effect.map((text) => JSON.parse(text)));
+  return { service, userConfigPath, project, readJson };
+});
+
+it.layer(NodeServices.layer)("ClaudeMcpServers", (it) => {
+  it.effect("adds, edits and removes user servers, keeping other keys and hiding values", () =>
+    Effect.gen(function* () {
+      const { service, userConfigPath, readJson } = yield* setup(
+        JSON.stringify({
+          numStartups: 7,
+          projects: { "/somewhere": { allowedTools: [] } },
+          mcpServers: { first: { type: "http", url: "https://a.test/mcp", timeout: 5 } },
+        }),
+      );
+
+      const added = yield* service.upsert({
+        scope: "user",
+        name: "docs",
+        transport: "stdio",
+        command: "npx",
+        args: ["docs-mcp"],
+        env: { API_TOKEN: SECRET, LOG: "info" },
+      });
+      assert.deepStrictEqual(
+        added.servers.map((server) => [server.name, server.scope, server.envKeys]),
+        [
+          ["first", "user", []],
+          ["docs", "user", ["API_TOKEN", "LOG"]],
+        ],
+      );
+      assert.notInclude(JSON.stringify(added), SECRET);
+
+      // Rename and change args; a null value keeps the stored token, a dropped key is removed.
+      const edited = yield* service.upsert({
+        scope: "user",
+        name: "docs-2",
+        previousName: "docs",
+        transport: "stdio",
+        command: "npx",
+        args: ["docs-mcp", "--fast"],
+        env: { API_TOKEN: null },
+      });
+      assert.notInclude(JSON.stringify(edited), SECRET);
+      const afterEdit = yield* readJson(userConfigPath);
+      assert.deepStrictEqual(Object.keys(afterEdit.mcpServers), ["first", "docs-2"]);
+      assert.deepStrictEqual(afterEdit.mcpServers["docs-2"], {
+        type: "stdio",
+        command: "npx",
+        args: ["docs-mcp", "--fast"],
+        env: { API_TOKEN: SECRET },
+      });
+
+      // Editing an HTTP server keeps the keys T3 Code doesn't manage.
+      yield* service.upsert({
+        scope: "user",
+        name: "first",
+        previousName: "first",
+        transport: "http",
+        url: "https://b.test/mcp",
+      });
+      yield* service.remove({ scope: "user", name: "docs-2" });
+      assert.deepStrictEqual(yield* readJson(userConfigPath), {
+        numStartups: 7,
+        projects: { "/somewhere": { allowedTools: [] } },
+        mcpServers: { first: { type: "http", url: "https://b.test/mcp", timeout: 5 } },
+      });
+
+      const duplicate = yield* service
+        .upsert({ scope: "user", name: "first", transport: "http", url: "https://c.test" })
+        .pipe(Effect.flip);
+      assert.strictEqual(duplicate.reason, "duplicate");
+    }),
+  );
+
+  it.effect("writes project servers to .mcp.json and lists local ones read-only", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const fs = yield* FileSystem.FileSystem;
+      const { service, project, readJson } = yield* setup(undefined);
+      // Claude keys local servers by the folder as opened, here with a trailing slash.
+      const userConfig = (yield* service.list({})).userConfigPath;
+      yield* fs.writeFileString(
+        userConfig,
+        JSON.stringify({
+          projects: { [`${project}/`]: { mcpServers: { mine: { command: "local-mcp" } } } },
+        }),
+      );
+      const listed = yield* service.upsert({
+        projectId,
+        scope: "project",
+        name: "team",
+        transport: "sse",
+        url: "https://team.test/sse",
+        headers: { Authorization: `Bearer ${SECRET}` },
+      });
+      assert.notInclude(JSON.stringify(listed), SECRET);
+      assert.deepStrictEqual(
+        listed.servers.map((server) => [server.name, server.scope, server.editable]),
+        [
+          ["team", "project", true],
+          ["mine", "local", false],
+        ],
+      );
+      assert.deepStrictEqual(yield* readJson(path.join(project, ".mcp.json")), {
+        mcpServers: {
+          team: {
+            type: "sse",
+            url: "https://team.test/sse",
+            headers: { Authorization: `Bearer ${SECRET}` },
+          },
+        },
+      });
+    }),
+  );
+
+  it.effect("reports a malformed config as text and never writes to it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const broken = `{"mcpServers": {"a": ${SECRET}`;
+      const { service, userConfigPath } = yield* setup(broken);
+
+      const listed = yield* service.list({});
+      assert.deepStrictEqual(listed.problems, [
+        { path: userConfigPath, message: "Claude Code can't parse this file." },
+      ]);
+      assert.notInclude(JSON.stringify(listed), SECRET);
+
+      const failure = yield* service
+        .upsert({ scope: "user", name: "x", transport: "stdio", command: "x" })
+        .pipe(Effect.flip);
+      assert.strictEqual(failure.reason, "malformed");
+      assert.notInclude(failure.message, SECRET);
+      assert.strictEqual(yield* fs.readFileString(userConfigPath), broken);
+    }),
+  );
+});
+
+it("parses Claude Code's health check output", () => {
+  const output = [
+    "Checking MCP server health…",
+    "",
+    "bad-stdio: false  - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed",
+    "docs: npx docs-mcp - ✓ Connected",
+    "linear: https://mcp.linear.app/mcp (HTTP) - ! Needs authentication",
+    "proj-one: false  - ⏸ Pending approval (run `claude` to approve)",
+  ].join("\n");
+  assert.deepStrictEqual(
+    ClaudeMcpServers.parseClaudeMcpListOutput(output, [
+      "bad-stdio",
+      "docs",
+      "linear",
+      "proj-one",
+      "missing",
+    ]),
+    {
+      "bad-stdio": "failed",
+      docs: "connected",
+      linear: "needs-auth",
+      "proj-one": "pending",
+      missing: "unknown",
+    },
+  );
+});
