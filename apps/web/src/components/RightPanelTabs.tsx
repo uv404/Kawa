@@ -339,36 +339,65 @@ function SurfaceMenuItem(props: {
   return <DisabledReasonTooltip reason={props.disabledReason} trigger={item} />;
 }
 
+interface PluginSideView {
+  readonly key: string;
+  readonly title: string;
+  readonly target: PluginViewTarget | null;
+  readonly error: string | undefined;
+}
+
 /** Side panel views of the environment's plugins; a plugin that cannot load says why. */
+function usePluginSideViews(environmentId: EnvironmentId): ReadonlyArray<PluginSideView> {
+  const plugins =
+    useEnvironmentQuery(pluginEnvironment.list({ environmentId, input: {} })).data ?? [];
+  return plugins.flatMap((plugin): PluginSideView[] => {
+    if (!plugin.manifest) {
+      return [{ key: plugin.id, title: plugin.id, target: null, error: plugin.error }];
+    }
+    return (plugin.manifest.views ?? [])
+      .filter((view) => view.placements.includes("side-panel"))
+      .map((view) => ({
+        key: `${plugin.id}/${view.id}`,
+        title: view.title,
+        target: { pluginId: plugin.id, viewId: view.id, title: view.title },
+        error: undefined,
+      }));
+  });
+}
+
 function PluginViewMenuItems(props: {
   environmentId: EnvironmentId;
   onAdd: (view: PluginViewTarget) => void;
 }) {
-  const plugins =
-    useEnvironmentQuery(pluginEnvironment.list({ environmentId: props.environmentId, input: {} }))
-      .data ?? [];
-  return plugins.flatMap((plugin) => {
-    if (!plugin.manifest) {
-      return [
-        <SurfaceMenuItem key={plugin.id} available={false} disabledReason={plugin.error}>
-          <Puzzle />
-          {plugin.id}
-        </SurfaceMenuItem>,
-      ];
-    }
-    return (plugin.manifest.views ?? [])
-      .filter((view) => view.placements.includes("side-panel"))
-      .map((view) => (
-        <SurfaceMenuItem
-          key={`${plugin.id}/${view.id}`}
-          available
-          onClick={() => props.onAdd({ pluginId: plugin.id, viewId: view.id, title: view.title })}
-        >
-          <Puzzle />
-          {view.title}
-        </SurfaceMenuItem>
-      ));
+  return usePluginSideViews(props.environmentId).map((view) => {
+    const target = view.target;
+    return (
+      <SurfaceMenuItem
+        key={view.key}
+        available={target !== null}
+        disabledReason={view.error}
+        {...(target ? { onClick: () => props.onAdd(target) } : {})}
+      >
+        <Puzzle />
+        {view.title}
+      </SurfaceMenuItem>
+    );
   });
+}
+
+function PluginSideViews(props: {
+  environmentId: EnvironmentId | null;
+  children: (views: ReadonlyArray<PluginSideView>) => ReactNode;
+}) {
+  if (props.environmentId === null) return props.children([]);
+  return <PluginSideViewsQuery environmentId={props.environmentId} render={props.children} />;
+}
+
+function PluginSideViewsQuery(props: {
+  environmentId: EnvironmentId;
+  render: (views: ReadonlyArray<PluginSideView>) => ReactNode;
+}) {
+  return props.render(usePluginSideViews(props.environmentId));
 }
 
 function RightPanelEmptyState(props: {
@@ -392,6 +421,8 @@ function RightPanelEmptyState(props: {
   deviceAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
+  pluginViews: ReadonlyArray<PluginSideView>;
+  onAddPluginView?: ((view: PluginViewTarget) => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -469,11 +500,32 @@ function RightPanelEmptyState(props: {
           },
         ]
       : []),
-  ] as const;
+  ];
 
-  type SurfaceAction = (typeof actions)[number];
+  const onAddPluginView = props.onAddPluginView;
+  const surfaceActions = [
+    ...actions.map((action) => ({ ...action, key: action.label, text: messages(action.label) })),
+    ...(onAddPluginView
+      ? props.pluginViews.map((view) => {
+          const target = view.target;
+          return {
+            key: view.key,
+            text: view.title,
+            icon: Puzzle,
+            shortcut: "",
+            available: target !== null,
+            disabledReason: view.error ?? "",
+            onClick: () => {
+              if (target) onAddPluginView(target);
+            },
+          };
+        })
+      : []),
+  ];
 
-  const availableActions = actions.filter((action) => action.available);
+  type SurfaceAction = (typeof surfaceActions)[number];
+
+  const availableActions = surfaceActions.filter((action) => action.available);
   const highlightIndex =
     availableActions.length === 0 ? -1 : Math.min(highlight, availableActions.length - 1);
 
@@ -549,10 +601,10 @@ function RightPanelEmptyState(props: {
           <T>Open a surface</T>
         </h3>
         <div className="flex flex-col gap-0.5">
-          {actions.map((action) =>
+          {surfaceActions.map((action) =>
             action.available ? (
               <div
-                key={action.label}
+                key={action.key}
                 className="group relative"
                 onMouseEnter={() => setHighlight(availableActions.indexOf(action))}
                 onMouseLeave={() =>
@@ -573,14 +625,14 @@ function RightPanelEmptyState(props: {
                   <span
                     className={cn(
                       "min-w-0 flex-1 truncate",
-                      action.label === "Browser" && props.browserProfiles.length > 1 && "pr-7",
+                      action.key === "Browser" && props.browserProfiles.length > 1 && "pr-7",
                     )}
                   >
-                    {messages(action.label)}
+                    {action.text}
                   </span>
-                  <Kbd>{action.shortcut}</Kbd>
+                  {action.shortcut ? <Kbd>{action.shortcut}</Kbd> : null}
                 </button>
-                {action.label === "Browser" && props.browserProfiles.length > 1 ? (
+                {action.key === "Browser" && props.browserProfiles.length > 1 ? (
                   <Menu>
                     <MenuTrigger
                       render={
@@ -609,7 +661,7 @@ function RightPanelEmptyState(props: {
               </div>
             ) : (
               <DisabledReasonTooltip
-                key={action.label}
+                key={action.key}
                 reason={action.disabledReason}
                 trigger={
                   <div
@@ -618,8 +670,8 @@ function RightPanelEmptyState(props: {
                     className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50"
                   >
                     {actionIcon(action, "size-4")}
-                    <span className="min-w-0 flex-1 truncate">{messages(action.label)}</span>
-                    <Kbd>{action.shortcut}</Kbd>
+                    <span className="min-w-0 flex-1 truncate">{action.text}</span>
+                    {action.shortcut ? <Kbd>{action.shortcut}</Kbd> : null}
                   </div>
                 }
               />
@@ -1742,27 +1794,33 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       </div>
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>
         {props.activeSurfaceId === null ? (
-          <RightPanelEmptyState
-            onAddBrowser={props.onAddBrowser}
-            onAddBrowserInProfile={props.onAddBrowserInProfile}
-            browserProfiles={browserProfiles}
-            onAddTerminal={props.onAddTerminal}
-            onAddDiff={props.onAddDiff}
-            onAddFiles={props.onAddFiles}
-            onAddPullRequest={props.onAddPullRequest}
-            onAddPullRequests={props.onAddPullRequests}
-            onAddDevice={props.onAddDevice}
-            onAddSideChat={props.onAddSideChat}
-            browserAvailable={props.browserAvailable}
-            terminalAvailable={props.terminalAvailable}
-            diffAvailable={props.diffAvailable}
-            filesAvailable={props.filesAvailable}
-            pullRequestAvailable={props.pullRequestAvailable}
-            pullRequestsAvailable={props.pullRequestsAvailable}
-            deviceAvailable={props.deviceAvailable}
-            sideChatAvailable={props.sideChatAvailable === true}
-            sideChatDisabledReason={props.sideChatDisabledReason ?? null}
-          />
+          <PluginSideViews environmentId={pluginEnvironmentId}>
+            {(pluginViews) => (
+              <RightPanelEmptyState
+                pluginViews={pluginViews}
+                onAddPluginView={props.onAddPluginView}
+                onAddBrowser={props.onAddBrowser}
+                onAddBrowserInProfile={props.onAddBrowserInProfile}
+                browserProfiles={browserProfiles}
+                onAddTerminal={props.onAddTerminal}
+                onAddDiff={props.onAddDiff}
+                onAddFiles={props.onAddFiles}
+                onAddPullRequest={props.onAddPullRequest}
+                onAddPullRequests={props.onAddPullRequests}
+                onAddDevice={props.onAddDevice}
+                onAddSideChat={props.onAddSideChat}
+                browserAvailable={props.browserAvailable}
+                terminalAvailable={props.terminalAvailable}
+                diffAvailable={props.diffAvailable}
+                filesAvailable={props.filesAvailable}
+                pullRequestAvailable={props.pullRequestAvailable}
+                pullRequestsAvailable={props.pullRequestsAvailable}
+                deviceAvailable={props.deviceAvailable}
+                sideChatAvailable={props.sideChatAvailable === true}
+                sideChatDisabledReason={props.sideChatDisabledReason ?? null}
+              />
+            )}
+          </PluginSideViews>
         ) : (
           props.children
         )}

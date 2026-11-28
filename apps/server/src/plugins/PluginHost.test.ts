@@ -114,6 +114,25 @@ describe("PluginHost", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live("names a missing view file relative to the plugin folder", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { pluginsDir } = yield* ServerConfig.ServerConfig;
+      yield* fs.remove(path.join(pluginsDir, "hello", "views", "Greeting.tsx"));
+
+      const error = yield* PluginHost.PluginHost.pipe(
+        Effect.flatMap((host) => host.buildView("hello", "greeting")),
+        Effect.asVoid,
+        Effect.flip,
+      );
+      expect(error).toMatchObject({ reason: "build-failed" });
+      expect(error.message).toContain("views/Greeting.tsx");
+      expect(error.message).not.toContain(pluginsDir);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("stops server code that hangs or fails to start and keeps serving other plugins", () =>
     Effect.gen(function* () {
       yield* installFixture();

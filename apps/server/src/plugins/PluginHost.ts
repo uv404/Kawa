@@ -212,7 +212,12 @@ export const make = Effect.fn("PluginHost.make")(function* (
               }),
         }),
       catch: (cause) =>
-        new PluginError({ pluginId, reason: "build-failed", detail: detailOf(cause) }),
+        new PluginError({
+          pluginId,
+          reason: "build-failed",
+          // Machine paths are noise to the user and the agent; name files as the plugin does.
+          detail: detailOf(cause).replaceAll(pluginDir + path.sep, ""),
+        }),
     });
     const output = result.outputFiles.find((file) => file.path === outfile);
     if (!output) {
