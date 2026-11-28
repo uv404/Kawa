@@ -55,9 +55,9 @@ async function loadPluginView(pluginId: string, viewId: string): Promise<PluginV
 
 const loads = new Map<string, Promise<PluginViewLoad>>();
 
-/** One load per key for `use()`; a new `attempt` loads the view again. */
-export function pluginViewLoad(pluginId: string, viewId: string, attempt: number) {
-  const key = `${pluginId}/${viewId}#${attempt}`;
+/** One load per key for `use()`; a new `version` (plugin revision or retry) loads the view again. */
+export function pluginViewLoad(pluginId: string, viewId: string, version: string) {
+  const key = `${pluginId}/${viewId}#${version}`;
   let load = loads.get(key);
   if (!load) {
     load = loadPluginView(pluginId, viewId);

@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
 import * as PluginHost from "./PluginHost.ts";
@@ -163,6 +165,106 @@ describe("PluginHost", () => {
       expect(errorOf("stuck")).toContain("did not answer in time");
       expect(errorOf("broken")).toContain("cannot start");
       expect(errorOf("hello")).toBeUndefined();
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it("maps watch events to the plugin they touch", () => {
+    expect(PluginHost.pluginIdOfWatchPath(null)).toBeNull();
+    expect(PluginHost.pluginIdOfWatchPath("hello")).toBe("hello");
+    expect(PluginHost.pluginIdOfWatchPath("hello/views/Greeting.tsx")).toBe("hello");
+    expect(PluginHost.pluginIdOfWatchPath("hello\\views\\Greeting.tsx")).toBe("hello");
+    expect(PluginHost.pluginIdOfWatchPath("hello/node_modules/react/index.js")).toBeUndefined();
+    expect(PluginHost.pluginIdOfWatchPath(".drafts/thread-1/draft/plugin.json")).toBeUndefined();
+  });
+
+  it.live("reloads an edited plugin: a build error shows as failed and fixing it recovers", () =>
+    Effect.gen(function* () {
+      const host = yield* PluginHost.PluginHost;
+      const viewFile = (body: string) => `export default function View() { ${body} }`;
+      yield* writePlugin("live", {
+        "plugin.json": manifest("live", {
+          server: "server.ts",
+          views: [
+            {
+              id: "main",
+              title: "Main",
+              icon: "puzzle",
+              entry: "View.tsx",
+              placements: ["side-panel"],
+            },
+          ],
+        }),
+        "server.ts": 'export default () => ({ version: () => "first" });',
+        "View.tsx": viewFile("return null;"),
+      });
+      const [first] = yield* host.list();
+      expect(first).toMatchObject({ id: "live", manifest: { id: "live" } });
+      expect(first?.error).toBeUndefined();
+      expect(yield* host.call({ pluginId: "live", method: "version" })).toBe("first");
+
+      yield* writePlugin("live", { "View.tsx": viewFile("return <div>;") });
+      const [broken] = yield* host.list();
+      expect(broken?.revision).not.toBe(first?.revision);
+      expect(broken?.error).toContain("Plugin build failed");
+      expect(broken?.error).toContain("View.tsx");
+      expect(broken?.manifest?.id).toBe("live");
+
+      yield* writePlugin("live", {
+        "View.tsx": viewFile("return <div />;"),
+        "server.ts": 'export default () => ({ version: () => "second!" });',
+      });
+      const [fixed] = yield* host.list();
+      expect(fixed?.error).toBeUndefined();
+      // The old worker was ended, so the edited server code answers.
+      expect(yield* host.call({ pluginId: "live", method: "version" })).toBe("second!");
+      // Nothing changed, so nothing reloads.
+      expect((yield* host.list())[0]?.revision).toBe(fixed?.revision);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("pushes a changed list when the watcher sees a saved file", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      const host = yield* PluginHost.PluginHost;
+      const updates = yield* host.changes.pipe(Stream.toQueue({ capacity: "unbounded" }));
+      const initial = yield* Queue.take(updates);
+      expect(initial.map((plugin) => plugin.id)).toEqual(["hello"]);
+
+      yield* writePlugin("hello", {
+        "plugin.json": JSON.stringify({
+          id: "hello",
+          name: "Edited",
+          description: "",
+          version: "1.0.1",
+        }),
+      });
+      let next = yield* Queue.take(updates);
+      while (next[0]?.manifest?.name !== "Edited") next = yield* Queue.take(updates);
+      expect(next[0]?.revision).not.toBe(initial[0]?.revision);
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.live("measures each plugin folder with node_modules but without following links", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { pluginsDir } = yield* ServerConfig.ServerConfig;
+      const pluginJson = manifest("sized");
+      yield* writePlugin("sized", {
+        "plugin.json": pluginJson,
+        "node_modules/dep/index.js": "x".repeat(1_000),
+      });
+      yield* writePlugin("other", { "plugin.json": manifest("other") });
+      // A pnpm-style link to another folder must not be counted twice.
+      yield* fs.symlink(
+        path.join(pluginsDir, "other"),
+        path.join(pluginsDir, "sized", "node_modules", "other"),
+      );
+      yield* (yield* PluginHost.PluginHost).list();
+
+      const use = yield* (yield* PluginHost.PluginHost).diskUse();
+      expect(use["sized"]).toBe(pluginJson.length + 1_000);
+      expect(use["other"]).toBe(manifest("other").length);
     }).pipe(Effect.provide(layerTest)),
   );
 });

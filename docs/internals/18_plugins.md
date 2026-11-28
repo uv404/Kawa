@@ -24,6 +24,10 @@ Views, slots, agent tools, connectors, skills and workflows are listed in the ma
 
 Each plugin's server code runs in its own worker thread, not in the server's event loop. In the server, a loop in plugin code would freeze every thread and agent, cancel and time limits could not stop it, and reloading would leak modules. A child process per plugin was rejected because every plugin would start its own `node.exe`, which antivirus software on locked-down Windows machines handles badly. Ending a worker does not end processes the plugin started itself, so the plugin API offers a tracked `spawn`. Credentials and storage stay on the main side.
 
+## Live reload trusts a fingerprint, not watch events
+
+One raw recursive `fs.watch` on the plugins folder only marks plugins dirty. After a short debounce, a plugin reloads only if the mtime and size of its source files changed. Watch events repeat on every save, and on Windows they can be lost when the buffer overflows (a null filename, which Effect's `fileSystem.watch` drops, so it is not used here). A null filename rescans everything, and a failed watcher restarts with backoff. The list RPC rescans as well, so a missed event never leaves the list stale. Build output must stay outside the plugins folder, or every build would trigger another.
+
 ## Draft state is the folder's location
 
 A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the folder. A flag in `plugin.json` or a database row could disagree with the folder after a crash or a manual copy, and would leak thread ids into exports. Editing a kept plugin works on a draft copy, which reads the plugin's storage but writes to a scratch layer.

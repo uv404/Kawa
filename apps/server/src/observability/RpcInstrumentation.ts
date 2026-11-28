@@ -226,6 +226,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.mcpAppsReadResource]: "provider",
   [WS_METHODS.pluginsList]: "workspace",
   [WS_METHODS.pluginsCall]: "workspace",
+  [WS_METHODS.pluginsSubscribe]: "workspace",
+  [WS_METHODS.pluginsDiskUse]: "workspace",
   [WS_METHODS.subscribeVcsStatus]: "vcs",
   [WS_METHODS.subscribeVcsBranch]: "vcs",
   [WS_METHODS.vcsRefreshBranch]: "vcs",

@@ -72,7 +72,7 @@ import { isElectron } from "~/env";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
 import type { PluginViewTarget, RightPanelSurface } from "~/rightPanelStore";
-import { pluginEnvironment } from "~/state/plugins";
+import { usePlugins } from "~/state/plugins";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { cn } from "~/lib/utils";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
@@ -360,8 +360,7 @@ interface PluginSideView {
 
 /** Side panel views of the environment's plugins; a plugin that cannot load says why. */
 function usePluginSideViews(environmentId: EnvironmentId): ReadonlyArray<PluginSideView> {
-  const plugins =
-    useEnvironmentQuery(pluginEnvironment.list({ environmentId, input: {} })).data ?? [];
+  const plugins = usePlugins(environmentId);
   return plugins.flatMap((plugin): PluginSideView[] => {
     if (!plugin.manifest) {
       return [{ key: plugin.id, title: plugin.id, target: null, error: plugin.error }];

@@ -13045,5 +13045,15 @@
   "acc0b66f9a0a3f09": "Ta bort {name}? Agenter som använder listan slutar också använda den.",
   "31fb4e17207ae724": "Ingen aktiverad leverantör använder MCP-servrar.",
   "6593d39dec677d29": "Servrar du lägger till här delas med agenterna ovan.",
-  "778f7e50ad595f55": "Sparas där agenterna ovan läser det, så deras egna kommandoradsverktyg ser det också."
+  "778f7e50ad595f55": "Sparas där agenterna ovan läser det, så deras egna kommandoradsverktyg ser det också.",
+  "c1b7649ac731ed07": "Plugins",
+  "2f643591c6d03225": "plugins tillägg vyer status ladda om fel",
+  "82c7cb5591d118c8": "Anslut en miljö för att se dess plugins.",
+  "53f5869c9bacc3de": "När du sparar ett plugins filer laddas det om här och i öppna vyer.",
+  "cbd8c04be50de551": "Det gick inte att läsa in plugins",
+  "554f6ede1dced67b": "Inga plugins än",
+  "e6c7d3afa2be3b4f": "Plugins som agenten bygger och som du behåller visas här.",
+  "35e51c21cc5fc3fc": "Misslyckades",
+  "2de59cb4df603f53": "Inläst",
+  "794e90085842755e": "Diskanvändning"
 }

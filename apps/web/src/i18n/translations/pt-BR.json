@@ -13038,5 +13038,15 @@
   "acc0b66f9a0a3f09": "Remover {name}? Os agentes que usam esta lista também deixarão de usá-lo.",
   "31fb4e17207ae724": "Nenhum provedor ativado usa servidores MCP.",
   "6593d39dec677d29": "Os servidores adicionados aqui são compartilhados com os agentes acima.",
-  "778f7e50ad595f55": "Salvo onde os agentes acima o leem, então as próprias ferramentas de linha de comando deles também o veem."
+  "778f7e50ad595f55": "Salvo onde os agentes acima o leem, então as próprias ferramentas de linha de comando deles também o veem.",
+  "c1b7649ac731ed07": "Plugins",
+  "2f643591c6d03225": "plugins extensões visualizações status recarregar erros",
+  "82c7cb5591d118c8": "Conecte um ambiente para ver os plugins dele.",
+  "53f5869c9bacc3de": "Salvar os arquivos de um plugin o recarrega aqui e nas visualizações abertas.",
+  "cbd8c04be50de551": "Não foi possível carregar os plugins",
+  "554f6ede1dced67b": "Nenhum plugin ainda",
+  "e6c7d3afa2be3b4f": "Os plugins que o agente cria e você mantém aparecem aqui.",
+  "35e51c21cc5fc3fc": "Falhou",
+  "2de59cb4df603f53": "Carregado",
+  "794e90085842755e": "Uso de disco"
 }
