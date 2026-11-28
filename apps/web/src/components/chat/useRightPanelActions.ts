@@ -21,6 +21,7 @@ import { useDiffPanelStore } from "../../diffPanelStore";
 import { type ThreadPanelPresentation } from "../../rightPanelLayout";
 import {
   selectThreadPanelOpen,
+  type PluginViewTarget,
   type RightPanelSurface,
   useRightPanelStore,
 } from "../../rightPanelStore";
@@ -171,6 +172,11 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "device");
   };
   const addDeviceSurfaceStable = useStableCallback(addDeviceSurface);
+  const addPluginViewSurface = (view: PluginViewTarget) => {
+    if (!activeThreadRef) return;
+    useRightPanelStore.getState().openPluginView(activeThreadRef, view);
+  };
+  const addPluginViewSurfaceStable = useStableCallback(addPluginViewSurface);
   const openFileSurface = (relativePath: string) => {
     if (!activeThreadRef || !activeProject) return;
     useRightPanelStore.getState().openFile(activeThreadRef, relativePath);
@@ -343,6 +349,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,
+    addPluginViewSurfaceStable,
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
     closePreviewPanelStable,

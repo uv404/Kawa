@@ -1,0 +1,67 @@
+import type { ComponentType } from "react";
+import * as React from "react";
+import * as ReactDOM from "react-dom";
+import * as JsxRuntime from "react/jsx-runtime";
+
+import { msg } from "gt-react";
+
+import { m } from "~/i18n/messages";
+import { resolvePrimaryEnvironmentHttpUrl } from "~/environments/primary";
+import { readDesktopPrimaryBearerToken } from "~/environments/primary/desktopAuth";
+
+export type PluginCall = (method: string, input?: unknown) => Promise<unknown>;
+export type PluginViewComponent = ComponentType<{ readonly call: PluginCall }>;
+export type PluginViewLoad =
+  | { readonly ok: true; readonly View: PluginViewComponent }
+  | { readonly ok: false; readonly error: string };
+
+declare global {
+  var __tonicodePluginRuntime: Readonly<Record<string, unknown>> | undefined;
+}
+
+// shortcut: shares only react and react-dom; add components/ui, cn, lucide, dnd-kit and recharts
+// as lazy slots (#26) when a plugin needs them.
+const installSharedRuntime = () => {
+  globalThis.__tonicodePluginRuntime ??= {
+    react: React,
+    "react/jsx-runtime": JsxRuntime,
+    "react-dom": ReactDOM,
+  };
+};
+
+async function loadPluginView(pluginId: string, viewId: string): Promise<PluginViewLoad> {
+  try {
+    const url = resolvePrimaryEnvironmentHttpUrl(`/api/plugins/${pluginId}/views/${viewId}.js`);
+    // Desktop reaches its server on another origin with a bearer token; the browser uses its cookie.
+    const bearer = await readDesktopPrimaryBearerToken();
+    const response = await fetch(
+      url,
+      bearer ? { headers: { authorization: `Bearer ${bearer}` } } : { credentials: "include" },
+    );
+    const source = await response.text();
+    if (!response.ok) return { ok: false, error: source };
+    installSharedRuntime();
+    const moduleUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    const module = (await import(/* @vite-ignore */ moduleUrl)) as { default?: unknown };
+    URL.revokeObjectURL(moduleUrl);
+    if (typeof module.default !== "function") {
+      return { ok: false, error: m(msg("The view must default-export a React component.")) };
+    }
+    return { ok: true, View: module.default as PluginViewComponent };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+const loads = new Map<string, Promise<PluginViewLoad>>();
+
+/** One load per key for `use()`; a new `attempt` loads the view again. */
+export function pluginViewLoad(pluginId: string, viewId: string, attempt: number) {
+  const key = `${pluginId}/${viewId}#${attempt}`;
+  let load = loads.get(key);
+  if (!load) {
+    load = loadPluginView(pluginId, viewId);
+    loads.set(key, load);
+  }
+  return load;
+}

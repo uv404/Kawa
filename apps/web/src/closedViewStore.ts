@@ -86,6 +86,13 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
       );
     case "thread":
       return typeof surface.threadId === "string" && surface.id === `thread:${surface.threadId}`;
+    case "plugin":
+      return (
+        typeof surface.pluginId === "string" &&
+        typeof surface.viewId === "string" &&
+        typeof surface.title === "string" &&
+        surface.id === `plugin:${surface.pluginId}/${surface.viewId}`
+      );
     case "linked-thread":
       return (
         (surface.title === null || typeof surface.title === "string") &&

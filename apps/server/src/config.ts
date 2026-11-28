@@ -45,6 +45,9 @@ export interface ServerDerivedPaths {
   readonly worktreesDir: string;
   /** Where workflow definition files live. In the home itself: they are the user's own code. */
   readonly workflowsDir: string;
+  /** Kept plugins, one folder per id; drafts live under `.drafts`. User code, like workflows. */
+  readonly pluginsDir: string;
+  readonly pluginCacheDir: string;
   readonly worktreeCheckoutCacheDir: string;
   readonly attachmentsDir: string;
   readonly browserArtifactsDir: string;
@@ -165,6 +168,8 @@ export const deriveServerPaths = Effect.fn(function* (
     providerStatusCacheDir,
     worktreesDir: join(baseDir, "worktrees"),
     workflowsDir: join(baseDir, "workflows"),
+    pluginsDir: join(baseDir, "plugins"),
+    pluginCacheDir: join(providerStatusCacheDir, "plugins"),
     worktreeCheckoutCacheDir: join(providerStatusCacheDir, "worktree-checkouts"),
     attachmentsDir,
     browserArtifactsDir: join(stateDir, "browser-artifacts"),

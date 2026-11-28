@@ -52,6 +52,7 @@ import {
   Globe2,
   MessagesSquare,
   Plus,
+  Puzzle,
   TerminalSquare,
   Volume2Icon,
   VolumeOffIcon,
@@ -70,7 +71,9 @@ import {
 import { isElectron } from "~/env";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
-import type { RightPanelSurface } from "~/rightPanelStore";
+import type { PluginViewTarget, RightPanelSurface } from "~/rightPanelStore";
+import { pluginEnvironment } from "~/state/plugins";
+import { usePrimaryEnvironmentId } from "~/state/environments";
 import { cn } from "~/lib/utils";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
@@ -158,6 +161,8 @@ export interface RightPanelTabsProps {
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
+  /** Absent where plugin views are not offered. */
+  onAddPluginView?: ((view: PluginViewTarget) => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -314,9 +319,9 @@ function DisabledReasonTooltip(props: { reason: string; trigger: ReactElement })
 
 function SurfaceMenuItem(props: {
   available: boolean;
-  disabledReason?: string;
-  shortcut: string;
-  onClick: () => void;
+  disabledReason?: string | undefined;
+  shortcut?: string;
+  onClick?: () => void;
   children: ReactNode;
 }) {
   const item = (
@@ -327,11 +332,43 @@ function SurfaceMenuItem(props: {
       aria-keyshortcuts={props.shortcut}
     >
       {props.children}
-      <MenuShortcut>{props.shortcut}</MenuShortcut>
+      {props.shortcut ? <MenuShortcut>{props.shortcut}</MenuShortcut> : null}
     </MenuItem>
   );
   if (props.available || !props.disabledReason) return item;
   return <DisabledReasonTooltip reason={props.disabledReason} trigger={item} />;
+}
+
+/** Side panel views of the environment's plugins; a plugin that cannot load says why. */
+function PluginViewMenuItems(props: {
+  environmentId: EnvironmentId;
+  onAdd: (view: PluginViewTarget) => void;
+}) {
+  const plugins =
+    useEnvironmentQuery(pluginEnvironment.list({ environmentId: props.environmentId, input: {} }))
+      .data ?? [];
+  return plugins.flatMap((plugin) => {
+    if (!plugin.manifest) {
+      return [
+        <SurfaceMenuItem key={plugin.id} available={false} disabledReason={plugin.error}>
+          <Puzzle />
+          {plugin.id}
+        </SurfaceMenuItem>,
+      ];
+    }
+    return (plugin.manifest.views ?? [])
+      .filter((view) => view.placements.includes("side-panel"))
+      .map((view) => (
+        <SurfaceMenuItem
+          key={`${plugin.id}/${view.id}`}
+          available
+          onClick={() => props.onAdd({ pluginId: plugin.id, viewId: view.id, title: view.title })}
+        >
+          <Puzzle />
+          {view.title}
+        </SurfaceMenuItem>
+      ));
+  });
 }
 
 function RightPanelEmptyState(props: {
@@ -626,6 +663,8 @@ function surfaceTitle(
     case "thread":
       // Until the thread's own title loads.
       return resolve(msg("Thread"));
+    case "plugin":
+      return surface.title;
     case "linked-thread":
       return linkedThreadTitle(
         surface,
@@ -725,6 +764,9 @@ function SurfaceIcon({
       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
     case "linked-thread":
       return <MessagesSquare className="size-3 shrink-0" />;
+    case "plugin":
+      // shortcut: one icon for every plugin view; map the manifest's lucide `icon` lazily later.
+      return <Puzzle className="size-3 shrink-0" />;
     case "device":
       return surface.target?.platform === "ios" ? (
         <AppleIcon className="size-3 shrink-0" />
@@ -1239,6 +1281,12 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       : []),
   ] as const;
   const canAddSurface = addSurfaceActions.some((action) => action.available);
+  // Views load over the primary environment's HTTP origin.
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const pluginEnvironmentId =
+    props.environmentId !== null && props.environmentId === primaryEnvironmentId
+      ? props.environmentId
+      : null;
 
   if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
 
@@ -1622,6 +1670,12 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                       </SurfaceMenuItem>
                     );
                   })}
+                  {pluginEnvironmentId !== null && props.onAddPluginView ? (
+                    <PluginViewMenuItems
+                      environmentId={pluginEnvironmentId}
+                      onAdd={props.onAddPluginView}
+                    />
+                  ) : null}
                 </MenuPopup>
               </Menu>
             ) : null}

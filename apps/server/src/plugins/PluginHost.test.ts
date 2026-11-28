@@ -1,0 +1,149 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+
+import * as ServerConfig from "../config.ts";
+import * as PluginHost from "./PluginHost.ts";
+
+const layerTest = Layer.effect(
+  PluginHost.PluginHost,
+  // Real worker threads: a hung call has to be stopped by the wall clock.
+  PluginHost.make({ callTimeout: Duration.millis(500) }),
+).pipe(
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-plugins-test-" })),
+  Layer.provideMerge(NodeServices.layer),
+);
+
+const installFixture = Effect.fn("installFixture")(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { pluginsDir } = yield* ServerConfig.ServerConfig;
+  yield* fs.makeDirectory(pluginsDir, { recursive: true });
+  yield* fs.copy(
+    path.join(import.meta.dirname, "../../test/fixtures/plugins/hello"),
+    path.join(pluginsDir, "hello"),
+  );
+});
+
+const writePlugin = Effect.fn("writePlugin")(function* (
+  folder: string,
+  files: Readonly<Record<string, string>>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { pluginsDir } = yield* ServerConfig.ServerConfig;
+  for (const [name, contents] of Object.entries(files)) {
+    const file = path.join(pluginsDir, folder, name);
+    yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+    yield* fs.writeFileString(file, contents);
+  }
+});
+
+const manifest = (id: string, extra: Record<string, unknown> = {}) =>
+  JSON.stringify({ id, name: id, description: "", version: "1.0.0", ...extra });
+
+describe("PluginHost", () => {
+  it.live(
+    "reports an invalid plugin.json or a folder that is not its id as text naming the field",
+    () =>
+      Effect.gen(function* () {
+        yield* installFixture();
+        yield* writePlugin("bad-version", {
+          "plugin.json": JSON.stringify({
+            id: "bad-version",
+            name: "x",
+            description: "",
+            version: "1",
+          }),
+        });
+        yield* writePlugin("folder-name", { "plugin.json": manifest("other-id") });
+        yield* writePlugin("no-manifest", { "README.md": "" });
+        yield* writePlugin(".drafts/thread-1/draft", { "plugin.json": manifest("draft") });
+
+        const plugins = yield* (yield* PluginHost.PluginHost).list();
+
+        expect(plugins.map((plugin) => plugin.id)).toEqual([
+          "bad-version",
+          "folder-name",
+          "hello",
+          "no-manifest",
+        ]);
+        const errorOf = (id: string) => plugins.find((plugin) => plugin.id === id)?.error;
+        expect(errorOf("bad-version")).toContain('at ["version"]');
+        expect(errorOf("folder-name")).toContain(
+          'id: "other-id" must equal the folder name "folder-name"',
+        );
+        expect(errorOf("no-manifest")).toContain("plugin.json is missing");
+        expect(plugins.find((plugin) => plugin.id === "hello")).toMatchObject({
+          manifest: { id: "hello", views: [{ id: "greeting", placements: ["side-panel"] }] },
+        });
+        expect(errorOf("hello")).toBeUndefined();
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("builds the fixture's view against the host's React and calls its worker", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      const host = yield* PluginHost.PluginHost;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { pluginCacheDir } = yield* ServerConfig.ServerConfig;
+
+      const view = yield* host.buildView("hello", "greeting");
+      expect(view).toContain('globalThis.__tonicodePluginRuntime["react"]');
+      expect(view).toContain('globalThis.__tonicodePluginRuntime["react/jsx-runtime"]');
+      expect(view).not.toContain("react.production");
+      expect(yield* fs.exists(path.join(pluginCacheDir, "hello", "view-greeting.js"))).toBe(true);
+
+      const result = yield* host.call({
+        pluginId: "hello",
+        method: "greet",
+        input: { name: "Ada" },
+      });
+      expect(result).toEqual({ message: "Hello, Ada, from hello's server code." });
+
+      const missing = yield* host
+        .call({ pluginId: "hello", method: "nope" })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(missing).toMatchObject({ reason: "server-failed" });
+      expect(missing.message).toContain('no method "nope"');
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("stops server code that hangs or fails to start and keeps serving other plugins", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      yield* writePlugin("stuck", {
+        "plugin.json": manifest("stuck", { server: "server.ts" }),
+        "server.ts": "export default () => ({ spin: () => { while (true) {} } });",
+      });
+      yield* writePlugin("broken", {
+        "plugin.json": manifest("broken", { server: "server.ts" }),
+        "server.ts": 'export default () => { throw new Error("cannot start"); };',
+      });
+      const host = yield* PluginHost.PluginHost;
+
+      const hung = yield* host
+        .call({ pluginId: "stuck", method: "spin" })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(hung.reason).toBe("timeout");
+      const broken = yield* host
+        .call({ pluginId: "broken", method: "any" })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(broken.message).toContain("cannot start");
+
+      expect(yield* host.call({ pluginId: "hello", method: "greet" })).toEqual({
+        message: "Hello, world, from hello's server code.",
+      });
+      const plugins = yield* host.list();
+      const errorOf = (id: string) => plugins.find((plugin) => plugin.id === id)?.error;
+      expect(errorOf("stuck")).toContain("did not answer in time");
+      expect(errorOf("broken")).toContain("cannot start");
+      expect(errorOf("hello")).toBeUndefined();
+    }).pipe(Effect.provide(layerTest)),
+  );
+});
