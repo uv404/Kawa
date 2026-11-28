@@ -382,6 +382,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     usageLimits: usageLimitsOffered,
     codexFeedback: selectedProviderStatus?.driver === "codex",
     freshSession: props.onFreshSession !== undefined && draftContext === undefined,
+    // Mobile has no MCP servers page, so `/mcp` there is ordinary text.
+    mcpSettings: false,
   });
   const sendPresentation = resolveComposerSendPresentation(
     {

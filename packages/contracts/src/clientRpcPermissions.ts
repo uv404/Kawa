@@ -23,6 +23,12 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
   [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,
+  // Claude Code starts the servers in this list, so editing it is running code there, as a terminal does.
+  [WS_METHODS.providerMcpServersUpsert]: AuthTerminalOperateScope,
+  [WS_METHODS.providerMcpServersRemove]: AuthTerminalOperateScope,
+  [WS_METHODS.providerMcpServersSetEnabled]: AuthTerminalOperateScope,
+  // The health check starts every stdio server in the list.
+  [WS_METHODS.providerMcpServersStatus]: AuthTerminalOperateScope,
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,

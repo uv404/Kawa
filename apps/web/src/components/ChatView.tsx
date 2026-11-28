@@ -3,6 +3,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import { draftSupportedRuntimeModes } from "./chat/runtimeModeConfig";
+import { mcpSettingsScopeSearch } from "./chat/mcpSettingsNavigation";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
@@ -2724,6 +2725,14 @@ export default function ChatView(props: ChatViewProps) {
   };
   const toggleKeepFullHistoryStable = useStableCallback(toggleKeepFullHistory);
   const armFreshSessionStable = useStableCallback(() => armFreshSession(routeThreadKey));
+  const openMcpSettings = () => {
+    if (activeThreadEnvironmentId === undefined) return;
+    void navigate({
+      to: "/settings/mcp-servers",
+      search: mcpSettingsScopeSearch(activeThreadEnvironmentId, activeThreadProjectId ?? null),
+    });
+  };
+  const openMcpSettingsStable = useStableCallback(openMcpSettings);
   const handleRestoreThreadBranch = () => {
     if (!canWriteSourceControl) return;
     if (gitStatusQuery.data?.hasWorkingTreeChanges) {
@@ -3169,6 +3178,7 @@ export default function ChatView(props: ChatViewProps) {
     panelAnimationDurationMs,
     keepFullHistory,
     freshSessionAvailable: freshSessionCommandAvailable,
+    openMcpSettings: openMcpSettingsStable,
     resumeCompactionTokens,
     usageLimitsKey,
     usageLimitsOffered,
@@ -3922,6 +3932,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onFreshSession={
                                   freshSessionCommandAvailable ? armFreshSessionStable : undefined
                                 }
+                                onMcpSettingsCommand={openMcpSettingsStable}
                                 onUsageLimitsCommand={
                                   usageLimitsOffered &&
                                   usageLimitsKey !== null &&

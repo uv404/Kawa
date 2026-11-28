@@ -460,6 +460,15 @@ import {
   ScheduledTaskMutationResult,
 } from "./scheduledTask.ts";
 import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
+import {
+  McpServerConfigError,
+  McpServerList,
+  McpServerListInput,
+  McpServerRemoveInput,
+  McpServerSetEnabledInput,
+  McpServerStatusList,
+  McpServerUpsertInput,
+} from "./mcpServers.ts";
 import { AgentFeedbackAnswerInput, AgentFeedbackRequestError } from "./agentFeedback.ts";
 import {
   ProjectCloneActionInput,
@@ -528,6 +537,11 @@ export const WS_METHODS = {
   providerUploadFeedback: "provider.uploadFeedback",
   providerMcpSignInStart: "provider.mcpSignIn.start",
   providerMcpSignInComplete: "provider.mcpSignIn.complete",
+  providerMcpServersList: "provider.mcpServers.list",
+  providerMcpServersStatus: "provider.mcpServers.status",
+  providerMcpServersUpsert: "provider.mcpServers.upsert",
+  providerMcpServersRemove: "provider.mcpServers.remove",
+  providerMcpServersSetEnabled: "provider.mcpServers.setEnabled",
   providerAuthStart: "provider.auth.start",
   providerConsumeResetCredit: "provider.consumeResetCredit",
   providerAuthComplete: "provider.auth.complete",
@@ -1843,6 +1857,40 @@ const WsProviderMcpSignInCompleteRpc = Rpc.make(WS_METHODS.providerMcpSignInComp
   error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
 });
 
+const McpServersRpcError = Schema.Union([McpServerConfigError, EnvironmentAuthorizationError]);
+
+/** Claude Code's MCP servers: user scope, plus the project's `.mcp.json` and local ones. */
+const WsProviderMcpServersListRpc = Rpc.make(WS_METHODS.providerMcpServersList, {
+  payload: McpServerListInput,
+  success: McpServerList,
+  error: McpServersRpcError,
+});
+
+/** Runs Claude Code's own health check, which starts every stdio server, so it is slow. */
+const WsProviderMcpServersStatusRpc = Rpc.make(WS_METHODS.providerMcpServersStatus, {
+  payload: McpServerListInput,
+  success: McpServerStatusList,
+  error: McpServersRpcError,
+});
+
+const WsProviderMcpServersUpsertRpc = Rpc.make(WS_METHODS.providerMcpServersUpsert, {
+  payload: McpServerUpsertInput,
+  success: McpServerList,
+  error: McpServersRpcError,
+});
+
+const WsProviderMcpServersRemoveRpc = Rpc.make(WS_METHODS.providerMcpServersRemove, {
+  payload: McpServerRemoveInput,
+  success: McpServerList,
+  error: McpServersRpcError,
+});
+
+const WsProviderMcpServersSetEnabledRpc = Rpc.make(WS_METHODS.providerMcpServersSetEnabled, {
+  payload: McpServerSetEnabledInput,
+  success: McpServerList,
+  error: McpServersRpcError,
+});
+
 const WsSubscribeVcsBranchRpc = Rpc.make(WS_METHODS.subscribeVcsBranch, {
   payload: VcsStatusInput,
   success: VcsBranchStatus,
@@ -2686,6 +2734,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderUploadFeedbackRpc,
   WsProviderMcpSignInStartRpc,
   WsProviderMcpSignInCompleteRpc,
+  WsProviderMcpServersListRpc,
+  WsProviderMcpServersStatusRpc,
+  WsProviderMcpServersUpsertRpc,
+  WsProviderMcpServersRemoveRpc,
+  WsProviderMcpServersSetEnabledRpc,
   WsSubscribeVcsStatusRpc,
   WsSubscribeVcsBranchRpc,
   WsVcsRefreshBranchRpc,

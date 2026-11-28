@@ -213,6 +213,7 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
 export function SettingsSection({
   title,
   hideTitle = false,
+  description,
   icon,
   titleAction,
   headerAction,
@@ -223,6 +224,8 @@ export function SettingsSection({
 }: ComponentPropsWithoutRef<"section"> & {
   title: string;
   hideTitle?: boolean;
+  /** A slim line under the title, outside the grouped rows. */
+  description?: ReactNode;
   icon?: ReactNode;
   titleAction?: ReactNode;
   headerAction?: ReactNode;
@@ -257,6 +260,9 @@ export function SettingsSection({
           ) : null}
         </div>
       )}
+      {description && !hideTitle ? (
+        <div className="-mt-1.5 px-3 text-xs text-muted-foreground sm:px-4">{description}</div>
+      ) : null}
       <SettingsGroup data-settings-scroll-target={hideTitle ? "" : undefined} variant={variant}>
         {children}
       </SettingsGroup>

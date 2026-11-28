@@ -118,6 +118,29 @@ To show Claude task lists in the web and desktop apps, add
 **Environment** section in **Settings > Providers**. Each update shows as a Tasks
 row in the thread; open it to see every step.
 
+## Manage MCP servers
+
+**Settings > MCP servers** (or `/mcp` in the composer, which opens it for the thread's project)
+lists the MCP servers in Claude Code's own config, so it is the same
+list `claude mcp list` shows in a terminal, and a change in either place shows up in the other.
+New threads use the changed list. Servers saved for **You, in every project** go in Claude Code's
+`.claude.json`; servers saved for **This project** go in the project's `.mcp.json`, which is usually
+committed, so keep tokens in user servers or reference an environment variable such as
+`${API_TOKEN}`. With a project picked, servers saved for **Only me, in this project** (what `claude mcp add`
+saves by default) are listed and edited too. Values of environment variables and headers are never shown again after you save
+them: leave a value empty to keep it. **Check connections** runs Claude Code's own health check
+and asks each server that is on for its tools, which starts every stdio server once. Each server
+then shows its tools and a rough context cost (about four characters of tool names, descriptions
+and input schemas per token), remembered until you change that server. Managing servers needs permission to use terminals.
+
+Claude Code has no global off switch: a server is turned off per project. Pick a project in the
+bar at the top of Settings to use the switch on each server; it writes the same setting as
+`/mcp disable` in Claude Code, so it applies in the terminal too.
+
+The page reads the config of the default Claude instance in **Settings > Providers**, and its
+**Used by** line names the enabled instances that load this list. With none enabled, the page
+offers no edits.
+
 ## Sign in to an MCP server
 
 When an MCP server you added to Claude needs you to sign in, the thread shows a notice with

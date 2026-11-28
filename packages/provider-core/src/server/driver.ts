@@ -30,6 +30,11 @@ export interface ProviderDriverMetadata {
   /** Defaults to true; false rejects multiple instances of a global resource. */
   readonly supportsMultipleInstances?: boolean;
   readonly hasDefaultInstance?: boolean;
+  /**
+   * The agent loads the MCP server list Settings > MCP servers edits (Claude Code's own config).
+   * Unset means not supported yet: other agents keep their MCP servers in their own config.
+   */
+  readonly managesMcpServers?: boolean;
 }
 
 export type ProviderWorkspaceSnapshot = ServerProvider &
