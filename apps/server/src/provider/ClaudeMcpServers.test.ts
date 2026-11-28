@@ -117,7 +117,7 @@ it.layer(NodeServices.layer)("ClaudeMcpServers", (it) => {
     }),
   );
 
-  it.effect("writes project servers to .mcp.json and lists local ones read-only", () =>
+  it.effect("writes project servers to .mcp.json and lists local ones beside them", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const fs = yield* FileSystem.FileSystem;
@@ -143,7 +143,7 @@ it.layer(NodeServices.layer)("ClaudeMcpServers", (it) => {
         listed.servers.map((server) => [server.name, server.scope, server.editable]),
         [
           ["team", "project", true],
-          ["mine", "local", false],
+          ["mine", "local", true],
         ],
       );
       assert.deepStrictEqual(yield* readJson(path.join(project, ".mcp.json")), {
@@ -200,6 +200,62 @@ it.layer(NodeServices.layer)("ClaudeMcpServers", (it) => {
         projects: {
           [`${project}/`]: { allowedTools: ["Bash"], disabledMcpServers: ["team"] },
           "/elsewhere": { disabledMcpServers: ["docs"] },
+        },
+      });
+    }),
+  );
+
+  it.effect("adds, edits and removes local servers in the project's entry only", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { service, userConfigPath, project, readJson } = yield* setup(undefined);
+      const elsewhere = { mcpServers: { theirs: { command: "theirs-mcp" } } };
+      yield* fs.writeFileString(
+        userConfigPath,
+        JSON.stringify({
+          projects: {
+            "/elsewhere": elsewhere,
+            [`${project}/`]: { allowedTools: ["Bash"], mcpServers: { mine: { command: "old" } } },
+          },
+        }),
+      );
+
+      yield* service.upsert({
+        projectId,
+        scope: "local",
+        name: "mine-2",
+        previousName: "mine",
+        transport: "stdio",
+        command: "new",
+        env: { TOKEN: SECRET },
+      });
+      const added = yield* service.upsert({
+        projectId,
+        scope: "local",
+        name: "extra",
+        transport: "http",
+        url: "https://x.test/mcp",
+      });
+      assert.notInclude(JSON.stringify(added), SECRET);
+      assert.deepStrictEqual(
+        added.servers.map((server) => [server.name, server.scope, server.editable]),
+        [
+          ["mine-2", "local", true],
+          ["extra", "local", true],
+        ],
+      );
+      yield* service.remove({ projectId, scope: "local", name: "extra" });
+
+      // The existing entry, keyed with a trailing slash, is the one edited; no second key appears.
+      assert.deepStrictEqual(yield* readJson(userConfigPath), {
+        projects: {
+          "/elsewhere": elsewhere,
+          [`${project}/`]: {
+            allowedTools: ["Bash"],
+            mcpServers: {
+              "mine-2": { type: "stdio", command: "new", args: [], env: { TOKEN: SECRET } },
+            },
+          },
         },
       });
     }),

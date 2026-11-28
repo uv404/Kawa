@@ -2,7 +2,7 @@ import type {
   McpServerEntry,
   McpServerTransport,
   McpServerUpsertInput,
-  McpServerWritableScope,
+  McpServerScope,
   ProjectId,
 } from "@t3tools/contracts";
 
@@ -15,7 +15,7 @@ export interface McpServerValueDraft {
 
 export interface McpServerDraft {
   readonly name: string;
-  readonly scope: McpServerWritableScope;
+  readonly scope: McpServerScope;
   readonly transport: McpServerTransport;
   readonly command: string;
   /** One argument per line, so an argument may hold spaces. */
@@ -24,7 +24,7 @@ export interface McpServerDraft {
   readonly values: ReadonlyArray<McpServerValueDraft>;
 }
 
-export const emptyMcpServerDraft = (scope: McpServerWritableScope): McpServerDraft => ({
+export const emptyMcpServerDraft = (scope: McpServerScope): McpServerDraft => ({
   name: "",
   scope,
   transport: "stdio",
@@ -38,7 +38,7 @@ export function mcpServerDraftFromEntry(entry: McpServerEntry): McpServerDraft {
   const transport = entry.transport === "other" ? "stdio" : entry.transport;
   return {
     name: entry.name,
-    scope: entry.scope === "project" ? "project" : "user",
+    scope: entry.scope,
     transport,
     command: entry.command ?? "",
     args: (entry.args ?? []).join("\n"),

@@ -141,7 +141,6 @@ function McpServersSection({
 
   const removeServer = async (entry: McpServerEntry) => {
     const message = gt("Remove {name}? Claude Code stops using it too.", { name: entry.name });
-    if (entry.scope === "local") return;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (!confirmed) return;
@@ -464,13 +463,22 @@ function McpServerEditorDialog({
                   >
                     <SelectTrigger size="sm" aria-label={gt("Saved for")}>
                       <SelectValue>
-                        {draft.scope === "user" ? gt("You, in every project") : gt("This project")}
+                        {
+                          {
+                            user: gt("You, in every project"),
+                            local: gt("Only me, in this project"),
+                            project: gt("This project"),
+                          }[draft.scope]
+                        }
                       </SelectValue>
                     </SelectTrigger>
                     <SelectPopup>
                       <SelectItem value="user">{gt("You, in every project")}</SelectItem>
                       {projectId ? (
-                        <SelectItem value="project">{gt("This project")}</SelectItem>
+                        <>
+                          <SelectItem value="local">{gt("Only me, in this project")}</SelectItem>
+                          <SelectItem value="project">{gt("This project")}</SelectItem>
+                        </>
                       ) : null}
                     </SelectPopup>
                   </Select>

@@ -4,14 +4,11 @@ import { ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 /**
  * MCP servers in Claude Code's own config, which Claude Code and T3 Code share. `user` lives in
- * Claude's `.claude.json`, `project` in the project's `.mcp.json`, and `local` (per project, in
- * `.claude.json`) is listed but read-only here.
+ * Claude's `.claude.json`, `project` in the project's `.mcp.json`, and `local` in that file's
+ * entry for the project folder (`claude mcp add`'s default).
  */
 export const McpServerScope = Schema.Literals(["user", "project", "local"]);
 export type McpServerScope = typeof McpServerScope.Type;
-
-export const McpServerWritableScope = Schema.Literals(["user", "project"]);
-export type McpServerWritableScope = typeof McpServerWritableScope.Type;
 
 export const McpServerTransport = Schema.Literals(["stdio", "http", "sse"]);
 export type McpServerTransport = typeof McpServerTransport.Type;
@@ -62,7 +59,7 @@ export type McpServerListInput = typeof McpServerListInput.Type;
 
 export const McpServerUpsertInput = Schema.Struct({
   projectId: Schema.optionalKey(ProjectId),
-  scope: McpServerWritableScope,
+  scope: McpServerScope,
   name: McpServerName,
   /** The entry being edited; a different `name` renames it. */
   previousName: Schema.optionalKey(Schema.String),
@@ -78,7 +75,7 @@ export type McpServerUpsertInput = typeof McpServerUpsertInput.Type;
 
 export const McpServerRemoveInput = Schema.Struct({
   projectId: Schema.optionalKey(ProjectId),
-  scope: McpServerWritableScope,
+  scope: McpServerScope,
   name: Schema.String,
 });
 export type McpServerRemoveInput = typeof McpServerRemoveInput.Type;

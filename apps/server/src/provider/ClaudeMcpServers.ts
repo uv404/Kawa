@@ -46,8 +46,8 @@ const MANAGED_KEYS = ["type", "command", "args", "env", "url", "headers"] as con
 
 /**
  * The MCP server list Claude Code and T3 Code share, kept in Claude Code's own config: user
- * servers in `.claude.json`, project servers in the project's `.mcp.json`. Writes replace one
- * entry and keep every other key; local servers (per project in `.claude.json`) are read-only.
+ * servers in `.claude.json`, local ones in its entry for the project folder, project servers in
+ * the project's `.mcp.json`. Writes replace one entry and keep every other key.
  */
 export class ClaudeMcpServers extends Context.Service<
   ClaudeMcpServers,
@@ -100,7 +100,7 @@ function toEntry(name: string, config: JsonObject, scope: McpServerScope): McpSe
     ...(typeof config.url === "string" ? { url: config.url } : {}),
     envKeys: stringRecordKeys(config.env),
     headerKeys: stringRecordKeys(config.headers),
-    editable: scope !== "local" && transport !== "other",
+    editable: transport !== "other",
     enabled: true,
   };
 }
@@ -321,25 +321,42 @@ const make = Effect.gen(function* () {
     );
   }, writeLock.withPermits(1));
 
-  const editServers = (
-    filePath: string,
-    edit: (servers: JsonObject) => Effect.Effect<JsonObject, McpServerConfigError>,
-  ) =>
-    editDoc(filePath, (doc) =>
-      edit(isObject(doc.mcpServers) ? doc.mcpServers : {}).pipe(
-        Effect.map((mcpServers) => ({ ...doc, mcpServers })),
-      ),
-    );
-
-  const targetPath = Effect.fn("ClaudeMcpServers.targetPath")(function* (
+  /**
+   * Edits one scope's server map: user in `.claude.json`, local in that file's entry for the
+   * project, project in its `.mcp.json`.
+   */
+  const editScopeServers = Effect.fn("ClaudeMcpServers.editScopeServers")(function* (
     input: Pick<McpServerUpsertInput, "projectId" | "scope">,
+    edit: (servers: JsonObject) => Effect.Effect<JsonObject, McpServerConfigError>,
   ) {
     const { userConfigPath, projectRoot } = yield* resolvePaths(input.projectId);
-    if (input.scope === "user") return userConfigPath;
+    const serversOf = (holder: JsonObject) =>
+      isObject(holder.mcpServers) ? holder.mcpServers : {};
+    if (input.scope === "user") {
+      return yield* editDoc(userConfigPath, (doc) =>
+        edit(serversOf(doc)).pipe(Effect.map((mcpServers) => ({ ...doc, mcpServers }))),
+      );
+    }
     if (projectRoot === undefined) {
       return yield* new McpServerConfigError({ reason: "project_not_found" });
     }
-    return path.join(projectRoot, ".mcp.json");
+    if (input.scope === "project") {
+      return yield* editDoc(path.join(projectRoot, ".mcp.json"), (doc) =>
+        edit(serversOf(doc)).pipe(Effect.map((mcpServers) => ({ ...doc, mcpServers }))),
+      );
+    }
+    const windows = (yield* HostProcess.Platform) === "win32";
+    return yield* editDoc(userConfigPath, (doc) => {
+      const entry = projectEntry(doc, projectRoot, windows);
+      const key = projectEntryKey(doc, projectRoot, windows);
+      const projects = isObject(doc.projects) ? doc.projects : {};
+      return edit(serversOf(entry)).pipe(
+        Effect.map((mcpServers) => ({
+          ...doc,
+          projects: { ...projects, [key]: { ...entry, mcpServers } },
+        })),
+      );
+    });
   });
 
   const upsert = Effect.fn("ClaudeMcpServers.upsert")(function* (input: McpServerUpsertInput) {
@@ -349,8 +366,7 @@ const make = Effect.gen(function* () {
     if (input.transport !== "stdio" && !input.url?.trim()) {
       return yield* new McpServerConfigError({ reason: "missing_url" });
     }
-    const filePath = yield* targetPath(input);
-    yield* editServers(filePath, (servers) => {
+    yield* editScopeServers(input, (servers) => {
       const previousName = input.previousName;
       if (previousName !== undefined && !Object.hasOwn(servers, previousName)) {
         return Effect.fail(new McpServerConfigError({ reason: "not_found", server: previousName }));
@@ -375,8 +391,7 @@ const make = Effect.gen(function* () {
   });
 
   const remove = Effect.fn("ClaudeMcpServers.remove")(function* (input: McpServerRemoveInput) {
-    const filePath = yield* targetPath(input);
-    yield* editServers(filePath, (servers) => {
+    yield* editScopeServers(input, (servers) => {
       if (!Object.hasOwn(servers, input.name)) {
         return Effect.fail(new McpServerConfigError({ reason: "not_found", server: input.name }));
       }

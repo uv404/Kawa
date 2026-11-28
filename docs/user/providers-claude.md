@@ -126,8 +126,8 @@ list `claude mcp list` shows in a terminal, and a change in either place shows u
 New threads use the changed list. Servers saved for **You, in every project** go in Claude Code's
 `.claude.json`; servers saved for **This project** go in the project's `.mcp.json`, which is usually
 committed, so keep tokens in user servers or reference an environment variable such as
-`${API_TOKEN}`. Local servers (added with `claude mcp add` without a scope) are listed but edited
-in the terminal. Values of environment variables and headers are never shown again after you save
+`${API_TOKEN}`. With a project picked, servers saved for **Only me, in this project** (what `claude mcp add`
+saves by default) are listed and edited too. Values of environment variables and headers are never shown again after you save
 them: leave a value empty to keep it. **Check connections** runs Claude Code's own health check,
 which starts every server in the list. Managing servers needs permission to use terminals.
 
