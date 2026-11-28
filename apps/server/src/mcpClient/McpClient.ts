@@ -158,7 +158,10 @@ const make = Effect.gen(function* () {
         catch: (cause) => new McpClientError({ stage: "connect", cause }),
       }),
       (created) =>
-        Effect.tryPromise(() => created.close()).pipe(Effect.timeout("2 seconds"), Effect.ignore),
+        Effect.tryPromise({
+          try: () => created.close(),
+          catch: (cause) => new McpClientError({ stage: "request", cause }),
+        }).pipe(Effect.timeout("2 seconds"), Effect.ignore),
     );
     const listTools = Effect.tryPromise({
       try: async () => {

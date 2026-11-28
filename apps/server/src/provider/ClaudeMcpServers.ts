@@ -23,6 +23,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -427,7 +428,7 @@ const make = Effect.gen(function* () {
 
   const list = Effect.fn("ClaudeMcpServers.list")(function* (input: McpServerListInput) {
     const collected = yield* collect(input);
-    const cache = yield* readToolsCache;
+    const cache: Readonly<Record<string, McpServerTools>> = yield* readToolsCache;
     const usedBy = (yield* providerInstances.listInstances).flatMap((instance) => {
       const driverName = MCP_SERVER_DRIVERS.get(instance.driverKind);
       if (!instance.enabled || driverName === undefined) return [];
@@ -460,12 +461,12 @@ const make = Effect.gen(function* () {
     input: McpServerListInput,
   ) {
     const collected = yield* collect(input);
-    const checkedAt = new Date().toISOString();
+    const checkedAt = DateTime.formatIso(yield* DateTime.now);
     const results = yield* Effect.forEach(
       collected.servers.filter(({ entry }) => entry.enabled),
       ({ raw, entry }) => {
         const launch = launchFor(entry, raw.config, collected.projectRoot, process.env);
-        if (launch === undefined) return Effect.succeed(undefined);
+        if (launch === undefined) return Effect.undefined;
         return mcpClient.listTools(launch, { timeout: TOOLS_TIMEOUT }).pipe(
           Effect.map((tools): McpServerTools => ({
             checkedAt,

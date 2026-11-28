@@ -294,9 +294,14 @@ it.layer(NodeServices.layer)("ClaudeMcpServers", (it) => {
         instance("claude-work", "claudeAgent", false),
         instance("codex", "codex", true),
       ]);
-      assert.deepStrictEqual((yield* service.list({})).usedBy, [
-        { instanceId: "claudeAgent", driverKind: "claudeAgent", displayName: "Claude" },
-      ]);
+      assert.deepStrictEqual(
+        (yield* service.list({})).usedBy.map((user) => [
+          String(user.instanceId),
+          String(user.driverKind),
+          user.displayName,
+        ]),
+        [["claudeAgent", "claudeAgent", "Claude"]],
+      );
       const { service: none } = yield* setup(undefined, [instance("codex", "codex", true)]);
       assert.deepStrictEqual((yield* none.list({})).usedBy, []);
     }),
