@@ -80,6 +80,7 @@ import { issueEnvironment } from "~/state/issues";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import { readLocalApi } from "~/localApi";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { AndroidIcon, AppleIcon } from "~/components/Icons";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
@@ -321,6 +322,7 @@ function SurfaceMenuItem(props: {
   available: boolean;
   disabledReason?: string | undefined;
   shortcut?: string;
+  badge?: ReactNode;
   onClick?: () => void;
   children: ReactNode;
 }) {
@@ -333,10 +335,20 @@ function SurfaceMenuItem(props: {
     >
       {props.children}
       {props.shortcut ? <MenuShortcut>{props.shortcut}</MenuShortcut> : null}
+      {props.badge}
     </MenuItem>
   );
   if (props.available || !props.disabledReason) return item;
   return <DisabledReasonTooltip reason={props.disabledReason} trigger={item} />;
+}
+
+function PluginBadge() {
+  const gt = useGT();
+  return (
+    <Badge size="sm" variant="secondary" className="ms-auto">
+      {gt("Plugin", { $context: "badge marking a menu entry that a plugin added" })}
+    </Badge>
+  );
 }
 
 interface PluginSideView {
@@ -376,6 +388,7 @@ function PluginViewMenuItems(props: {
         key={view.key}
         available={target !== null}
         disabledReason={view.error}
+        badge={<PluginBadge />}
         {...(target ? { onClick: () => props.onAdd(target) } : {})}
       >
         <Puzzle />
@@ -504,7 +517,12 @@ function RightPanelEmptyState(props: {
 
   const onAddPluginView = props.onAddPluginView;
   const surfaceActions = [
-    ...actions.map((action) => ({ ...action, key: action.label, text: messages(action.label) })),
+    ...actions.map((action) => ({
+      ...action,
+      key: action.label,
+      text: messages(action.label),
+      plugin: false,
+    })),
     ...(onAddPluginView
       ? props.pluginViews.map((view) => {
           const target = view.target;
@@ -513,6 +531,7 @@ function RightPanelEmptyState(props: {
             text: view.title,
             icon: Puzzle,
             shortcut: "",
+            plugin: true,
             available: target !== null,
             disabledReason: view.error ?? "",
             onClick: () => {
@@ -631,6 +650,7 @@ function RightPanelEmptyState(props: {
                     {action.text}
                   </span>
                   {action.shortcut ? <Kbd>{action.shortcut}</Kbd> : null}
+                  {action.plugin ? <PluginBadge /> : null}
                 </button>
                 {action.key === "Browser" && props.browserProfiles.length > 1 ? (
                   <Menu>
@@ -672,6 +692,7 @@ function RightPanelEmptyState(props: {
                     {actionIcon(action, "size-4")}
                     <span className="min-w-0 flex-1 truncate">{action.text}</span>
                     {action.shortcut ? <Kbd>{action.shortcut}</Kbd> : null}
+                    {action.plugin ? <PluginBadge /> : null}
                   </div>
                 }
               />
