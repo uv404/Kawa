@@ -12988,8 +12988,6 @@
   "92e129bf413a1220": "retirée",
   "0c2c050aaf532e13": "Connectez un environnement pour gérer ses serveurs MCP.",
   "0d2f886ce62b6793": "Supprimer {name} ? Claude Code cessera aussi de l’utiliser.",
-  "0f8cbf469f539736": "Claude Code et T3 Code partagent cette liste. Choisissez un projet pour voir aussi ses serveurs .mcp.json.",
-  "37c2c42bb889cbbc": "Serveurs utilisateur uniquement",
   "7d8aa349799055a5": "Impossible de charger les serveurs MCP",
   "91e2a15e72edf34e": "Aucun serveur MCP pour l’instant",
   "02e7379372fa1159": "Les serveurs ajoutés ici apparaissent aussi dans claude au terminal.",
@@ -13025,5 +13023,8 @@
   "724baefb1716842b": "Serveurs MCP",
   "af45b8257bfa71e4": "mcp model context protocol claude code outils serveurs mcp.json connecteurs",
   "5f125335369a317d": "Utilisateur",
-  "e798a1f37fd2b0db": "Local"
+  "e798a1f37fd2b0db": "Local",
+  "e5239fa74c67c808": "Partagé avec Claude Code",
+  "995f6045601acbe5": "Vos serveurs et ceux du fichier .mcp.json de ce projet.",
+  "94b96d04e29b7a58": "Vos serveurs. Choisissez un projet ci-dessus pour voir aussi les serveurs de son .mcp.json."
 }

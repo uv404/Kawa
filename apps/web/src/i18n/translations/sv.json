@@ -12995,8 +12995,6 @@
   "92e129bf413a1220": "återkallad",
   "0c2c050aaf532e13": "Anslut en miljö för att hantera dess MCP-servrar.",
   "0d2f886ce62b6793": "Ta bort {name}? Claude Code slutar också använda den.",
-  "0f8cbf469f539736": "Claude Code och T3 Code delar den här listan. Välj ett projekt för att även se dess .mcp.json-servrar.",
-  "37c2c42bb889cbbc": "Endast användarservrar",
   "7d8aa349799055a5": "Det gick inte att läsa in MCP-servrar",
   "91e2a15e72edf34e": "Inga MCP-servrar än",
   "02e7379372fa1159": "Servrar du lägger till här visas även i claude i terminalen.",
@@ -13032,5 +13030,8 @@
   "724baefb1716842b": "MCP-servrar",
   "af45b8257bfa71e4": "mcp model context protocol claude code verktyg servrar mcp.json kopplingar",
   "5f125335369a317d": "Användare",
-  "e798a1f37fd2b0db": "Lokal"
+  "e798a1f37fd2b0db": "Lokal",
+  "e5239fa74c67c808": "Delas med Claude Code",
+  "995f6045601acbe5": "Dina servrar och servrarna i projektets .mcp.json.",
+  "94b96d04e29b7a58": "Dina servrar. Välj ett projekt ovan för att även se servrarna i dess .mcp.json."
 }

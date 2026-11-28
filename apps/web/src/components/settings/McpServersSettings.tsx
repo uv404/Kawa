@@ -15,7 +15,6 @@ import { useId, useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { cn } from "~/lib/utils";
-import { useProjects } from "../../state/entities";
 import { mcpServerEnvironment } from "../../state/mcpServers";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -46,8 +45,6 @@ import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsL
 import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
 
-const NO_PROJECT = "none";
-
 const failureText = (result: Parameters<typeof squashAtomCommandFailure>[0], fallback: string) => {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error ? error.message : fallback;
@@ -56,9 +53,14 @@ const failureText = (result: Parameters<typeof squashAtomCommandFailure>[0], fal
 export function McpServersSettingsPanel() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
-  const { environment } = useSettingsScope();
+  const { environment, scope } = useSettingsScope();
   const environmentId =
     environment?.connection.phase === "connected" ? environment.environmentId : null;
+  // The settings scope bar picks the project whose .mcp.json this page shows.
+  const projectId =
+    scope.kind === "project" || scope.kind === "checkout"
+      ? scope.members.find((member) => member.environmentId === environmentId)?.id
+      : undefined;
   return (
     <SettingsPageContainer>
       {environmentId === null ? (
@@ -66,17 +68,25 @@ export function McpServersSettingsPanel() {
           <SettingsRow title={gt("Connect an environment to manage its MCP servers.")} />
         </SettingsSection>
       ) : (
-        <McpServersSection key={environmentId} environmentId={environmentId} />
+        <McpServersSection
+          key={`${environmentId}:${projectId ?? ""}`}
+          environmentId={environmentId}
+          projectId={projectId}
+        />
       )}
     </SettingsPageContainer>
   );
 }
 
-function McpServersSection({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function McpServersSection({
+  environmentId,
+  projectId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | undefined;
+}) {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
-  const projects = useProjects().filter((project) => project.environmentId === environmentId);
-  const [projectId, setProjectId] = useState<ProjectId | undefined>(undefined);
   const input = projectId ? { projectId } : {};
   const query = useEnvironmentQuery(mcpServerEnvironment.servers({ environmentId, input }));
   const canEdit = useAtomValue(mcpServerEnvironment.upsert.permissionAtom(environmentId));
@@ -141,39 +151,11 @@ function McpServersSection({ environmentId }: { readonly environmentId: Environm
         }
       >
         <SettingsRow
-          title={gt("Project")}
-          description={gt(
-            "Claude Code and T3 Code share this list. Pick a project to see its .mcp.json servers too.",
-          )}
-          control={
-            <Select
-              value={projectId ?? NO_PROJECT}
-              onValueChange={(next) => {
-                setProjectId(
-                  next === NO_PROJECT || next === null ? undefined : (next as ProjectId),
-                );
-                setStatuses({});
-              }}
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-full @min-[32rem]/settings-row:w-56"
-                aria-label={gt("Project")}
-              >
-                <SelectValue>
-                  {projects.find((project) => project.id === projectId)?.title ??
-                    gt("User servers only")}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup>
-                <SelectItem value={NO_PROJECT}>{gt("User servers only")}</SelectItem>
-                {projects.map((project) => (
-                  <SelectItem key={project.id} value={project.id}>
-                    {project.title}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
+          title={gt("Shared with Claude Code")}
+          description={
+            projectId
+              ? gt("Your servers and this project's .mcp.json servers.")
+              : gt("Your servers. Pick a project above to see its .mcp.json servers too.")
           }
         />
         {failure ? (
