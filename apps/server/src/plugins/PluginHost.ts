@@ -25,6 +25,7 @@ import {
   PluginError,
   PluginManifestFromJson,
   type PluginCallInput,
+  type PluginDiskUse,
   type PluginInfo,
 } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
@@ -37,6 +38,8 @@ export class PluginHost extends Context.Service<
      * Rescans first, so it is current even if the watcher missed a change.
      */
     readonly list: () => Effect.Effect<ReadonlyArray<PluginInfo>>;
+    /** Bytes each plugin folder takes, `node_modules` included; measured only when asked. */
+    readonly diskUse: () => Effect.Effect<PluginDiskUse>;
     /** The list now and again whenever a plugin is added, edited, removed, fails or recovers. */
     readonly changes: Stream.Stream<ReadonlyArray<PluginInfo>>;
     /**
@@ -455,6 +458,36 @@ export const make = Effect.fn("PluginHost.make")(function* (
         return failure === undefined ? info : { ...info, error: failure };
       });
 
+  /** Sums file sizes under a folder; lstat so pnpm's symlinked node_modules are not followed. */
+  const folderSize: (folder: string) => Effect.Effect<number> = Effect.fn("PluginHost.folderSize")(
+    function* (folder: string) {
+      const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => []));
+      const sizes = yield* Effect.forEach(
+        names,
+        (name) =>
+          Effect.gen(function* () {
+            const child = path.join(folder, name);
+            const info = yield* fs.lstat(child).pipe(Effect.option);
+            if (info._tag === "None") return 0;
+            if (info.value.type === "Directory") return yield* folderSize(child);
+            return info.value.type === "File" ? Number(info.value.size) : 0;
+          }),
+        { concurrency: 8 },
+      );
+      return sizes.reduce((total, size) => total + size, 0);
+    },
+  );
+
+  const diskUse = Effect.fn("PluginHost.diskUse")(function* () {
+    const folders = yield* pluginFolders();
+    const sizes = yield* Effect.forEach(
+      folders,
+      (id) => folderSize(path.join(config.pluginsDir, id)),
+      { concurrency: 4 },
+    );
+    return Object.fromEntries(folders.map((id, index) => [id, sizes[index] ?? 0]));
+  });
+
   const list = Effect.fn("PluginHost.list")(function* () {
     yield* refresh("all");
     return snapshot();
@@ -572,7 +605,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return value;
   });
 
-  return PluginHost.of({ list, changes, buildView, call });
+  return PluginHost.of({ list, diskUse, changes, buildView, call });
 });
 
 export const layer = Layer.effect(PluginHost, make());

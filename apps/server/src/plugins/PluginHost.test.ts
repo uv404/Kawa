@@ -243,4 +243,28 @@ describe("PluginHost", () => {
       expect(next[0]?.revision).not.toBe(initial[0]?.revision);
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
+
+  it.live("measures each plugin folder with node_modules but without following links", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { pluginsDir } = yield* ServerConfig.ServerConfig;
+      const pluginJson = manifest("sized");
+      yield* writePlugin("sized", {
+        "plugin.json": pluginJson,
+        "node_modules/dep/index.js": "x".repeat(1_000),
+      });
+      yield* writePlugin("other", { "plugin.json": manifest("other") });
+      // A pnpm-style link to another folder must not be counted twice.
+      yield* fs.symlink(
+        path.join(pluginsDir, "other"),
+        path.join(pluginsDir, "sized", "node_modules", "other"),
+      );
+      yield* (yield* PluginHost.PluginHost).list();
+
+      const use = yield* (yield* PluginHost.PluginHost).diskUse();
+      expect(use["sized"]).toBe(pluginJson.length + 1_000);
+      expect(use["other"]).toBe(manifest("other").length);
+    }).pipe(Effect.provide(layerTest)),
+  );
 });

@@ -60,6 +60,10 @@ export const PluginInfo = Schema.Struct({
 });
 export type PluginInfo = typeof PluginInfo.Type;
 
+/** Bytes each plugin folder takes on disk, `node_modules` included and the build cache not, keyed by id. */
+export const PluginDiskUse = Schema.Record(Schema.String, Schema.Number);
+export type PluginDiskUse = typeof PluginDiskUse.Type;
+
 export const PluginCallInput = Schema.Struct({
   pluginId: Schema.String,
   method: TrimmedNonEmptyString,

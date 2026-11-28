@@ -3,9 +3,12 @@ import type { EnvironmentId, PluginInfo } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react";
 
+import { formatBytes } from "../../lib/formatBytes";
+import { useEnvironmentQuery } from "../../state/query";
 import { pluginEnvironment } from "../../state/plugins";
 import { Badge } from "../ui/badge";
 import { Skeleton } from "../ui/skeleton";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -34,6 +37,8 @@ function PluginsSection({ environmentId }: { readonly environmentId: Environment
   const searchableSetting = useSearchableSetting();
   const result = useAtomValue(pluginEnvironment.list({ environmentId, input: {} }));
   const plugins = AsyncResult.getOrElse(result, () => null);
+  // Walks every plugin folder, so it runs when this page opens rather than on each reload.
+  const diskUse = useEnvironmentQuery(pluginEnvironment.diskUse({ environmentId, input: {} }));
   return (
     <SettingsSection
       {...searchableSetting("plugins")}
@@ -52,13 +57,28 @@ function PluginsSection({ environmentId }: { readonly environmentId: Environment
           description={gt("Plugins the agent builds and you keep show up here.")}
         />
       ) : (
-        plugins.map((plugin) => <PluginRow key={plugin.id} plugin={plugin} />)
+        plugins.map((plugin) => {
+          const bytes = diskUse.data?.[plugin.id];
+          return (
+            <PluginRow
+              key={plugin.id}
+              plugin={plugin}
+              size={bytes !== undefined ? formatBytes(bytes) : diskUse.error === null ? "…" : null}
+            />
+          );
+        })
       )}
     </SettingsSection>
   );
 }
 
-function PluginRow({ plugin }: { readonly plugin: PluginInfo }) {
+function PluginRow({
+  plugin,
+  size,
+}: {
+  readonly plugin: PluginInfo;
+  readonly size: string | null;
+}) {
   const gt = useGT();
   const failed = plugin.error !== undefined;
   return (
@@ -84,11 +104,21 @@ function PluginRow({ plugin }: { readonly plugin: PluginInfo }) {
         )
       }
       control={
-        <Badge size="sm" variant={failed ? "error" : "success"}>
-          {failed
-            ? gt("Failed", { $context: "plugin status" })
-            : gt("Loaded", { $context: "plugin status" })}
-        </Badge>
+        <span className="flex items-center gap-3">
+          {size === null ? null : (
+            <Tooltip>
+              <TooltipTrigger
+                render={<span className="text-xs tabular-nums text-muted-foreground">{size}</span>}
+              />
+              <TooltipPopup>{gt("Disk use")}</TooltipPopup>
+            </Tooltip>
+          )}
+          <Badge size="sm" variant={failed ? "error" : "success"}>
+            {failed
+              ? gt("Failed", { $context: "plugin status" })
+              : gt("Loaded", { $context: "plugin status" })}
+          </Badge>
+        </span>
       }
     />
   );

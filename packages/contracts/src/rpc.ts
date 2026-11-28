@@ -16,7 +16,7 @@ import {
   McpAppToolInfoInput,
   McpAppUpdateModelContextInput,
 } from "./mcpApps.ts";
-import { PluginCallInput, PluginError, PluginInfo } from "./plugin.ts";
+import { PluginCallInput, PluginDiskUse, PluginError, PluginInfo } from "./plugin.ts";
 import {
   PeerLink,
   PeerLinkClientPairingInput,
@@ -532,6 +532,7 @@ export const WS_METHODS = {
   pluginsList: "plugins.list",
   pluginsCall: "plugins.call",
   pluginsSubscribe: "plugins.subscribe",
+  pluginsDiskUse: "plugins.diskUse",
   mcpAppsReadResource: "mcpApps.readResource",
   mcpAppsUpdateModelContext: "mcpApps.updateModelContext",
 
@@ -1824,6 +1825,12 @@ const WsPluginsSubscribeRpc = Rpc.make(WS_METHODS.pluginsSubscribe, {
   stream: true,
 });
 
+const WsPluginsDiskUseRpc = Rpc.make(WS_METHODS.pluginsDiskUse, {
+  payload: Schema.Struct({}),
+  success: PluginDiskUse,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsPluginsCallRpc = Rpc.make(WS_METHODS.pluginsCall, {
   payload: PluginCallInput,
   success: Schema.Unknown,
@@ -2739,6 +2746,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsListRpc,
   WsPluginsCallRpc,
   WsPluginsSubscribeRpc,
+  WsPluginsDiskUseRpc,
   WsMcpAppsUpdateModelContextRpc,
   WsProviderUploadFeedbackRpc,
   WsProviderMcpSignInStartRpc,
