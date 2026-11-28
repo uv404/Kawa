@@ -14,6 +14,7 @@ describe("mcpServerUpsertInput", () => {
       envKeys: ["API_TOKEN", "OLD"],
       headerKeys: [],
       editable: true,
+      enabled: true,
     });
     const input = mcpServerUpsertInput(
       {

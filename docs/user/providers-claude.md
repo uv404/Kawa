@@ -130,6 +130,10 @@ in the terminal. Values of environment variables and headers are never shown aga
 them: leave a value empty to keep it. **Check connections** runs Claude Code's own health check,
 which starts every server in the list. Managing servers needs permission to use terminals.
 
+Claude Code has no global off switch: a server is turned off per project. Pick a project in the
+bar at the top of Settings to use the switch on each server; it writes the same setting as
+`/mcp disable` in Claude Code, so it applies in the terminal too.
+
 The page reads the config of the default Claude instance in **Settings > Providers**.
 
 ## Sign in to an MCP server

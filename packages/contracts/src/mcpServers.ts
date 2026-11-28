@@ -35,6 +35,8 @@ export const McpServerEntry = Schema.Struct({
   envKeys: Schema.Array(Schema.String),
   headerKeys: Schema.Array(Schema.String),
   editable: Schema.Boolean,
+  /** False when the listed project turned it off (`disabledMcpServers`); true without a project. */
+  enabled: Schema.Boolean,
 });
 export type McpServerEntry = typeof McpServerEntry.Type;
 
@@ -80,6 +82,13 @@ export const McpServerRemoveInput = Schema.Struct({
   name: Schema.String,
 });
 export type McpServerRemoveInput = typeof McpServerRemoveInput.Type;
+
+export const McpServerSetEnabledInput = Schema.Struct({
+  projectId: ProjectId,
+  name: Schema.String,
+  enabled: Schema.Boolean,
+});
+export type McpServerSetEnabledInput = typeof McpServerSetEnabledInput.Type;
 
 export const McpServerConnectionStatus = Schema.Literals([
   "connected",

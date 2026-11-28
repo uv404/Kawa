@@ -158,6 +158,53 @@ it.layer(NodeServices.layer)("ClaudeMcpServers", (it) => {
     }),
   );
 
+  it.effect("turns servers off and on per project, as Claude Code's /mcp toggle does", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { service, userConfigPath, project, readJson } = yield* setup(undefined);
+      yield* fs.writeFileString(
+        userConfigPath,
+        JSON.stringify({
+          userID: "keep-me",
+          mcpServers: { docs: { command: "docs-mcp" }, other: { command: "other-mcp" } },
+          projects: {
+            [`${project}/`]: { allowedTools: ["Bash"], disabledMcpServers: ["other"] },
+            "/elsewhere": { disabledMcpServers: ["docs"] },
+          },
+        }),
+      );
+      yield* fs.writeFileString(
+        path.join(project, ".mcp.json"),
+        JSON.stringify({ mcpServers: { team: { command: "team-mcp" } } }),
+      );
+      const enabled = (list: { servers: ReadonlyArray<{ name: string; enabled: boolean }> }) =>
+        Object.fromEntries(list.servers.map((server) => [server.name, server.enabled]));
+
+      // Without a project nothing is off: Claude has no global switch.
+      assert.deepStrictEqual(enabled(yield* service.list({})), { docs: true, other: true });
+      assert.deepStrictEqual(enabled(yield* service.list({ projectId })), {
+        docs: true,
+        other: false,
+        team: true,
+      });
+
+      const off = yield* service.setEnabled({ projectId, name: "team", enabled: false });
+      assert.deepStrictEqual(enabled(off), { docs: true, other: false, team: false });
+      const on = yield* service.setEnabled({ projectId, name: "other", enabled: true });
+      assert.deepStrictEqual(enabled(on), { docs: true, other: true, team: false });
+
+      assert.deepStrictEqual(yield* readJson(userConfigPath), {
+        userID: "keep-me",
+        mcpServers: { docs: { command: "docs-mcp" }, other: { command: "other-mcp" } },
+        projects: {
+          [`${project}/`]: { allowedTools: ["Bash"], disabledMcpServers: ["team"] },
+          "/elsewhere": { disabledMcpServers: ["docs"] },
+        },
+      });
+    }),
+  );
+
   it.effect("reports a malformed config as text and never writes to it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

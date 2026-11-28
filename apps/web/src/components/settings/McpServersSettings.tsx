@@ -33,7 +33,9 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Skeleton } from "../ui/skeleton";
+import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   emptyMcpServerDraft,
   mcpServerDraftFromEntry,
@@ -92,6 +94,10 @@ function McpServersSection({
   const canEdit = useAtomValue(mcpServerEnvironment.upsert.permissionAtom(environmentId));
   const checkStatus = useAtomCommand(mcpServerEnvironment.status, { label: "check MCP servers" });
   const remove = useAtomCommand(mcpServerEnvironment.remove, { label: "remove MCP server" });
+  const canToggle = useAtomValue(mcpServerEnvironment.setEnabled.permissionAtom(environmentId));
+  const setEnabled = useAtomCommand(mcpServerEnvironment.setEnabled, {
+    label: "turn MCP server on or off",
+  });
   const [statuses, setStatuses] = useState<Readonly<Record<string, McpServerConnectionStatus>>>({});
   const [checking, setChecking] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -117,6 +123,17 @@ function McpServersSection({
     const result = await remove({
       environmentId,
       input: { ...input, scope: entry.scope, name: entry.name },
+    });
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result))
+      setFailure(failureText(result, gt("The request failed.")));
+  };
+
+  const toggleServer = async (entry: McpServerEntry, enabled: boolean) => {
+    if (!projectId) return;
+    setFailure(null);
+    const result = await setEnabled({
+      environmentId,
+      input: { projectId, name: entry.name, enabled },
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result))
       setFailure(failureText(result, gt("The request failed.")));
@@ -197,6 +214,14 @@ function McpServersSection({
               canEdit={canEdit && entry.editable}
               onEdit={() => setEditor({ entry })}
               onRemove={() => void removeServer(entry)}
+              toggle={
+                canToggle
+                  ? {
+                      hasProject: projectId !== undefined,
+                      onChange: (enabled) => void toggleServer(entry, enabled),
+                    }
+                  : null
+              }
             />
           ))
         )}
@@ -219,12 +244,17 @@ function McpServerRow({
   canEdit,
   onEdit,
   onRemove,
+  toggle,
 }: {
   readonly entry: McpServerEntry;
   readonly status: McpServerConnectionStatus | undefined;
   readonly canEdit: boolean;
   readonly onEdit: () => void;
   readonly onRemove: () => void;
+  readonly toggle: {
+    readonly hasProject: boolean;
+    readonly onChange: (enabled: boolean) => void;
+  } | null;
 }) {
   const gt = useGT();
   const scopeLabel = {
@@ -232,8 +262,9 @@ function McpServerRow({
     project: gt("Project", { $context: "MCP server scope" }),
     local: gt("Local", { $context: "MCP server scope" }),
   }[entry.scope];
-  const statusLabel =
-    status === undefined
+  const statusLabel = !entry.enabled
+    ? gt("Off in this project")
+    : status === undefined
       ? null
       : {
           connected: gt("Connected"),
@@ -272,26 +303,53 @@ function McpServerRow({
       }
       description={<span className="break-all font-mono">{target}</span>}
       control={
-        canEdit ? (
-          <div className="flex items-center gap-1">
-            <Button
-              size="icon-xs"
-              variant="ghost-muted"
-              onClick={onEdit}
-              aria-label={gt("Edit {name}", { name: entry.name })}
-            >
-              <PencilIcon className="size-3.5" />
-            </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost-destructive"
-              onClick={onRemove}
-              aria-label={gt("Remove {name}", { name: entry.name })}
-            >
-              <Trash2Icon className="size-3.5" />
-            </Button>
-          </div>
-        ) : null
+        <div className="flex items-center gap-1">
+          {canEdit ? (
+            <>
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                onClick={onEdit}
+                aria-label={gt("Edit {name}", { name: entry.name })}
+              >
+                <PencilIcon className="size-3.5" />
+              </Button>
+              <Button
+                size="icon-xs"
+                variant="ghost-destructive"
+                onClick={onRemove}
+                aria-label={gt("Remove {name}", { name: entry.name })}
+              >
+                <Trash2Icon className="size-3.5" />
+              </Button>
+            </>
+          ) : null}
+          {toggle === null ? null : toggle.hasProject ? (
+            <Switch
+              checked={entry.enabled}
+              onCheckedChange={toggle.onChange}
+              aria-label={gt("Use {name} in this project", { name: entry.name })}
+            />
+          ) : (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  // A disabled switch gets no pointer events, so the tooltip hangs on its wrapper.
+                  <span className="inline-flex">
+                    <Switch
+                      checked
+                      disabled
+                      aria-label={gt("Use {name} in this project", { name: entry.name })}
+                    />
+                  </span>
+                }
+              />
+              <TooltipPopup>
+                <T>Pick a project in the bar above to turn servers on or off for it.</T>
+              </TooltipPopup>
+            </Tooltip>
+          )}
+        </div>
       }
     />
   );

@@ -464,6 +464,7 @@ import {
   McpServerList,
   McpServerListInput,
   McpServerRemoveInput,
+  McpServerSetEnabledInput,
   McpServerStatusList,
   McpServerUpsertInput,
 } from "./mcpServers.ts";
@@ -537,6 +538,7 @@ export const WS_METHODS = {
   providerMcpServersStatus: "provider.mcpServers.status",
   providerMcpServersUpsert: "provider.mcpServers.upsert",
   providerMcpServersRemove: "provider.mcpServers.remove",
+  providerMcpServersSetEnabled: "provider.mcpServers.setEnabled",
   providerAuthStart: "provider.auth.start",
   providerConsumeResetCredit: "provider.consumeResetCredit",
   providerAuthComplete: "provider.auth.complete",
@@ -1868,6 +1870,12 @@ const WsProviderMcpServersRemoveRpc = Rpc.make(WS_METHODS.providerMcpServersRemo
   error: McpServersRpcError,
 });
 
+const WsProviderMcpServersSetEnabledRpc = Rpc.make(WS_METHODS.providerMcpServersSetEnabled, {
+  payload: McpServerSetEnabledInput,
+  success: McpServerList,
+  error: McpServersRpcError,
+});
+
 const WsSubscribeVcsBranchRpc = Rpc.make(WS_METHODS.subscribeVcsBranch, {
   payload: VcsStatusInput,
   success: VcsBranchStatus,
@@ -2713,6 +2721,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderMcpServersStatusRpc,
   WsProviderMcpServersUpsertRpc,
   WsProviderMcpServersRemoveRpc,
+  WsProviderMcpServersSetEnabledRpc,
   WsSubscribeVcsStatusRpc,
   WsSubscribeVcsBranchRpc,
   WsVcsRefreshBranchRpc,

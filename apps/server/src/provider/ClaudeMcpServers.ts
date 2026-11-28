@@ -8,6 +8,7 @@ import {
   type McpServerList,
   type McpServerListInput,
   type McpServerRemoveInput,
+  type McpServerSetEnabledInput,
   type McpServerScope,
   type McpServerStatusList,
   type McpServerUpsertInput,
@@ -60,6 +61,10 @@ export class ClaudeMcpServers extends Context.Service<
     readonly upsert: (
       input: McpServerUpsertInput,
     ) => Effect.Effect<McpServerList, McpServerConfigError>;
+    /** Turns a server off or on for one project, as Claude Code's own `/mcp` toggle does. */
+    readonly setEnabled: (
+      input: McpServerSetEnabledInput,
+    ) => Effect.Effect<McpServerList, McpServerConfigError>;
     readonly remove: (
       input: McpServerRemoveInput,
     ) => Effect.Effect<McpServerList, McpServerConfigError>;
@@ -96,6 +101,7 @@ function toEntry(name: string, config: JsonObject, scope: McpServerScope): McpSe
     envKeys: stringRecordKeys(config.env),
     headerKeys: stringRecordKeys(config.headers),
     editable: scope !== "local" && transport !== "other",
+    enabled: true,
   };
 }
 
@@ -106,19 +112,33 @@ const entriesOf = (servers: unknown, scope: McpServerScope) =>
       )
     : [];
 
-/** Claude keys local servers by the project folder as it was opened. */
-function localServers(doc: JsonObject, root: string, caseInsensitive: boolean) {
+/**
+ * Claude keys a project's entry in `.claude.json` by its folder, with `/` separators on Windows.
+ * An existing entry for the same folder wins over a new key.
+ */
+function projectEntryKey(doc: JsonObject, root: string, windows: boolean) {
   const normalize = (value: string) => {
     const slashed = value.replaceAll("\\", "/").replace(/\/+$/, "");
-    return caseInsensitive ? slashed.toLowerCase() : slashed;
+    return windows ? slashed.toLowerCase() : slashed;
   };
-  if (!isObject(doc.projects)) return undefined;
-  const key = Object.keys(doc.projects).find(
-    (candidate) => normalize(candidate) === normalize(root),
-  );
-  const project = key === undefined ? undefined : doc.projects[key];
-  return isObject(project) ? project.mcpServers : undefined;
+  const existing = isObject(doc.projects)
+    ? Object.keys(doc.projects).find((candidate) => normalize(candidate) === normalize(root))
+    : undefined;
+  return existing ?? (windows ? root.replaceAll("\\", "/") : root);
 }
+
+function projectEntry(doc: JsonObject, root: string, windows: boolean): JsonObject {
+  const entry = isObject(doc.projects)
+    ? doc.projects[projectEntryKey(doc, root, windows)]
+    : undefined;
+  return isObject(entry) ? entry : {};
+}
+
+/** What Claude Code's own `/mcp` toggle writes: names off for this project, of any scope. */
+const disabledNames = (entry: JsonObject) =>
+  Array.isArray(entry.disabledMcpServers)
+    ? entry.disabledMcpServers.filter((name): name is string => typeof name === "string")
+    : [];
 
 /** Values stay out of every listing and error: a null keeps what the file already holds. */
 function resolveValues(next: Readonly<Record<string, string | null>> | undefined, stored: unknown) {
@@ -247,7 +267,7 @@ const make = Effect.gen(function* () {
   const list = Effect.fn("ClaudeMcpServers.list")(function* (input: McpServerListInput) {
     const { userConfigPath, projectRoot } = yield* resolvePaths(input.projectId);
     const projectConfigPath = projectRoot ? path.join(projectRoot, ".mcp.json") : null;
-    const caseInsensitive = (yield* HostProcess.Platform) === "win32";
+    const windows = (yield* HostProcess.Platform) === "win32";
     const problems: Array<McpServerList["problems"][number]> = [];
     const servers: McpServerEntry[] = [];
     const note = (filePath: string, read: ConfigRead) => {
@@ -265,16 +285,21 @@ const make = Effect.gen(function* () {
       note(projectConfigPath, project);
       if (project.kind === "ok") servers.push(...entriesOf(project.doc.mcpServers, "project"));
       if (user.kind === "ok") {
-        servers.push(...entriesOf(localServers(user.doc, projectRoot, caseInsensitive), "local"));
+        const entry = projectEntry(user.doc, projectRoot, windows);
+        servers.push(...entriesOf(entry.mcpServers, "local"));
+        const disabled = new Set(disabledNames(entry));
+        for (const [index, server] of servers.entries()) {
+          if (disabled.has(server.name)) servers[index] = { ...server, enabled: false };
+        }
       }
     }
     return { servers, userConfigPath, projectConfigPath, problems } satisfies McpServerList;
   });
 
   /** Re-reads the file under the lock so a write never undoes another one. */
-  const editServers = Effect.fn("ClaudeMcpServers.editServers")(function* (
+  const editDoc = Effect.fn("ClaudeMcpServers.editDoc")(function* (
     filePath: string,
-    edit: (servers: JsonObject) => Effect.Effect<JsonObject, McpServerConfigError>,
+    edit: (doc: JsonObject) => Effect.Effect<JsonObject, McpServerConfigError>,
   ) {
     const read = yield* readConfig(filePath);
     if (read.kind === "malformed") {
@@ -282,8 +307,7 @@ const make = Effect.gen(function* () {
     }
     if (read.kind === "unreadable") return yield* readFailed(filePath)(read.cause);
     const doc = read.kind === "ok" ? read.doc : {};
-    const servers = yield* edit(isObject(doc.mcpServers) ? doc.mcpServers : {});
-    const contents = yield* encodePrettyJson({ ...doc, mcpServers: servers }).pipe(
+    const contents = yield* encodePrettyJson(yield* edit(doc)).pipe(
       Effect.mapError(
         (cause) => new McpServerConfigError({ reason: "write_failed", path: filePath, cause }),
       ),
@@ -296,6 +320,16 @@ const make = Effect.gen(function* () {
       ),
     );
   }, writeLock.withPermits(1));
+
+  const editServers = (
+    filePath: string,
+    edit: (servers: JsonObject) => Effect.Effect<JsonObject, McpServerConfigError>,
+  ) =>
+    editDoc(filePath, (doc) =>
+      edit(isObject(doc.mcpServers) ? doc.mcpServers : {}).pipe(
+        Effect.map((mcpServers) => ({ ...doc, mcpServers })),
+      ),
+    );
 
   const targetPath = Effect.fn("ClaudeMcpServers.targetPath")(function* (
     input: Pick<McpServerUpsertInput, "projectId" | "scope">,
@@ -372,7 +406,29 @@ const make = Effect.gen(function* () {
     };
   });
 
-  return ClaudeMcpServers.of({ list, status, upsert, remove });
+  const setEnabled = Effect.fn("ClaudeMcpServers.setEnabled")(function* (
+    input: McpServerSetEnabledInput,
+  ) {
+    const { userConfigPath, projectRoot } = yield* resolvePaths(input.projectId);
+    if (projectRoot === undefined) {
+      return yield* new McpServerConfigError({ reason: "project_not_found" });
+    }
+    const windows = (yield* HostProcess.Platform) === "win32";
+    yield* editDoc(userConfigPath, (doc) => {
+      const key = projectEntryKey(doc, projectRoot, windows);
+      const entry = projectEntry(doc, projectRoot, windows);
+      const others = disabledNames(entry).filter((name) => name !== input.name);
+      const disabledMcpServers = input.enabled ? others : [...others, input.name];
+      const projects = isObject(doc.projects) ? doc.projects : {};
+      return Effect.succeed({
+        ...doc,
+        projects: { ...projects, [key]: { ...entry, disabledMcpServers } },
+      });
+    });
+    return yield* list({ projectId: input.projectId });
+  });
+
+  return ClaudeMcpServers.of({ list, status, upsert, remove, setEnabled });
 });
 
 export const layer = Layer.effect(ClaudeMcpServers, make);

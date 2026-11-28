@@ -50,6 +50,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.providerMcpServersStatus]: "provider",
   [WS_METHODS.providerMcpServersUpsert]: "provider",
   [WS_METHODS.providerMcpServersRemove]: "provider",
+  [WS_METHODS.providerMcpServersSetEnabled]: "provider",
   [WS_METHODS.chatGptReconnectProfile]: "provider",
   [WS_METHODS.chatGptImportProfile]: "provider",
   [WS_METHODS.chatGptHandoffSubscribe]: "provider",

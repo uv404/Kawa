@@ -13033,5 +13033,8 @@
   "e798a1f37fd2b0db": "Lokal",
   "e5239fa74c67c808": "Delas med Claude Code",
   "995f6045601acbe5": "Dina servrar och servrarna i projektets .mcp.json.",
-  "94b96d04e29b7a58": "Dina servrar. Välj ett projekt ovan för att även se servrarna i dess .mcp.json."
+  "94b96d04e29b7a58": "Dina servrar. Välj ett projekt ovan för att även se servrarna i dess .mcp.json.",
+  "bce0cbcb8a0712e9": "Av i det här projektet",
+  "86abcddce1c25e54": "Använd {name} i det här projektet",
+  "8e92b5f947edd125": "Välj ett projekt i fältet ovan för att slå på eller av servrar för det."
 }

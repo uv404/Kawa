@@ -2708,6 +2708,7 @@ export const layerWsRpc = (
         [WS_METHODS.providerMcpServersStatus]: (input) => claudeMcpServers.status(input),
         [WS_METHODS.providerMcpServersUpsert]: (input) => claudeMcpServers.upsert(input),
         [WS_METHODS.providerMcpServersRemove]: (input) => claudeMcpServers.remove(input),
+        [WS_METHODS.providerMcpServersSetEnabled]: (input) => claudeMcpServers.setEnabled(input),
         [WS_METHODS.providerUploadFeedback]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(

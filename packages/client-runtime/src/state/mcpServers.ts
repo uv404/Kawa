@@ -60,5 +60,17 @@ export function createMcpServerEnvironmentAtoms<R, E>(
           ),
         ),
     }),
+    setEnabled: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:mcp-servers:set-enabled",
+      tag: WS_METHODS.providerMcpServersSetEnabled,
+      scheduler: commandScheduler,
+      concurrency: serialPerEnvironment,
+      onSettled: (target, registry) =>
+        Effect.sync(() =>
+          registry.refresh(
+            servers({ environmentId: target.environmentId, input: listInput(target.input) }),
+          ),
+        ),
+    }),
   };
 }
