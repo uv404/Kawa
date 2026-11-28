@@ -64,6 +64,8 @@
         "scripts/update-test-shard-weights.ts",
         "scripts/verify-background-live.ts",
         "src/provider/testFixtures/*.mjs",
+        // The plugin fixture is built by esbuild at test time, never imported.
+        "test/fixtures/plugins/*/**/*.{ts,tsx}",
         // graphqlgen reads its config.
         "graphql.config.ts",
       ],

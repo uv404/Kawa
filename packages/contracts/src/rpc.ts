@@ -16,6 +16,7 @@ import {
   McpAppToolInfoInput,
   McpAppUpdateModelContextInput,
 } from "./mcpApps.ts";
+import { PluginCallInput, PluginError, PluginInfo } from "./plugin.ts";
 import {
   PeerLink,
   PeerLinkClientPairingInput,
@@ -528,6 +529,8 @@ export const WS_METHODS = {
 
   mcpAppsCallTool: "mcpApps.callTool",
   mcpAppsToolInfo: "mcpApps.toolInfo",
+  pluginsList: "plugins.list",
+  pluginsCall: "plugins.call",
   mcpAppsReadResource: "mcpApps.readResource",
   mcpAppsUpdateModelContext: "mcpApps.updateModelContext",
 
@@ -1807,6 +1810,18 @@ const WsMcpAppsCallToolRpc = Rpc.make(WS_METHODS.mcpAppsCallTool, {
   error: Schema.Union([McpAppRequestError, EnvironmentAuthorizationError]),
 });
 
+const WsPluginsListRpc = Rpc.make(WS_METHODS.pluginsList, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(PluginInfo),
+  error: EnvironmentAuthorizationError,
+});
+
+const WsPluginsCallRpc = Rpc.make(WS_METHODS.pluginsCall, {
+  payload: PluginCallInput,
+  success: Schema.Unknown,
+  error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
+});
+
 const WsMcpAppsToolInfoRpc = Rpc.make(WS_METHODS.mcpAppsToolInfo, {
   payload: McpAppToolInfoInput,
   success: McpAppToolInfo,
@@ -2713,6 +2728,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsMcpAppsCallToolRpc,
   WsMcpAppsToolInfoRpc,
   WsMcpAppsReadResourceRpc,
+  WsPluginsListRpc,
+  WsPluginsCallRpc,
   WsMcpAppsUpdateModelContextRpc,
   WsProviderUploadFeedbackRpc,
   WsProviderMcpSignInStartRpc,

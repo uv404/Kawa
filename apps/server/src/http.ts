@@ -63,6 +63,7 @@ import {
   failEnvironmentInternal,
 } from "./auth/http.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
+import * as PluginHost from "./plugins/PluginHost.ts";
 import {
   browserApiCorsAllowedHeaders,
   browserApiCorsAllowedMethods,
@@ -570,6 +571,46 @@ export const layerAssetRoute = HttpRouter.add(
     );
   }),
   SIGNED_URL_ROUTE_OPTIONS,
+);
+
+const PLUGIN_VIEW_PATH = /^\/api\/plugins\/([a-z0-9-]+)\/views\/([a-z0-9-]+)\.js$/;
+
+// Same-origin cookie auth: `import()` cannot send a bearer header.
+export const layerPluginViewRoute = HttpRouter.add(
+  "GET",
+  "/api/plugins/*",
+  Effect.gen(function* () {
+    yield* authenticateRawRouteWithScope(AuthOrchestrationReadScope);
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const match = Option.map(requestUrl(request), (url) => PLUGIN_VIEW_PATH.exec(url.pathname));
+    if (Option.isNone(match) || !match.value) {
+      return HttpServerResponse.text("Not Found", { status: 404 });
+    }
+    const [, pluginId = "", viewId = ""] = match.value;
+    const pluginHost = yield* PluginHost.PluginHost;
+    return yield* pluginHost.buildView(pluginId, viewId).pipe(
+      Effect.map((code) =>
+        HttpServerResponse.text(code, {
+          contentType: "text/javascript; charset=utf-8",
+          headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
+        }),
+      ),
+      Effect.catchTags({
+        PluginError: (error) =>
+          Effect.succeed(
+            HttpServerResponse.text(error.message, {
+              status: error.reason === "not-found" ? 404 : 500,
+            }),
+          ),
+      }),
+    );
+  }).pipe(
+    Effect.catchTags({
+      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
+      EnvironmentInternalError: HttpServerRespondable.toResponse,
+      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
+    }),
+  ),
 );
 
 export const layerAttachmentUploadRoute = HttpRouter.add(

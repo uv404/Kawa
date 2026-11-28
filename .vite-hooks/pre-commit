@@ -1,1 +1,3 @@
-vp staged
+# One task at a time: lint's React Compiler rules and knip each need several GB on large
+# files, and together they push 8 GB machines into swap for half an hour.
+vp staged --no-concurrent
