@@ -137,7 +137,9 @@ Claude Code has no global off switch: a server is turned off per project. Pick a
 bar at the top of Settings to use the switch on each server; it writes the same setting as
 `/mcp disable` in Claude Code, so it applies in the terminal too.
 
-The page reads the config of the default Claude instance in **Settings > Providers**.
+The page reads the config of the default Claude instance in **Settings > Providers**, and its
+**Used by** line names the enabled instances that load this list. With none enabled, the page
+offers no edits.
 
 ## Sign in to an MCP server
 

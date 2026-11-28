@@ -12996,14 +12996,11 @@
   "3ee30a50b70fffab": "Withdrawn by {by}: {reason}",
   "92e129bf413a1220": "withdrawn",
   "0c2c050aaf532e13": "Connect an environment to manage its MCP servers.",
-  "0d2f886ce62b6793": "Remove {name}? Claude Code stops using it too.",
   "7d8aa349799055a5": "Could not load MCP servers",
   "91e2a15e72edf34e": "No MCP servers yet",
-  "02e7379372fa1159": "Servers you add here also show up in the terminal claude.",
   "f587823e83ace0ab": "Project",
   "7b289324dde42a9a": "Failed to connect",
   "30a69d35d25d9e1c": "Needs sign-in",
-  "48309313d900779c": "Waiting for approval in claude",
   "806fa268caae03ed": "Saved for",
   "eff17e4b701f10fc": "Saved for",
   "ef5225a0dda7d2ed": "You, in every project",
@@ -13023,7 +13020,6 @@
     }
   ],
   "49b0954635da3999": "Add an MCP server",
-  "b3533277e6a70ead": "Saved in Claude Code's own config, so the terminal claude uses it too.",
   "4b38d6d240fa28ea": "Arguments, one per line",
   "dc634d8a4725cea7": "URL",
   "9cdd790f59a62a8e": "Environment variables",
@@ -13043,5 +13039,9 @@
   "1bdb59c2cee991d3": "Couldn't list its tools",
   "333b7d196983ac45": "{count, plural, =1 {1 tool} other {{count} tools}}",
   "8380d3da04806acf": "~{tokens} tokens",
-  "fc98962dc187cdc0": "Saved. New threads use it now; open threads pick it up after /clear."
+  "fc98962dc187cdc0": "Saved. New threads use it now; open threads pick it up after /clear.",
+  "acc0b66f9a0a3f09": "Remove {name}? Agents that use this list stop using it too.",
+  "31fb4e17207ae724": "No enabled provider uses MCP servers.",
+  "6593d39dec677d29": "Servers you add here are shared with the agents above.",
+  "778f7e50ad595f55": "Saved where the agents above read it, so their own command-line tools see it too."
 }

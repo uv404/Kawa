@@ -12994,14 +12994,11 @@
   "3ee30a50b70fffab": "Återkallad av {by}: {reason}",
   "92e129bf413a1220": "återkallad",
   "0c2c050aaf532e13": "Anslut en miljö för att hantera dess MCP-servrar.",
-  "0d2f886ce62b6793": "Ta bort {name}? Claude Code slutar också använda den.",
   "7d8aa349799055a5": "Det gick inte att läsa in MCP-servrar",
   "91e2a15e72edf34e": "Inga MCP-servrar än",
-  "02e7379372fa1159": "Servrar du lägger till här visas även i claude i terminalen.",
   "f587823e83ace0ab": "Projekt",
   "7b289324dde42a9a": "Anslutningen misslyckades",
   "30a69d35d25d9e1c": "Kräver inloggning",
-  "48309313d900779c": "Väntar på godkännande i claude",
   "806fa268caae03ed": "Sparad för",
   "eff17e4b701f10fc": "Sparad för",
   "ef5225a0dda7d2ed": "Dig, i alla projekt",
@@ -13021,7 +13018,6 @@
     }
   ],
   "49b0954635da3999": "Lägg till en MCP-server",
-  "b3533277e6a70ead": "Sparas i Claude Codes egen konfiguration, så claude i terminalen använder den också.",
   "4b38d6d240fa28ea": "Argument, ett per rad",
   "dc634d8a4725cea7": "URL",
   "9cdd790f59a62a8e": "Miljövariabler",
@@ -13041,5 +13037,9 @@
   "1bdb59c2cee991d3": "Det gick inte att lista dess verktyg",
   "333b7d196983ac45": "{count, plural, =1 {1 verktyg} other {{count} verktyg}}",
   "8380d3da04806acf": "~{tokens} token",
-  "fc98962dc187cdc0": "Sparat. Nya trådar använder det direkt; öppna trådar får det efter /clear."
+  "fc98962dc187cdc0": "Sparat. Nya trådar använder det direkt; öppna trådar får det efter /clear.",
+  "acc0b66f9a0a3f09": "Ta bort {name}? Agenter som använder listan slutar också använda den.",
+  "31fb4e17207ae724": "Ingen aktiverad leverantör använder MCP-servrar.",
+  "6593d39dec677d29": "Servrar du lägger till här delas med agenterna ovan.",
+  "778f7e50ad595f55": "Sparas där agenterna ovan läser det, så deras egna kommandoradsverktyg ser det också."
 }

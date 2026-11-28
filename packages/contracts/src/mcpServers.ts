@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /**
  * MCP servers in Claude Code's own config, which Claude Code and T3 Code share. `user` lives in
@@ -57,8 +58,18 @@ export const McpServerConfigProblem = Schema.Struct({
   message: Schema.String,
 });
 
+/** An enabled provider instance whose agent loads this list. */
+export const McpServerListUser = Schema.Struct({
+  instanceId: ProviderInstanceId,
+  driverKind: ProviderDriverKind,
+  displayName: Schema.String,
+  accentColor: Schema.optionalKey(Schema.String),
+});
+
 export const McpServerList = Schema.Struct({
   servers: Schema.Array(McpServerEntry),
+  /** Empty when no enabled provider uses it; the page then offers no edits. */
+  usedBy: Schema.Array(McpServerListUser),
   userConfigPath: Schema.String,
   projectConfigPath: Schema.NullOr(Schema.String),
   /** Files Claude Code can't parse; T3 Code never writes to them. */

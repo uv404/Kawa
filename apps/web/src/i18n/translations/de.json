@@ -12987,14 +12987,11 @@
   "3ee30a50b70fffab": "Zurückgezogen von {by}: {reason}",
   "92e129bf413a1220": "zurückgezogen",
   "0c2c050aaf532e13": "Verbinde eine Umgebung, um ihre MCP-Server zu verwalten.",
-  "0d2f886ce62b6793": "{name} entfernen? Claude Code verwendet ihn dann auch nicht mehr.",
   "7d8aa349799055a5": "MCP-Server konnten nicht geladen werden",
   "91e2a15e72edf34e": "Noch keine MCP-Server",
-  "02e7379372fa1159": "Hier hinzugefügte Server erscheinen auch im Terminal-claude.",
   "f587823e83ace0ab": "Projekt",
   "7b289324dde42a9a": "Verbindung fehlgeschlagen",
   "30a69d35d25d9e1c": "Anmeldung erforderlich",
-  "48309313d900779c": "Wartet auf Freigabe in claude",
   "806fa268caae03ed": "Gespeichert für",
   "eff17e4b701f10fc": "Gespeichert für",
   "ef5225a0dda7d2ed": "Dich, in jedem Projekt",
@@ -13014,7 +13011,6 @@
     " bearbeiten"
   ],
   "49b0954635da3999": "MCP-Server hinzufügen",
-  "b3533277e6a70ead": "Wird in der Konfiguration von Claude Code gespeichert, daher nutzt auch das Terminal-claude ihn.",
   "4b38d6d240fa28ea": "Argumente, eins pro Zeile",
   "dc634d8a4725cea7": "URL",
   "9cdd790f59a62a8e": "Umgebungsvariablen",
@@ -13034,5 +13030,9 @@
   "1bdb59c2cee991d3": "Werkzeuge konnten nicht aufgelistet werden",
   "333b7d196983ac45": "{count, plural, =1 {1 Werkzeug} other {{count} Werkzeuge}}",
   "8380d3da04806acf": "~{tokens} Token",
-  "fc98962dc187cdc0": "Gespeichert. Neue Threads verwenden es sofort, offene Threads nach /clear."
+  "fc98962dc187cdc0": "Gespeichert. Neue Threads verwenden es sofort, offene Threads nach /clear.",
+  "acc0b66f9a0a3f09": "{name} entfernen? Agenten, die diese Liste verwenden, nutzen ihn dann auch nicht mehr.",
+  "31fb4e17207ae724": "Kein aktivierter Anbieter verwendet MCP-Server.",
+  "6593d39dec677d29": "Hier hinzugefügte Server teilen sich die oben genannten Agenten.",
+  "778f7e50ad595f55": "Wird dort gespeichert, wo die oben genannten Agenten es lesen, daher sehen es auch ihre eigenen Befehlszeilenwerkzeuge."
 }

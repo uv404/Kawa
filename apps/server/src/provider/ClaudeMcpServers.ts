@@ -35,6 +35,8 @@ import { ChildProcessSpawner } from "effect/process";
 import * as ServerConfig from "../config.ts";
 import * as McpClient from "../mcpClient/McpClient.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { BUILT_IN_DRIVERS } from "./builtInDrivers.ts";
+import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as Settings from "../serverSettings.ts";
 import { claudeAccountConfigPath } from "./claudeResetCredits.ts";
 import { runClaudeCommand } from "./ClaudeProvider.ts";
@@ -205,6 +207,13 @@ const firstLine = (text: string | undefined) => {
   return line ? (line.length > 200 ? `${line.slice(0, 199)}…` : line) : undefined;
 };
 
+/** Drivers whose agent reads this list; the rest have not added support yet. */
+const MCP_SERVER_DRIVERS = new Map(
+  BUILT_IN_DRIVERS.filter((driver) => driver.metadata.managesMcpServers === true).map(
+    (driver) => [driver.driverKind, driver.metadata.displayName] as const,
+  ),
+);
+
 const TOOLS_TIMEOUT = "20 seconds";
 const TOOLS_CACHE_FILE = "mcp-tools-cache.json";
 const decodeToolsCache = Schema.decodeUnknownOption(
@@ -311,6 +320,7 @@ const make = Effect.gen(function* () {
   const writeLock = yield* Semaphore.make(1);
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const mcpClient = yield* McpClient.McpClient;
+  const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
   const toolsCachePath = path.join((yield* ServerConfig.ServerConfig).stateDir, TOOLS_CACHE_FILE);
   const cacheLock = yield* Semaphore.make(1);
 
@@ -418,7 +428,20 @@ const make = Effect.gen(function* () {
   const list = Effect.fn("ClaudeMcpServers.list")(function* (input: McpServerListInput) {
     const collected = yield* collect(input);
     const cache = yield* readToolsCache;
+    const usedBy = (yield* providerInstances.listInstances).flatMap((instance) => {
+      const driverName = MCP_SERVER_DRIVERS.get(instance.driverKind);
+      if (!instance.enabled || driverName === undefined) return [];
+      return [
+        {
+          instanceId: instance.instanceId,
+          driverKind: instance.driverKind,
+          displayName: instance.displayName ?? driverName,
+          ...(instance.accentColor ? { accentColor: instance.accentColor } : {}),
+        },
+      ];
+    });
     return {
+      usedBy,
       servers: collected.servers.map(({ entry }) => {
         const tools = cache[toolsCacheKey(entry)];
         return tools ? { ...entry, tools } : entry;

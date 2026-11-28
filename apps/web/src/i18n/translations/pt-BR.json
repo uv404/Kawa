@@ -12987,14 +12987,11 @@
   "3ee30a50b70fffab": "Retirada por {by}: {reason}",
   "92e129bf413a1220": "retirada",
   "0c2c050aaf532e13": "Conecte um ambiente para gerenciar os servidores MCP dele.",
-  "0d2f886ce62b6793": "Remover {name}? O Claude Code também deixará de usá-lo.",
   "7d8aa349799055a5": "Não foi possível carregar os servidores MCP",
   "91e2a15e72edf34e": "Nenhum servidor MCP ainda",
-  "02e7379372fa1159": "Os servidores adicionados aqui também aparecem no claude do terminal.",
   "f587823e83ace0ab": "Projeto",
   "7b289324dde42a9a": "Falha ao conectar",
   "30a69d35d25d9e1c": "Requer login",
-  "48309313d900779c": "Aguardando aprovação no claude",
   "806fa268caae03ed": "Salvo para",
   "eff17e4b701f10fc": "Salvo para",
   "ef5225a0dda7d2ed": "Você, em todos os projetos",
@@ -13014,7 +13011,6 @@
     }
   ],
   "49b0954635da3999": "Adicionar um servidor MCP",
-  "b3533277e6a70ead": "Salvo na configuração do próprio Claude Code, então o claude do terminal também o usa.",
   "4b38d6d240fa28ea": "Argumentos, um por linha",
   "dc634d8a4725cea7": "URL",
   "9cdd790f59a62a8e": "Variáveis de ambiente",
@@ -13034,5 +13030,9 @@
   "1bdb59c2cee991d3": "Não foi possível listar as ferramentas",
   "333b7d196983ac45": "{count, plural, =1 {1 ferramenta} other {{count} ferramentas}}",
   "8380d3da04806acf": "~{tokens} tokens",
-  "fc98962dc187cdc0": "Salvo. Novos threads já usam; threads abertos passam a usar depois de /clear."
+  "fc98962dc187cdc0": "Salvo. Novos threads já usam; threads abertos passam a usar depois de /clear.",
+  "acc0b66f9a0a3f09": "Remover {name}? Os agentes que usam esta lista também deixarão de usá-lo.",
+  "31fb4e17207ae724": "Nenhum provedor ativado usa servidores MCP.",
+  "6593d39dec677d29": "Os servidores adicionados aqui são compartilhados com os agentes acima.",
+  "778f7e50ad595f55": "Salvo onde os agentes acima o leem, então as próprias ferramentas de linha de comando deles também o veem."
 }

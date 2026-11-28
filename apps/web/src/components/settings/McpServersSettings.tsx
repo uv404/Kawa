@@ -7,10 +7,10 @@ import type {
   EnvironmentId,
   McpServerConnectionStatus,
   McpServerEntry,
+  McpServerList,
   McpServerTools,
   ProjectId,
 } from "@t3tools/contracts";
-import { ProviderDriverKind } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -52,24 +52,21 @@ import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsL
 import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
 
-/** The agents that read this list. Claude Code owns it; another provider joins here. */
-const MCP_SERVER_PROVIDERS = [
-  { driverKind: ProviderDriverKind.make("claudeAgent"), name: "Claude Code" },
-] as const;
-
-function McpServersUsedBy() {
+/** The enabled providers whose agent loads this list, as the server reports them. */
+function McpServersUsedBy({ users }: { readonly users: McpServerList["usedBy"] }) {
   return (
     <span className="flex flex-wrap items-center gap-x-1.5">
       <T>Used by:</T>
-      {MCP_SERVER_PROVIDERS.map((provider) => (
-        <span key={provider.driverKind} className="inline-flex items-center gap-1">
+      {users.map((user) => (
+        <span key={user.instanceId} className="inline-flex items-center gap-1">
           <ProviderInstanceIcon
-            driverKind={provider.driverKind}
-            displayName={provider.name}
+            driverKind={user.driverKind}
+            displayName={user.displayName}
+            accentColor={user.accentColor}
             showBadge={false}
             size="compact"
           />
-          {provider.name}
+          {user.displayName}
         </span>
       ))}
     </span>
@@ -155,7 +152,9 @@ function McpServersSection({
   };
 
   const removeServer = async (entry: McpServerEntry) => {
-    const message = gt("Remove {name}? Claude Code stops using it too.", { name: entry.name });
+    const message = gt("Remove {name}? Agents that use this list stop using it too.", {
+      name: entry.name,
+    });
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (!confirmed) return;
@@ -182,17 +181,20 @@ function McpServersSection({
   };
 
   const list = query.data;
+  // With no enabled provider loading this list, an edit would reach no agent.
+  const unused = list !== null && list.usedBy.length === 0;
+  const editable = canEdit && !unused;
   return (
     <>
       <SettingsSection
         {...searchableSetting("mcp-servers")}
-        description={<McpServersUsedBy />}
+        description={list?.usedBy.length ? <McpServersUsedBy users={list.usedBy} /> : undefined}
         headerAction={
           <div className="flex items-center gap-1">
             <Button
               size="xs"
               variant="ghost-muted"
-              disabled={!canEdit || checking || !list?.servers.length}
+              disabled={!editable || checking || !list?.servers.length}
               onClick={() => void runCheck()}
             >
               <RefreshCwIcon className="size-3" />
@@ -201,7 +203,7 @@ function McpServersSection({
             <Button
               size="xs"
               variant="ghost-muted"
-              disabled={!canEdit || list === null}
+              disabled={!editable || list === null}
               onClick={() => setEditor({ entry: null })}
             >
               <PlusIcon className="size-3" />
@@ -210,6 +212,7 @@ function McpServersSection({
           </div>
         }
       >
+        {unused ? <SettingsRow title={gt("No enabled provider uses MCP servers.")} /> : null}
         {failure ? (
           <SettingsRow title={<span className="text-destructive">{failure}</span>} />
         ) : null}
@@ -238,7 +241,7 @@ function McpServersSection({
         ) : list?.servers.length === 0 ? (
           <SettingsRow
             title={gt("No MCP servers yet")}
-            description={gt("Servers you add here also show up in the terminal claude.")}
+            description={gt("Servers you add here are shared with the agents above.")}
           />
         ) : (
           list?.servers.map((entry) => (
@@ -246,11 +249,11 @@ function McpServersSection({
               key={`${entry.scope}:${entry.name}`}
               entry={entry}
               status={statuses[entry.name]}
-              canEdit={canEdit && entry.editable}
+              canEdit={editable && entry.editable}
               onEdit={() => setEditor({ entry })}
               onRemove={() => void removeServer(entry)}
               toggle={
-                canToggle
+                canToggle && !unused
                   ? {
                       hasProject: projectId !== undefined,
                       onChange: (enabled) => void toggleServer(entry, enabled),
@@ -306,7 +309,7 @@ function McpServerRow({
           connected: gt("Connected"),
           failed: gt("Failed to connect"),
           "needs-auth": gt("Needs sign-in"),
-          pending: gt("Waiting for approval in claude"),
+          pending: gt("Waiting for approval"),
           unknown: gt("Unknown"),
         }[status];
   const target =
@@ -491,7 +494,7 @@ function McpServerEditorDialog({
             )}
           </DialogTitle>
           <DialogDescription>
-            <T>Saved in Claude Code's own config, so the terminal claude uses it too.</T>
+            <T>Saved where the agents above read it, so their own command-line tools see it too.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>

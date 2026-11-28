@@ -12987,14 +12987,11 @@
   "3ee30a50b70fffab": "Retirée par {by} : {reason}",
   "92e129bf413a1220": "retirée",
   "0c2c050aaf532e13": "Connectez un environnement pour gérer ses serveurs MCP.",
-  "0d2f886ce62b6793": "Supprimer {name} ? Claude Code cessera aussi de l’utiliser.",
   "7d8aa349799055a5": "Impossible de charger les serveurs MCP",
   "91e2a15e72edf34e": "Aucun serveur MCP pour l’instant",
-  "02e7379372fa1159": "Les serveurs ajoutés ici apparaissent aussi dans claude au terminal.",
   "f587823e83ace0ab": "Projet",
   "7b289324dde42a9a": "Échec de la connexion",
   "30a69d35d25d9e1c": "Connexion requise",
-  "48309313d900779c": "En attente d’approbation dans claude",
   "806fa268caae03ed": "Enregistré pour",
   "eff17e4b701f10fc": "Enregistré pour",
   "ef5225a0dda7d2ed": "Vous, dans tous les projets",
@@ -13014,7 +13011,6 @@
     }
   ],
   "49b0954635da3999": "Ajouter un serveur MCP",
-  "b3533277e6a70ead": "Enregistré dans la configuration de Claude Code, donc claude au terminal l’utilise aussi.",
   "4b38d6d240fa28ea": "Arguments, un par ligne",
   "dc634d8a4725cea7": "URL",
   "9cdd790f59a62a8e": "Variables d’environnement",
@@ -13034,5 +13030,9 @@
   "1bdb59c2cee991d3": "Impossible de lister ses outils",
   "333b7d196983ac45": "{count, plural, =1 {1 outil} other {{count} outils}}",
   "8380d3da04806acf": "~{tokens} jetons",
-  "fc98962dc187cdc0": "Enregistré. Les nouveaux fils l’utilisent déjà ; les fils ouverts le prennent en compte après /clear."
+  "fc98962dc187cdc0": "Enregistré. Les nouveaux fils l’utilisent déjà ; les fils ouverts le prennent en compte après /clear.",
+  "acc0b66f9a0a3f09": "Supprimer {name} ? Les agents qui utilisent cette liste cesseront aussi de l’utiliser.",
+  "31fb4e17207ae724": "Aucun fournisseur activé n’utilise de serveurs MCP.",
+  "6593d39dec677d29": "Les serveurs ajoutés ici sont partagés avec les agents ci-dessus.",
+  "778f7e50ad595f55": "Enregistré là où les agents ci-dessus le lisent, donc leurs propres outils en ligne de commande le voient aussi."
 }

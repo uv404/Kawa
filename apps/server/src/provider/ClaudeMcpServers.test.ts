@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProjectId, ProviderInstanceId } from "@t3tools/contracts";
+import { ProjectId, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -11,12 +12,24 @@ import * as McpClient from "../mcpClient/McpClient.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ClaudeMcpServers from "./ClaudeMcpServers.ts";
+import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 
 const projectId = ProjectId.make("project-1");
 const SECRET = "sk-live-do-not-leak";
 
 /** A Claude home and a project folder in a temp dir, and the service pointed at both. */
-const setup = Effect.fn(function* (userConfig: string | undefined) {
+const instance = (instanceId: string, driverKind: string, enabled: boolean) =>
+  ({
+    instanceId: ProviderInstanceId.make(instanceId),
+    driverKind: ProviderDriverKind.make(driverKind),
+    displayName: undefined,
+    enabled,
+  }) as unknown as ProviderInstance;
+
+const setup = Effect.fn(function* (
+  userConfig: string | undefined,
+  instances: ReadonlyArray<ProviderInstance> = [instance("claudeAgent", "claudeAgent", true)],
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-mcp-" });
@@ -29,6 +42,11 @@ const setup = Effect.fn(function* (userConfig: string | undefined) {
   const stateBase = path.join(root, "t3");
   const layer = ClaudeMcpServers.layer.pipe(
     Layer.provide(McpClient.layer),
+    Layer.provide(
+      Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+        listInstances: Effect.succeed(instances),
+      } as unknown as ProviderInstanceRegistry.ProviderInstanceRegistry["Service"]),
+    ),
     Layer.provide(ServerConfig.layerTest(root, stateBase)),
     Layer.provide(
       Layer.succeed(ProjectService.ProjectService, {
@@ -266,6 +284,21 @@ it.layer(NodeServices.layer)("ClaudeMcpServers", (it) => {
           },
         },
       });
+    }),
+  );
+
+  it.effect("names only enabled providers whose agent loads this list", () =>
+    Effect.gen(function* () {
+      const { service } = yield* setup(undefined, [
+        instance("claudeAgent", "claudeAgent", true),
+        instance("claude-work", "claudeAgent", false),
+        instance("codex", "codex", true),
+      ]);
+      assert.deepStrictEqual((yield* service.list({})).usedBy, [
+        { instanceId: "claudeAgent", driverKind: "claudeAgent", displayName: "Claude" },
+      ]);
+      const { service: none } = yield* setup(undefined, [instance("codex", "codex", true)]);
+      assert.deepStrictEqual((yield* none.list({})).usedBy, []);
     }),
   );
 
