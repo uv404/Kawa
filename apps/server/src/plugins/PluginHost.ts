@@ -1,14 +1,23 @@
-// @effect-diagnostics nodeBuiltinImport:off - plugin server code runs in its own worker thread.
+// @effect-diagnostics nodeBuiltinImport:off - worker threads for plugin code, and a raw recursive watch that keeps null-filename events.
+import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 import * as NodeWorkerThreads from "node:worker_threads";
 
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
+import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import * as Esbuild from "esbuild";
 
 import {
@@ -17,15 +26,19 @@ import {
   PluginManifestFromJson,
   type PluginCallInput,
   type PluginInfo,
-  type PluginManifest,
 } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
 
 export class PluginHost extends Context.Service<
   PluginHost,
   {
-    /** Kept plugins in `pluginsDir`, each with its manifest or the text of why it cannot load. */
+    /**
+     * Kept plugins in `pluginsDir`, each with its manifest or the text of why it cannot load.
+     * Rescans first, so it is current even if the watcher missed a change.
+     */
     readonly list: () => Effect.Effect<ReadonlyArray<PluginInfo>>;
+    /** The list now and again whenever a plugin is added, edited, removed, fails or recovers. */
+    readonly changes: Stream.Stream<ReadonlyArray<PluginInfo>>;
     /**
      * Builds a view into one ES module. The view default-exports a React component that receives
      * `call(method, input)`; react and the jsx runtime come from `globalThis.__tonicodePluginRuntime`.
@@ -91,6 +104,26 @@ type WorkerMessage =
   | { readonly type: "reply"; readonly id: number; readonly ok: false; readonly error: string }
   | { readonly type: "failed"; readonly error: string };
 
+/**
+ * Which plugin a recursive watch event under `pluginsDir` touches: its id, `null` to rescan every
+ * plugin (no filename, which can mean lost events), or `undefined` to ignore it.
+ */
+export const pluginIdOfWatchPath = (filename: string | null): string | null | undefined => {
+  if (filename === null) return null;
+  const segments = filename.split(/[\\/]/);
+  const id = segments[0];
+  // Dot folders hold drafts; node_modules churns on installs and is never plugin source.
+  if (!id || id.startsWith(".") || segments.includes("node_modules")) return undefined;
+  return id;
+};
+
+const WATCH_DEBOUNCE = Duration.millis(300);
+const WATCH_RESTART = Schedule.exponential(Duration.seconds(1)).pipe(
+  Schedule.modifyDelay(({ duration }) =>
+    Effect.succeed(Duration.min(duration, Duration.seconds(30))),
+  ),
+);
+
 interface PluginWorker {
   readonly thread: NodeWorkerThreads.Worker;
   readonly pending: Map<number, (reply: Effect.Effect<unknown, PluginError>) => void>;
@@ -106,8 +139,12 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const callTimeout = options.callTimeout ?? Duration.seconds(10);
 
   const workers = new Map<string, PluginWorker>();
-  // Why a plugin's server code was stopped; cleared by its next successful call.
+  // Why a plugin's server code was stopped; cleared by its next successful call or a reload.
   const failures = new Map<string, string>();
+  // The last load of each plugin folder, keyed by id; `revision` is its source fingerprint.
+  const loaded = new Map<string, PluginInfo>();
+  const changed = yield* PubSub.sliding<void>(1);
+  const refreshLock = yield* Semaphore.make(1);
 
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
@@ -232,15 +269,20 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return { file: outfile, text: output.text };
   });
 
-  const stopWorker = (pluginId: string, worker: PluginWorker, reason: string) => {
+  const endWorker = (pluginId: string, worker: PluginWorker, reason: string) => {
     if (workers.get(pluginId) === worker) workers.delete(pluginId);
-    failures.set(pluginId, reason);
     void worker.thread.terminate();
     const failure = Effect.fail(
       new PluginError({ pluginId, reason: "server-failed", detail: reason }),
     );
     for (const resume of worker.pending.values()) resume(failure);
     worker.pending.clear();
+  };
+
+  const stopWorker = (pluginId: string, worker: PluginWorker, reason: string) => {
+    endWorker(pluginId, worker, reason);
+    failures.set(pluginId, reason);
+    PubSub.publishUnsafe(changed, undefined);
   };
 
   const startWorker = Effect.fn("PluginHost.startWorker")(function* (
@@ -292,7 +334,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return worker;
   });
 
-  const list = Effect.fn("PluginHost.list")(function* () {
+  const pluginFolders = Effect.fn("PluginHost.pluginFolders")(function* () {
     const names = yield* fs
       .readDirectory(config.pluginsDir)
       .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
@@ -305,21 +347,189 @@ export const make = Effect.fn("PluginHost.make")(function* (
         ),
       { concurrency: "unbounded" },
     );
-    return yield* Effect.forEach(
-      folders,
-      (id) =>
-        loadManifest(id).pipe(
-          Effect.match({
-            onFailure: (error): PluginInfo => ({ id, error: error.message }),
-            onSuccess: (manifest: PluginManifest): PluginInfo => {
-              const failure = failures.get(id);
-              return failure === undefined ? { id, manifest } : { id, manifest, error: failure };
-            },
-          }),
-        ),
-      { concurrency: "unbounded" },
-    );
+    return folders;
   });
+
+  /** mtime and size of every source file, so duplicate or lost watch events cannot cause extra or missed builds. */
+  const fingerprint = Effect.fn("PluginHost.fingerprint")(function* (pluginId: string) {
+    const root = path.join(config.pluginsDir, pluginId);
+    const entries: Array<string> = [];
+    const walk: (relative: string) => Effect.Effect<void, PlatformError.PlatformError> = Effect.fn(
+      "PluginHost.fingerprintWalk",
+    )(function* (relative: string) {
+      const names = yield* fs.readDirectory(path.join(root, relative));
+      for (const name of names.toSorted()) {
+        if (name.startsWith(".") || name === "node_modules") continue;
+        const child = relative === "" ? name : path.join(relative, name);
+        const info = yield* fs.stat(path.join(root, child));
+        if (info.type === "Directory") yield* walk(child);
+        else if (info.type === "File") {
+          entries.push(`${child}:${info.mtime.valueOrUndefined?.getTime()}:${info.size}`);
+        }
+      }
+    });
+    const found = yield* walk("").pipe(
+      Effect.as(true),
+      // A folder deleted or replaced mid-walk is gone or rescanned on its next event.
+      Effect.orElseSucceed(() => false),
+    );
+    if (!found) return undefined;
+    return NodeCrypto.createHash("sha1").update(entries.join("\n")).digest("hex").slice(0, 16);
+  });
+
+  /** Loads the manifest and builds every entry, so a build error shows before anything opens. */
+  const load = Effect.fn("PluginHost.load")(function* (pluginId: string, revision: string) {
+    const manifest = yield* loadManifest(pluginId).pipe(Effect.result);
+    if (manifest._tag === "Failure") {
+      return { id: pluginId, revision, error: manifest.failure.message } satisfies PluginInfo;
+    }
+    const { views = [], server } = manifest.success;
+    const built = yield* Effect.forEach(
+      views,
+      (view, index) =>
+        bundle(pluginId, {
+          field: `views[${index}].entry`,
+          entry: view.entry,
+          outName: `view-${view.id}.js`,
+          platform: "browser",
+        }),
+      { discard: true },
+    ).pipe(
+      Effect.andThen(
+        server === undefined
+          ? Effect.void
+          : bundle(pluginId, {
+              field: "server",
+              entry: server,
+              outName: "server.mjs",
+              platform: "node",
+            }),
+      ),
+      Effect.result,
+    );
+    // A build error keeps the manifest, so the plugin is still listed by its name and views.
+    return built._tag === "Failure"
+      ? ({
+          id: pluginId,
+          revision,
+          manifest: manifest.success,
+          error: built.failure.message,
+        } satisfies PluginInfo)
+      : ({ id: pluginId, revision, manifest: manifest.success } satisfies PluginInfo);
+  });
+
+  /** Reloads the plugins whose source changed since their last load; `"all"` also finds new and removed folders. */
+  const refresh = (ids: ReadonlySet<string> | "all") =>
+    refreshLock
+      .withPermits(1)(
+        Effect.gen(function* () {
+          const targets =
+            ids === "all" ? new Set([...(yield* pluginFolders()), ...loaded.keys()]) : ids;
+          const results = yield* Effect.forEach(
+            targets,
+            (id) =>
+              Effect.gen(function* () {
+                const previous = loaded.get(id);
+                const revision = yield* fingerprint(id);
+                if (revision === previous?.revision) return false;
+                // Edited server code runs in a fresh worker on the next call.
+                const worker = workers.get(id);
+                if (previous && worker) endWorker(id, worker, "The plugin was reloaded");
+                if (previous) failures.delete(id);
+                if (revision === undefined) loaded.delete(id);
+                else loaded.set(id, yield* load(id, revision));
+                return true;
+              }),
+            { concurrency: 4 },
+          );
+          if (results.some(Boolean)) PubSub.publishUnsafe(changed, undefined);
+        }),
+      )
+      .pipe(Effect.withSpan("PluginHost.refresh"));
+
+  const snapshot = () =>
+    [...loaded.values()]
+      .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .map((info): PluginInfo => {
+        const failure = info.error === undefined ? failures.get(info.id) : undefined;
+        return failure === undefined ? info : { ...info, error: failure };
+      });
+
+  const list = Effect.fn("PluginHost.list")(function* () {
+    yield* refresh("all");
+    return snapshot();
+  });
+
+  const changes = Stream.unwrap(
+    Effect.gen(function* () {
+      // Subscribe before reading so no change is lost.
+      const subscription = yield* PubSub.subscribe(changed);
+      const initial = yield* list();
+      return Stream.concat(
+        Stream.make(initial),
+        Stream.fromSubscription(subscription).pipe(Stream.map(snapshot)),
+      );
+    }),
+  ).pipe(Stream.scoped);
+
+  // Dirty plugins collected by the watch callback and taken by the next debounced refresh.
+  const dirty = new Set<string>();
+  let rescanAll = true;
+  const watchError = (cause: unknown) =>
+    PlatformError.systemError({
+      _tag: "Unknown",
+      module: "FileSystem",
+      method: "watch",
+      pathOrDescriptor: config.pluginsDir,
+      cause,
+    });
+  // Raw recursive watch: Effect's `fileSystem.watch` drops events without a filename.
+  const watchEvents = Stream.callback<void, PlatformError.PlatformError>(
+    (events) =>
+      Effect.acquireRelease(
+        Effect.try({
+          try: () => {
+            const watcher = NodeFS.watch(config.pluginsDir, { recursive: true }, (_, filename) => {
+              const id = pluginIdOfWatchPath(filename);
+              if (id === undefined) return;
+              if (id === null) rescanAll = true;
+              else dirty.add(id);
+              Queue.offerUnsafe(events, undefined);
+            });
+            watcher.on("error", (error) =>
+              Queue.failCauseUnsafe(events, Cause.fail(watchError(error))),
+            );
+            // The root was deleted or moved: fail so the watch restarts on a new root.
+            watcher.on("close", () =>
+              Queue.failCauseUnsafe(events, Cause.fail(watchError("watcher closed"))),
+            );
+            return watcher;
+          },
+          catch: watchError,
+        }),
+        (watcher) => Effect.sync(() => watcher.close()),
+      ),
+    { bufferSize: 1, strategy: "sliding" },
+  );
+  yield* fs.makeDirectory(config.pluginsDir, { recursive: true }).pipe(
+    Effect.andThen(
+      Effect.sync(() => {
+        rescanAll = true;
+      }),
+    ),
+    Effect.as(Stream.concat(Stream.make(undefined), watchEvents)),
+    Stream.unwrap,
+    Stream.tapError((error) => Effect.logWarning("plugin watcher failed; restarting", error)),
+    Stream.retry(WATCH_RESTART),
+    Stream.debounce(WATCH_DEBOUNCE),
+    Stream.runForEach(() => {
+      const targets = rescanAll ? "all" : new Set(dirty);
+      rescanAll = false;
+      dirty.clear();
+      return refresh(targets);
+    }),
+    Effect.forkScoped,
+  );
 
   const buildView = Effect.fn("PluginHost.buildView")(function* (pluginId: string, viewId: string) {
     const manifest = yield* loadManifest(pluginId);
@@ -358,11 +568,11 @@ export const make = Effect.fn("PluginHost.make")(function* (
         },
       }),
     );
-    failures.delete(pluginId);
+    if (failures.delete(pluginId)) PubSub.publishUnsafe(changed, undefined);
     return value;
   });
 
-  return PluginHost.of({ list, buildView, call });
+  return PluginHost.of({ list, changes, buildView, call });
 });
 
 export const layer = Layer.effect(PluginHost, make());

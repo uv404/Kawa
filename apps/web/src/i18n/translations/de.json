@@ -13038,5 +13038,14 @@
   "acc0b66f9a0a3f09": "{name} entfernen? Agenten, die diese Liste verwenden, nutzen ihn dann auch nicht mehr.",
   "31fb4e17207ae724": "Kein aktivierter Anbieter verwendet MCP-Server.",
   "6593d39dec677d29": "Hier hinzugefügte Server teilen sich die oben genannten Agenten.",
-  "778f7e50ad595f55": "Wird dort gespeichert, wo die oben genannten Agenten es lesen, daher sehen es auch ihre eigenen Befehlszeilenwerkzeuge."
+  "778f7e50ad595f55": "Wird dort gespeichert, wo die oben genannten Agenten es lesen, daher sehen es auch ihre eigenen Befehlszeilenwerkzeuge.",
+  "c1b7649ac731ed07": "Plugins",
+  "2f643591c6d03225": "Plugins Erweiterungen Ansichten Status neu laden Fehler",
+  "82c7cb5591d118c8": "Verbinde eine Umgebung, um ihre Plugins zu sehen.",
+  "53f5869c9bacc3de": "Wenn du die Dateien eines Plugins speicherst, wird es hier und in offenen Ansichten neu geladen.",
+  "cbd8c04be50de551": "Plugins konnten nicht geladen werden",
+  "554f6ede1dced67b": "Noch keine Plugins",
+  "e6c7d3afa2be3b4f": "Plugins, die der Agent baut und du behältst, erscheinen hier.",
+  "35e51c21cc5fc3fc": "Fehlgeschlagen",
+  "2de59cb4df603f53": "Geladen"
 }

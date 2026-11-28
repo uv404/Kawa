@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
 import * as PluginHost from "./PluginHost.ts";
@@ -164,5 +166,81 @@ describe("PluginHost", () => {
       expect(errorOf("broken")).toContain("cannot start");
       expect(errorOf("hello")).toBeUndefined();
     }).pipe(Effect.provide(layerTest)),
+  );
+
+  it("maps watch events to the plugin they touch", () => {
+    expect(PluginHost.pluginIdOfWatchPath(null)).toBeNull();
+    expect(PluginHost.pluginIdOfWatchPath("hello")).toBe("hello");
+    expect(PluginHost.pluginIdOfWatchPath("hello/views/Greeting.tsx")).toBe("hello");
+    expect(PluginHost.pluginIdOfWatchPath("hello\\views\\Greeting.tsx")).toBe("hello");
+    expect(PluginHost.pluginIdOfWatchPath("hello/node_modules/react/index.js")).toBeUndefined();
+    expect(PluginHost.pluginIdOfWatchPath(".drafts/thread-1/draft/plugin.json")).toBeUndefined();
+  });
+
+  it.live("reloads an edited plugin: a build error shows as failed and fixing it recovers", () =>
+    Effect.gen(function* () {
+      const host = yield* PluginHost.PluginHost;
+      const viewFile = (body: string) => `export default function View() { ${body} }`;
+      yield* writePlugin("live", {
+        "plugin.json": manifest("live", {
+          server: "server.ts",
+          views: [
+            {
+              id: "main",
+              title: "Main",
+              icon: "puzzle",
+              entry: "View.tsx",
+              placements: ["side-panel"],
+            },
+          ],
+        }),
+        "server.ts": 'export default () => ({ version: () => "first" });',
+        "View.tsx": viewFile("return null;"),
+      });
+      const [first] = yield* host.list();
+      expect(first).toMatchObject({ id: "live", manifest: { id: "live" } });
+      expect(first?.error).toBeUndefined();
+      expect(yield* host.call({ pluginId: "live", method: "version" })).toBe("first");
+
+      yield* writePlugin("live", { "View.tsx": viewFile("return <div>;") });
+      const [broken] = yield* host.list();
+      expect(broken?.revision).not.toBe(first?.revision);
+      expect(broken?.error).toContain("Plugin build failed");
+      expect(broken?.error).toContain("View.tsx");
+      expect(broken?.manifest?.id).toBe("live");
+
+      yield* writePlugin("live", {
+        "View.tsx": viewFile("return <div />;"),
+        "server.ts": 'export default () => ({ version: () => "second!" });',
+      });
+      const [fixed] = yield* host.list();
+      expect(fixed?.error).toBeUndefined();
+      // The old worker was ended, so the edited server code answers.
+      expect(yield* host.call({ pluginId: "live", method: "version" })).toBe("second!");
+      // Nothing changed, so nothing reloads.
+      expect((yield* host.list())[0]?.revision).toBe(fixed?.revision);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("pushes a changed list when the watcher sees a saved file", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      const host = yield* PluginHost.PluginHost;
+      const updates = yield* host.changes.pipe(Stream.toQueue({ capacity: "unbounded" }));
+      const initial = yield* Queue.take(updates);
+      expect(initial.map((plugin) => plugin.id)).toEqual(["hello"]);
+
+      yield* writePlugin("hello", {
+        "plugin.json": JSON.stringify({
+          id: "hello",
+          name: "Edited",
+          description: "",
+          version: "1.0.1",
+        }),
+      });
+      let next = yield* Queue.take(updates);
+      while (next[0]?.manifest?.name !== "Edited") next = yield* Queue.take(updates);
+      expect(next[0]?.revision).not.toBe(initial[0]?.revision);
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 });

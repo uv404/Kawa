@@ -13047,5 +13047,14 @@
   "acc0b66f9a0a3f09": "Remove {name}? Agents that use this list stop using it too.",
   "31fb4e17207ae724": "No enabled provider uses MCP servers.",
   "6593d39dec677d29": "Servers you add here are shared with the agents above.",
-  "778f7e50ad595f55": "Saved where the agents above read it, so their own command-line tools see it too."
+  "778f7e50ad595f55": "Saved where the agents above read it, so their own command-line tools see it too.",
+  "c1b7649ac731ed07": "Plugins",
+  "2f643591c6d03225": "plugins extensions views status reload errors",
+  "82c7cb5591d118c8": "Connect an environment to see its plugins.",
+  "53f5869c9bacc3de": "Saving a plugin's files reloads it here and in open views.",
+  "cbd8c04be50de551": "Could not load plugins",
+  "554f6ede1dced67b": "No plugins yet",
+  "e6c7d3afa2be3b4f": "Plugins the agent builds and you keep show up here.",
+  "35e51c21cc5fc3fc": "Failed",
+  "2de59cb4df603f53": "Loaded"
 }

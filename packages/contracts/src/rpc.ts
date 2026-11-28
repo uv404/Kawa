@@ -531,6 +531,7 @@ export const WS_METHODS = {
   mcpAppsToolInfo: "mcpApps.toolInfo",
   pluginsList: "plugins.list",
   pluginsCall: "plugins.call",
+  pluginsSubscribe: "plugins.subscribe",
   mcpAppsReadResource: "mcpApps.readResource",
   mcpAppsUpdateModelContext: "mcpApps.updateModelContext",
 
@@ -1816,6 +1817,13 @@ const WsPluginsListRpc = Rpc.make(WS_METHODS.pluginsList, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsPluginsSubscribeRpc = Rpc.make(WS_METHODS.pluginsSubscribe, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(PluginInfo),
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsPluginsCallRpc = Rpc.make(WS_METHODS.pluginsCall, {
   payload: PluginCallInput,
   success: Schema.Unknown,
@@ -2730,6 +2738,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsMcpAppsReadResourceRpc,
   WsPluginsListRpc,
   WsPluginsCallRpc,
+  WsPluginsSubscribeRpc,
   WsMcpAppsUpdateModelContextRpc,
   WsProviderUploadFeedbackRpc,
   WsProviderMcpSignInStartRpc,

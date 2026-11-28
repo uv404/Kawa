@@ -13038,5 +13038,14 @@
   "acc0b66f9a0a3f09": "Supprimer {name} ? Les agents qui utilisent cette liste cesseront aussi de l’utiliser.",
   "31fb4e17207ae724": "Aucun fournisseur activé n’utilise de serveurs MCP.",
   "6593d39dec677d29": "Les serveurs ajoutés ici sont partagés avec les agents ci-dessus.",
-  "778f7e50ad595f55": "Enregistré là où les agents ci-dessus le lisent, donc leurs propres outils en ligne de commande le voient aussi."
+  "778f7e50ad595f55": "Enregistré là où les agents ci-dessus le lisent, donc leurs propres outils en ligne de commande le voient aussi.",
+  "c1b7649ac731ed07": "Plugins",
+  "2f643591c6d03225": "plugins extensions vues état recharger erreurs",
+  "82c7cb5591d118c8": "Connectez un environnement pour voir ses plugins.",
+  "53f5869c9bacc3de": "Enregistrer les fichiers d’un plugin le recharge ici et dans les vues ouvertes.",
+  "cbd8c04be50de551": "Impossible de charger les plugins",
+  "554f6ede1dced67b": "Aucun plugin pour l’instant",
+  "e6c7d3afa2be3b4f": "Les plugins créés par l’agent et que vous conservez apparaissent ici.",
+  "35e51c21cc5fc3fc": "Échec",
+  "2de59cb4df603f53": "Chargé"
 }

@@ -5,7 +5,7 @@ import { PuzzleIcon } from "lucide-react";
 import { Suspense, use, useState } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { pluginEnvironment } from "~/state/plugins";
+import { pluginEnvironment, usePlugins } from "~/state/plugins";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
@@ -37,17 +37,17 @@ function PluginViewProblem(props: { error: string; onRetry: () => void }) {
 function LoadedPluginView(props: {
   pluginId: string;
   viewId: string;
-  attempt: number;
+  version: string;
   call: PluginCall;
   onRetry: () => void;
 }) {
   const gt = useGT();
-  const load = use(pluginViewLoad(props.pluginId, props.viewId, props.attempt));
+  const load = use(pluginViewLoad(props.pluginId, props.viewId, props.version));
   if (!load.ok) return <PluginViewProblem error={load.error} onRetry={props.onRetry} />;
   const View = load.View;
   return (
     <RenderErrorBoundary
-      resetKeys={[props.attempt]}
+      resetKeys={[props.version]}
       fallback={
         <PluginViewProblem error={gt("The view stopped with an error.")} onRetry={props.onRetry} />
       }
@@ -64,6 +64,9 @@ export function PluginViewPanel(props: {
   viewId: string;
 }) {
   const [attempt, setAttempt] = useState(0);
+  // A saved edit changes the revision, which loads the rebuilt view in place.
+  const revision =
+    usePlugins(props.environmentId).find((plugin) => plugin.id === props.pluginId)?.revision ?? "";
   const callCommand = useAtomCommand(pluginEnvironment.call, { reportFailure: false });
   // Stable: views pass it to effect dependencies.
   const call = useStableCallback(async (method: string, input?: unknown) => {
@@ -92,7 +95,7 @@ export function PluginViewPanel(props: {
         <LoadedPluginView
           pluginId={props.pluginId}
           viewId={props.viewId}
-          attempt={attempt}
+          version={`${revision}#${attempt}`}
           call={call}
           onRetry={() => setAttempt((value) => value + 1)}
         />

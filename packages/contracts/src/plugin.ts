@@ -48,9 +48,13 @@ export type PluginManifest = typeof PluginManifest.Type;
 
 export const PluginManifestFromJson = Schema.fromJsonString(PluginManifest);
 
-/** A plugin folder as the server found it; `error` is set when it failed to load or its server code failed. */
+/**
+ * A plugin folder as the server found it; `error` is set when it failed to load or its server code
+ * failed. `revision` changes whenever the plugin's source does, so clients reload its views.
+ */
 export const PluginInfo = Schema.Struct({
   id: Schema.String,
+  revision: Schema.String,
   manifest: Schema.optional(PluginManifest),
   error: Schema.optional(Schema.String),
 });
