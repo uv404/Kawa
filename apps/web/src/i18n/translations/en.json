@@ -13038,5 +13038,6 @@
   "94b96d04e29b7a58": "Your servers. Pick a project above to see its .mcp.json servers too.",
   "bce0cbcb8a0712e9": "Off in this project",
   "86abcddce1c25e54": "Use {name} in this project",
-  "8e92b5f947edd125": "Pick a project in the bar above to turn servers on or off for it."
+  "8e92b5f947edd125": "Pick a project in the bar above to turn servers on or off for it.",
+  "37f4b8c874e86084": "Manage MCP servers for this project"
 }

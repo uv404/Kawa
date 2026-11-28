@@ -13029,5 +13029,6 @@
   "94b96d04e29b7a58": "Vos serveurs. Choisissez un projet ci-dessus pour voir aussi les serveurs de son .mcp.json.",
   "bce0cbcb8a0712e9": "Désactivé dans ce projet",
   "86abcddce1c25e54": "Utiliser {name} dans ce projet",
-  "8e92b5f947edd125": "Choisissez un projet dans la barre ci-dessus pour y activer ou désactiver des serveurs."
+  "8e92b5f947edd125": "Choisissez un projet dans la barre ci-dessus pour y activer ou désactiver des serveurs.",
+  "37f4b8c874e86084": "Gérer les serveurs MCP de ce projet"
 }

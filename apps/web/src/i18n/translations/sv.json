@@ -13036,5 +13036,6 @@
   "94b96d04e29b7a58": "Dina servrar. Välj ett projekt ovan för att även se servrarna i dess .mcp.json.",
   "bce0cbcb8a0712e9": "Av i det här projektet",
   "86abcddce1c25e54": "Använd {name} i det här projektet",
-  "8e92b5f947edd125": "Välj ett projekt i fältet ovan för att slå på eller av servrar för det."
+  "8e92b5f947edd125": "Välj ett projekt i fältet ovan för att slå på eller av servrar för det.",
+  "37f4b8c874e86084": "Hantera MCP-servrar för det här projektet"
 }

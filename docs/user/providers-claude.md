@@ -120,7 +120,8 @@ row in the thread; open it to see every step.
 
 ## Manage MCP servers
 
-**Settings > MCP servers** lists the MCP servers in Claude Code's own config, so it is the same
+**Settings > MCP servers** (or `/mcp` in the composer, which opens it for the thread's project)
+lists the MCP servers in Claude Code's own config, so it is the same
 list `claude mcp list` shows in a terminal, and a change in either place shows up in the other.
 New threads use the changed list. Servers saved for **You, in every project** go in Claude Code's
 `.claude.json`; servers saved for **This project** go in the project's `.mcp.json`, which is usually
