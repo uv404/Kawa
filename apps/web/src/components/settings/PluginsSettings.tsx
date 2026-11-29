@@ -29,9 +29,14 @@ import { useSettingsScope } from "./SettingsScopeContext";
 export function PluginsSettingsPanel() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
-  const { environment } = useSettingsScope();
+  const { environment, scope } = useSettingsScope();
   const environmentId =
     environment?.connection.phase === "connected" ? environment.environmentId : null;
+  // A project picked in the settings scope bar turns plugins on or off for that project only.
+  const projectId =
+    scope.kind === "project" || scope.kind === "checkout"
+      ? scope.members.find((member) => member.environmentId === environmentId)?.id
+      : undefined;
   return (
     <SettingsPageContainer>
       {environmentId === null ? (
@@ -39,13 +44,19 @@ export function PluginsSettingsPanel() {
           <SettingsRow title={gt("Connect an environment to see its plugins.")} />
         </SettingsSection>
       ) : (
-        <PluginsSection key={environmentId} environmentId={environmentId} />
+        <PluginsSection key={environmentId} environmentId={environmentId} projectId={projectId} />
       )}
     </SettingsPageContainer>
   );
 }
 
-function PluginsSection({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function PluginsSection({
+  environmentId,
+  projectId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | undefined;
+}) {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const result = useAtomValue(pluginEnvironment.list({ environmentId, input: {} }));
@@ -79,6 +90,7 @@ function PluginsSection({ environmentId }: { readonly environmentId: Environment
               environmentId={environmentId}
               plugin={plugin}
               projects={projects}
+              projectId={projectId}
               size={bytes !== undefined ? formatBytes(bytes) : diskUse.error === null ? "…" : null}
             />
           );
@@ -92,6 +104,7 @@ function PluginRow({
   environmentId,
   plugin,
   projects,
+  projectId,
   size,
 }: {
   readonly environmentId: EnvironmentId;
@@ -101,6 +114,7 @@ function PluginRow({
     readonly title: string;
     readonly workspaceRoot: string;
   }>;
+  readonly projectId: ProjectId | undefined;
   readonly size: string | null;
 }) {
   const gt = useGT();
@@ -157,6 +171,8 @@ function PluginRow({
             <span className="whitespace-pre-wrap break-words font-mono text-destructive-foreground">
               {plugin.error}
             </span>
+          ) : projectId !== undefined && plugin.disabled ? (
+            gt("Off on this machine")
           ) : (
             plugin.manifest?.description || plugin.id
           )
@@ -184,7 +200,7 @@ function PluginRow({
                   : gt("Loaded", { $context: "plugin status" })}
               </Badge>
             )}
-            {projects.length > 0 ? (
+            {projectId === undefined && projects.length > 0 ? (
               <CollapsibleTrigger
                 render={
                   <Button
@@ -207,19 +223,29 @@ function PluginRow({
                 >
                   <Trash2Icon className="size-3.5" />
                 </Button>
-                <Switch
-                  checked={requested ?? !plugin.disabled}
-                  disabled={requested !== null}
-                  onCheckedChange={(enabled) => void toggle(enabled)}
-                  aria-label={gt("Turn {name} on", { name })}
-                />
+                {projectId === undefined ? (
+                  <Switch
+                    checked={requested ?? !plugin.disabled}
+                    disabled={requested !== null}
+                    onCheckedChange={(enabled) => void toggle(enabled)}
+                    aria-label={gt("Turn {name} on", { name })}
+                  />
+                ) : null}
               </>
+            ) : null}
+            {projectId !== undefined && canManageProjects ? (
+              <Switch
+                checked={isPluginEnabledForProject(plugin, projectId)}
+                disabled={plugin.disabled || updatingProject}
+                onCheckedChange={(enabled) => void toggleForProject(projectId, enabled)}
+                aria-label={gt("Turn {name} on for this project", { name })}
+              />
             ) : null}
           </span>
         }
       />
-      {projects.length > 0 ? (
-        <CollapsiblePanel animate={false} className="ps-4">
+      {projectId === undefined && projects.length > 0 ? (
+        <CollapsiblePanel animate={false} className="ms-4">
           {projects.map((project) => (
             <SettingsRow
               key={project.id}
@@ -227,7 +253,7 @@ function PluginRow({
               description={project.workspaceRoot}
               control={
                 <Switch
-                  checked={isPluginEnabledForProject(plugin, project.id)}
+                  checked={!plugin.disabledIn?.includes(project.id)}
                   disabled={
                     !canManageProjects || plugin.disabled || requested !== null || updatingProject
                   }

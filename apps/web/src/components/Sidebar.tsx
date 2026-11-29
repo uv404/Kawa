@@ -11,7 +11,6 @@ import {
 } from "./chat/threadContextDrag";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./CustomSnoozeDialog";
-import { contextMenuSourceOf } from "../contextMenuSource";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
@@ -59,9 +58,6 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  isPluginEnabledForProject,
-  type ContextMenuItem,
   type ContextMenuSource,
   ProjectId,
   type ScopedThreadRef,
@@ -94,7 +90,6 @@ import {
 import { type AnyRouter, useRouter } from "@tanstack/react-router";
 
 import {
-  executeAtomQuery,
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
@@ -163,8 +158,6 @@ import {
 import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects } from "../state/projects";
-import { pluginEnvironment } from "../state/plugins";
-import { useAtomCommand } from "../state/use-atom-command";
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useThreadSearch } from "../state/queries";
@@ -1294,9 +1287,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const target = entry?.targetProject ?? group;
     void handleNewThread(scopeProjectRef(target.environmentId, target.id));
   });
-  const setPluginProjectEnabled = useAtomCommand(pluginEnvironment.setProjectEnabled, {
-    label: "turn plugin on or off for project",
-  });
   const handleProjectFolderContextMenu = useStableCallback(
     (
       group: SidebarProjectSnapshot,
@@ -1306,32 +1296,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const api = readLocalApi();
       if (!api) return;
       void (async () => {
-        const { environmentId, id: projectId } = group;
-        const pluginResult = readEnvironmentScope(environmentId, AuthOrchestrationReadScope)
-          ? await executeAtomQuery(
-              appAtomRegistry,
-              pluginEnvironment.list({ environmentId, input: {} }),
-              { signal: AbortSignal.timeout(1500), reportFailure: false },
-            )
-          : null;
-        const plugins = pluginResult?._tag === "Success" ? pluginResult.value : [];
-        const canManagePlugins = appAtomRegistry.get(
-          pluginEnvironment.setProjectEnabled.permissionAtom(environmentId),
-        );
-        const pluginItems: ContextMenuItem[] = plugins.map((plugin) => ({
-          id: `plugin:${plugin.id}`,
-          label: plugin.manifest?.name ?? plugin.id,
-          checked: isPluginEnabledForProject(plugin, projectId),
-          disabled: plugin.disabled || !canManagePlugins,
-          ...(plugin.disabled ? { detail: gt("Off on this machine") } : {}),
-        }));
-        if (pluginResult?._tag === "Failure") {
-          pluginItems.push({
-            id: "plugins-unavailable",
-            label: gt("Could not load plugins"),
-            disabled: true,
-          });
-        }
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
@@ -1345,9 +1309,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   ]
                 : []),
               { id: "project-settings", label: gt("Project settings"), icon: "settings" },
-              ...(pluginItems.length > 0
-                ? [{ id: "plugins", label: gt("Plugins"), children: pluginItems }]
-                : []),
             ],
             position,
             source,
@@ -1368,17 +1329,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "project-settings":
             openProjectSettings(group);
             return;
-        }
-        const plugin = plugins.find((entry) => clicked.value === `plugin:${entry.id}`);
-        if (plugin && !plugin.disabled && canManagePlugins) {
-          await setPluginProjectEnabled({
-            environmentId,
-            input: {
-              projectId,
-              pluginId: plugin.id,
-              enabled: !isPluginEnabledForProject(plugin, projectId),
-            },
-          });
         }
       })();
     },
@@ -3267,16 +3217,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         ) {
                           return;
                         }
-                        if (project) {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          const { left, bottom } = event.currentTarget.getBoundingClientRect();
-                          handleProjectFolderContextMenu(
-                            project,
-                            { x: left, y: bottom },
-                            "keyboard",
-                          );
-                        }
+                        if (project) handleProjectSettings(event, project);
                       }}
                       onChange={(event) =>
                         dispatchProjectScopeMenu({
@@ -3313,14 +3254,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             // The icon badge marks selection; Base UI's single value would shade one row.
                             data-selected={undefined}
                             onContextMenu={(event) => {
-                              if (!project) return;
-                              event.preventDefault();
-                              event.stopPropagation();
-                              handleProjectFolderContextMenu(
-                                project,
-                                { x: event.clientX, y: event.clientY },
-                                contextMenuSourceOf(event),
-                              );
+                              if (project) handleProjectSettings(event, project);
                             }}
                           >
                             <ProjectScopeRowIcon isSelected={isSelected}>

@@ -13055,5 +13055,6 @@
   "7aef933244d66eed": "Proyectos para {name}",
   "3a42b86cbb405571": "Desactivado en este equipo",
   "2b8f9729b279cc23": "Activar {name} para {project}",
-  "ef72616923a2fd1a": "Este plugin está desactivado para este proyecto"
+  "ef72616923a2fd1a": "Este plugin está desactivado para este proyecto",
+  "56513119565a2b10": "Activar {name} en este proyecto"
 }

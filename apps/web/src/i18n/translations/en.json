@@ -13069,5 +13069,6 @@
   "7aef933244d66eed": "Projects for {name}",
   "3a42b86cbb405571": "Off on this machine",
   "2b8f9729b279cc23": "Turn {name} on for {project}",
-  "ef72616923a2fd1a": "This plugin is turned off for this project"
+  "ef72616923a2fd1a": "This plugin is turned off for this project",
+  "56513119565a2b10": "Turn {name} on for this project"
 }
