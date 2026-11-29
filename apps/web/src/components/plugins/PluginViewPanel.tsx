@@ -73,6 +73,7 @@ function LoadedPluginView(props: {
   version: string;
   call: PluginCall;
   fetchFile: PluginFetchFile;
+  input: unknown;
   onRetry: () => void;
 }) {
   const gt = useGT();
@@ -86,7 +87,7 @@ function LoadedPluginView(props: {
         <PluginViewProblem error={gt("The view stopped with an error.")} onRetry={props.onRetry} />
       }
     >
-      <View call={props.call} fetchFile={props.fetchFile} />
+      <View call={props.call} fetchFile={props.fetchFile} input={props.input} />
     </RenderErrorBoundary>
   );
 }
@@ -99,6 +100,7 @@ export function PluginViewPanel(props: {
   projectId?: ProjectId | undefined;
   /** False while the placement is mounted but not shown; push and timers pause. */
   shown: boolean;
+  input?: unknown;
 }) {
   const [attempt, setAttempt] = useState(0);
   // A saved edit changes the revision, which loads the rebuilt view in place.
@@ -152,6 +154,7 @@ export function PluginViewPanel(props: {
             version={`${revision}#${attempt}`}
             call={call}
             fetchFile={fetchFile}
+            input={props.input}
             onRetry={() => setAttempt((value) => value + 1)}
           />
         </Suspense>
