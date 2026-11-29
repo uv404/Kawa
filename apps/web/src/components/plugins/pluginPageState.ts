@@ -71,6 +71,8 @@ export function usePluginPageCatalog(context: PluginPageProjectContext) {
       !linkedProjectId && !hasProjectSnapshot && catalog.plugins?.length ? null : catalog.plugins,
     projectId:
       linkedProjectId ??
-      (projectRef?.environmentId === catalog.environmentId ? projectRef.projectId : null),
+      (projectRef && projectRef.environmentId === catalog.environmentId
+        ? projectRef.projectId
+        : null),
   };
 }

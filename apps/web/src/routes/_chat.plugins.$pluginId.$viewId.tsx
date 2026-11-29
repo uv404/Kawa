@@ -13,9 +13,11 @@ import { isElectron } from "~/env";
 import { useHandleNewThread } from "~/hooks/useHandleNewThread";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 
+const isProjectId = Schema.is(ProjectId);
+
 export const Route = createFileRoute("/_chat/plugins/$pluginId/$viewId")({
   validateSearch: (raw: Record<string, unknown>) =>
-    Schema.is(ProjectId)(raw.projectId) ? { projectId: raw.projectId } : {},
+    isProjectId(raw.projectId) ? { projectId: raw.projectId } : {},
   component: PluginPage,
 });
 

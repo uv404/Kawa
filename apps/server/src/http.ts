@@ -575,6 +575,7 @@ export const layerAssetRoute = HttpRouter.add(
 );
 
 const PLUGIN_VIEW_PATH = /^\/api\/plugins\/([a-z0-9-]+)\/views\/([a-z0-9-]+)\.js$/;
+const isProjectId = Schema.is(ProjectId);
 
 // Same-origin cookie auth: `import()` cannot send a bearer header.
 export const layerPluginViewRoute = HttpRouter.add(
@@ -590,7 +591,7 @@ export const layerPluginViewRoute = HttpRouter.add(
     }
     const [, pluginId = "", viewId = ""] = match;
     const projectId = url.searchParams.get("projectId");
-    if (projectId !== null && !Schema.is(ProjectId)(projectId)) {
+    if (projectId !== null && !isProjectId(projectId)) {
       return HttpServerResponse.text("Invalid project ID", { status: 400 });
     }
     const pluginHost = yield* PluginHost.PluginHost;
