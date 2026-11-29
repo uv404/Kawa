@@ -165,6 +165,49 @@ describe("PluginHost", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live("validates palette handlers at load and rejects actions from older revisions", () =>
+    Effect.gen(function* () {
+      const host = yield* PluginHost.PluginHost;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { pluginsDir } = yield* ServerConfig.ServerConfig;
+      const declaration = { id: "announce", title: "Announce" };
+
+      yield* writePlugin("actions", {
+        "plugin.json": manifest("actions", {
+          server: "server.ts",
+          commandPaletteActions: [declaration],
+        }),
+        "server.ts": "export default () => ({});",
+      });
+      const [broken] = yield* host.list();
+      expect(broken?.error).toContain('Command palette action "announce" has no server method');
+      expect(broken?.manifest?.commandPaletteActions).toEqual([declaration]);
+
+      yield* writePlugin("actions", {
+        "server.ts": 'export default () => ({ announce: () => "announced" });',
+      });
+      const [loaded] = yield* host.list();
+      expect(loaded?.error).toBeUndefined();
+      const action = {
+        pluginId: "actions",
+        method: "announce",
+        actionRevision: loaded!.revision,
+      };
+      expect(yield* host.call(action)).toBe("announced");
+
+      yield* writePlugin("actions", {
+        "plugin.json": manifest("actions", { server: "server.ts" }),
+      });
+      expect(yield* host.call(action).pipe(Effect.asVoid, Effect.flip)).toMatchObject({
+        reason: "not-found",
+      });
+
+      yield* fs.remove(path.join(pluginsDir, "actions"), { recursive: true });
+      expect(yield* host.list()).toEqual([]);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("names a missing view file relative to the plugin folder", () =>
     Effect.gen(function* () {
       yield* installFixture();

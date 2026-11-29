@@ -9,6 +9,7 @@ import {
 import { resolveShortcutCommand } from "../../keybindings";
 
 import {
+  buildKeybindingCommandOptions,
   buildKeybindingRows,
   buildWhenVariableOptions,
   keybindingConflictLabels,
@@ -21,6 +22,21 @@ import {
 } from "./KeybindingsSettings.logic";
 
 describe("KeybindingsSettings.logic", () => {
+  it("offers live plugin actions in the command picker and retains unavailable saved bindings", () => {
+    const active = "plugin.hello.say-hello";
+    const unavailable = "plugin.old.say-hello";
+    const bindings = compileResolvedKeybindingsConfig([{ command: unavailable, key: "mod+alt+h" }]);
+    const options = buildKeybindingCommandOptions(
+      bindings,
+      undefined,
+      new Map([[active, "Greet"]]),
+    );
+
+    expect(options).toContain(active);
+    expect(options).not.toContain(unavailable);
+    expect(buildKeybindingRows(bindings)[0]?.command).toBe(unavailable);
+  });
+
   it("keeps sibling row identities when a saved binding moves to the end", () => {
     const bindings = compileResolvedKeybindingsConfig([
       { command: "chat.new", key: "mod+n" },

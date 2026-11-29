@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useEnvironmentScope } from "../../state/session";
@@ -47,6 +48,7 @@ import { useOpenInPreferredEditor } from "../../editorPreferences";
 import { formatShortcutLabel } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
+import { primaryPluginPaletteActionsAtom } from "../../state/plugins";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useClientSettings } from "../../hooks/useSettings";
 import { Badge } from "../ui/badge";
@@ -892,7 +894,7 @@ function KeybindingKeyControl({
     pillRef,
   } = editor;
   const gt = useGT();
-  const m = useMessages();
+  const { title } = row;
   const showPill = !isRecording && keyDraft === row.key && row.key.length > 0 && !isDirty;
 
   return (
@@ -912,7 +914,7 @@ function KeybindingKeyControl({
           type="button"
           onClick={() => setDraft({ isRecording: true })}
           aria-label={gt("Edit shortcut for {command}: {shortcut}", {
-            command: commandLabel(row.command, m),
+            command: title,
             shortcut: row.isUnassigned
               ? gt("Unassigned", { $context: "keyboard shortcut with no key assigned" })
               : formatShortcutLabel(row.binding.shortcut),
@@ -934,7 +936,7 @@ function KeybindingKeyControl({
         <Input
           data-keybinding-capture=""
           autoFocus={isRecording}
-          aria-label={gt("Keybinding for {command}", { command: commandLabel(row.command, m) })}
+          aria-label={gt("Keybinding for {command}", { command: title })}
           value={isRecording ? "" : keyDraft}
           placeholder={isRecording ? gt("Press shortcut") : gt("Unassigned")}
           size="sm"
@@ -1012,7 +1014,7 @@ function KeybindingRowMenu({
   onRemove: (row: KeybindingRow) => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
+  const { title } = row;
   const canReset = row.source === "Custom" && row.defaultKey !== null;
   const canUnassign = row.source === "Default";
   // Reset to default is the way back; removing would drop the default for good.
@@ -1027,7 +1029,7 @@ function KeybindingRowMenu({
             variant="ghost-muted"
             size="icon-sm"
             disabled={isSaving}
-            aria-label={gt("Actions for {command}", { command: commandLabel(row.command, m) })}
+            aria-label={gt("Actions for {command}", { command: title })}
           />
         }
       >
@@ -1067,11 +1069,11 @@ function KeybindingSourceBadge({ source }: { source: KeybindingRow["source"] }) 
 }
 
 function KeybindingRowTitle({ row }: { row: KeybindingRow }) {
-  const m = useMessages();
+  const { title } = row;
   return (
     <Tooltip>
       <TooltipTrigger render={<span className="flex items-center gap-2" />}>
-        {commandLabel(row.command, m)}
+        {title}
         <KeybindingSourceBadge source={row.source} />
       </TooltipTrigger>
       <TooltipPopup side="top">{row.command}</TooltipPopup>
@@ -1089,14 +1091,14 @@ function KeybindingRowWhen({
   variables: ReadonlyArray<WhenVariableOption>;
 }) {
   const gt = useGT();
-  const m = useMessages();
+  const { title } = row;
   return (
     <span className="flex h-6 items-center gap-1.5">
       <span className="text-xs leading-none text-muted-foreground/70">
         {gt("When", { $context: "heading for keybinding conditions" })}
       </span>
       <WhenClauseControl
-        editLabel={gt("Edit when clause for {command}", { command: commandLabel(row.command, m) })}
+        editLabel={gt("Edit when clause for {command}", { command: title })}
         expression={editor.whenDraftExpression}
         value={editor.whenDraft}
         variables={variables}
@@ -1187,7 +1189,10 @@ function useNewKeybindingDraft({
     navigator.platform,
     m,
   );
-  const commandLabelText = commandDraft ? commandLabel(commandDraft, m) : null;
+  const pluginTitle = useAtomValue(primaryPluginPaletteActionsAtom, (actions) =>
+    commandDraft ? actions.get(commandDraft)?.title : undefined,
+  );
+  const commandLabelText = commandDraft ? (pluginTitle ?? commandLabel(commandDraft, m)) : null;
   const canSave = Boolean(commandDraft) && keyDraft.trim().length > 0 && isWhenDraftValid;
 
   const save = () => {
@@ -1256,6 +1261,9 @@ function NewKeybindingCommandSelect({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const pluginActions = useAtomValue(primaryPluginPaletteActionsAtom);
+  const labelFor = (command: KeybindingCommand) =>
+    pluginActions.get(command)?.title ?? commandLabel(command, m);
   const shortcutsByCommand = new Map<
     KeybindingCommand,
     Array<{ id: string; label: string; when: string }>
@@ -1271,9 +1279,9 @@ function NewKeybindingCommandSelect({
     <Combobox
       items={commandOptions}
       defaultOpen
-      itemToStringLabel={(command) => commandLabel(command, m)}
+      itemToStringLabel={labelFor}
       filter={(command, query) =>
-        `${command} ${commandLabel(command, m)}`.toLowerCase().includes(query.trim().toLowerCase())
+        `${command} ${labelFor(command)}`.toLowerCase().includes(query.trim().toLowerCase())
       }
       autoHighlight
       value={draft.commandDraft || null}
@@ -1284,7 +1292,7 @@ function NewKeybindingCommandSelect({
         render={<SelectButton size="sm" />}
         className={className}
       >
-        {draft.commandDraft ? commandLabel(draft.commandDraft, m) : gt("Command")}
+        {draft.commandDraft ? labelFor(draft.commandDraft) : gt("Command")}
       </ComboboxTrigger>
       <ComboboxPopup aria-label={gt("Command")} className="w-96">
         <ComboboxSearchInput
@@ -1299,7 +1307,7 @@ function NewKeybindingCommandSelect({
             return (
               <ComboboxItem key={command} value={command}>
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                  <span>{commandLabel(command, m)}</span>
+                  <span>{labelFor(command)}</span>
                   {shortcuts && (
                     <span className="flex shrink-0 flex-col items-end gap-1">
                       {shortcuts.map((shortcut) => (
@@ -1506,16 +1514,19 @@ function useKeybindingCatalog() {
   const serverKeybindings = useSettingsScope().environment?.serverConfig?.keybindings;
   const merged = mergeWithDefaultKeybindings(serverKeybindings ?? []);
   const m = useMessages();
+  const pluginActions = useAtomValue(primaryPluginPaletteActionsAtom);
+  const pluginLabels = new Map(
+    Array.from(pluginActions, ([command, action]) => [command, action.title]),
+  );
   return {
-    commandOptions: buildKeybindingCommandOptions(merged, m),
-    allRows: buildKeybindingRows(merged, navigator.platform, sendShortcut, m),
+    commandOptions: buildKeybindingCommandOptions(merged, m, pluginLabels),
+    allRows: buildKeybindingRows(merged, navigator.platform, sendShortcut, m, pluginLabels),
   };
 }
 
 export function KeybindingsSettingsPanel() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
-  const m = useMessages();
   const { environment: primaryEnvironment, connectedEnvironments } = useSettingsScope();
   const canOpenKeybindingsFile = useEnvironmentScope(
     primaryEnvironment?.environmentId ?? null,
@@ -1550,7 +1561,7 @@ export function KeybindingsSettingsPanel() {
   }
   const whenVariables = buildWhenVariableOptions();
   const { commandOptions, allRows } = useKeybindingCatalog();
-  const rows = filterKeybindingRows(allRows, query, m);
+  const rows = filterKeybindingRows(allRows, query);
   const groups = groupKeybindingRows(rows);
   const anchorIds = keybindingAnchorIds(rows);
 
