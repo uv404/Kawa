@@ -13,7 +13,11 @@ import { readDesktopPrimaryBearerToken } from "~/environments/primary/desktopAut
 import { usePluginChannel, usePluginRefresh } from "./pluginViewHooks";
 
 export type PluginCall = (method: string, input?: unknown) => Promise<unknown>;
-export type PluginViewComponent = ComponentType<{ readonly call: PluginCall }>;
+export type PluginFetchFile = (url: string) => Promise<Blob>;
+export type PluginViewComponent = ComponentType<{
+  readonly call: PluginCall;
+  readonly fetchFile: PluginFetchFile;
+}>;
 export type PluginViewLoad =
   | { readonly ok: true; readonly View: PluginViewComponent }
   | { readonly ok: false; readonly error: string };
@@ -33,22 +37,36 @@ const installSharedRuntime = () => {
   };
 };
 
+async function fetchFromServer(path: string, searchParams?: Record<string, string>) {
+  // The resolver sets `pathname`, which escapes a `?` in the path to %3F.
+  const url = resolvePrimaryEnvironmentHttpUrl(path, searchParams);
+  // Desktop reaches its server on another origin with a bearer token; the browser uses its cookie.
+  const bearer = await readDesktopPrimaryBearerToken();
+  return fetch(
+    url,
+    bearer ? { headers: { authorization: `Bearer ${bearer}` } } : { credentials: "include" },
+  );
+}
+
+/** Fetches a file the plugin stored, by the URL its server code's `fileUrl` returned. */
+export async function fetchPluginFile(pluginId: string, url: string): Promise<Blob> {
+  if (!url.startsWith(`/api/plugins/${pluginId}/storage/`)) {
+    throw new Error(`Not a storage file URL of ${pluginId}: ${url}`);
+  }
+  const response = await fetchFromServer(url);
+  if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+  return response.blob();
+}
+
 async function loadPluginView(
   pluginId: string,
   viewId: string,
   projectId?: ProjectId,
 ): Promise<PluginViewLoad> {
   try {
-    // The resolver sets `pathname`, which escapes a `?` in the path to %3F.
-    const url = resolvePrimaryEnvironmentHttpUrl(
+    const response = await fetchFromServer(
       `/api/plugins/${pluginId}/views/${viewId}.js`,
       projectId === undefined ? undefined : { projectId },
-    );
-    // Desktop reaches its server on another origin with a bearer token; the browser uses its cookie.
-    const bearer = await readDesktopPrimaryBearerToken();
-    const response = await fetch(
-      url,
-      bearer ? { headers: { authorization: `Bearer ${bearer}` } } : { credentials: "include" },
     );
     const source = await response.text();
     if (!response.ok) return { ok: false, error: source };
