@@ -15,3 +15,7 @@ export function getPluginPages(plugins: ReadonlyArray<PluginInfo>) {
       }));
   });
 }
+
+export function pluginPageLink({ pluginId, viewId }: { pluginId: string; viewId: string }) {
+  return { to: "/plugins/$pluginId/$viewId" as const, params: { pluginId, viewId } };
+}

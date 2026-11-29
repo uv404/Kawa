@@ -1,0 +1,44 @@
+import type { PluginInfo, PluginView } from "@t3tools/contracts";
+import { expect, it } from "vite-plus/test";
+
+import { getPluginPages } from "./pluginPages";
+
+function plugin(id: string, views: ReadonlyArray<PluginView>): PluginInfo {
+  return {
+    id,
+    revision: "1",
+    manifest: { id, name: id, description: "", version: "1.0.0", views },
+  };
+}
+
+it("lists declared page views and removes them when the plugin is disabled", () => {
+  const page: PluginView = {
+    id: "summary",
+    title: "Summary",
+    icon: "chart-line",
+    entry: "Summary.tsx",
+    placements: ["page", "side-panel"],
+  };
+  const chat: PluginView = { ...page, id: "inline", placements: ["chat"] };
+  const dashboard = plugin("dashboard", [page, chat]);
+  const second = plugin("second", [page]);
+  const disabled = { ...dashboard, disabled: true };
+
+  expect(getPluginPages([dashboard, second])).toEqual([
+    {
+      pluginId: "dashboard",
+      pluginName: "dashboard",
+      viewId: "summary",
+      title: "Summary",
+      icon: "chart-line",
+    },
+    {
+      pluginId: "second",
+      pluginName: "second",
+      viewId: "summary",
+      title: "Summary",
+      icon: "chart-line",
+    },
+  ]);
+  expect(getPluginPages([disabled, second])).toEqual(getPluginPages([second]));
+});
