@@ -65,6 +65,7 @@ import {
 } from "./auth/http.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
+import * as PluginStorage from "./plugins/PluginStorage.ts";
 import {
   browserApiCorsAllowedHeaders,
   browserApiCorsAllowedMethods,
@@ -576,6 +577,33 @@ export const layerAssetRoute = HttpRouter.add(
 
 const PLUGIN_VIEW_PATH = /^\/api\/plugins\/([a-z0-9-]+)\/views\/([a-z0-9-]+)\.js$/;
 const isProjectId = Schema.is(ProjectId);
+const PLUGIN_STORAGE_PATH = /^\/api\/plugins\/([a-z0-9-]+)\/storage\/([^/]+)\/([^/]+)$/;
+
+const pluginStorageFileResponse = Effect.fn("http.pluginStorageFile")(function* (
+  match: RegExpExecArray,
+) {
+  const [, pluginId = "", scope = "", name = ""] = match;
+  const storage = yield* PluginStorage.PluginStorage;
+  const file = yield* Effect.try({
+    try: () => [decodeURIComponent(scope), decodeURIComponent(name)],
+    catch: () => "malformed URL",
+  }).pipe(
+    Effect.flatMap(([decodedScope = "", decodedName = ""]) =>
+      storage.filePath(pluginId, decodedScope, decodedName),
+    ),
+    Effect.orElseSucceed(() => undefined),
+  );
+  if (file === undefined) return HttpServerResponse.text("Not Found", { status: 404 });
+  return yield* HttpServerResponse.file(file, {
+    headers: {
+      "content-type": Option.getOrElse(Mime.getType(file), () => "application/octet-stream"),
+      "cache-control": "private, no-cache",
+      "x-content-type-options": "nosniff",
+      // A stored HTML or SVG file must not run as a page of the app's origin.
+      "content-security-policy": "sandbox",
+    },
+  }).pipe(Effect.orElseSucceed(() => HttpServerResponse.text("Not Found", { status: 404 })));
+});
 
 // Same-origin cookie auth: `import()` cannot send a bearer header.
 export const layerPluginViewRoute = HttpRouter.add(
@@ -585,6 +613,10 @@ export const layerPluginViewRoute = HttpRouter.add(
     yield* authenticateRawRouteWithScope(AuthOrchestrationReadScope);
     const request = yield* HttpServerRequest.HttpServerRequest;
     const url = Option.getOrUndefined(requestUrl(request));
+    const storageMatch = url && PLUGIN_STORAGE_PATH.exec(url.pathname);
+    if (storageMatch) {
+      return yield* pluginStorageFileResponse(storageMatch);
+    }
     const match = url && PLUGIN_VIEW_PATH.exec(url.pathname);
     if (!url || !match) {
       return HttpServerResponse.text("Not Found", { status: 404 });
