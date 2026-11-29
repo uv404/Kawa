@@ -362,6 +362,7 @@ interface PluginSideView {
 function usePluginSideViews(environmentId: EnvironmentId): ReadonlyArray<PluginSideView> {
   const plugins = usePlugins(environmentId);
   return plugins.flatMap((plugin): PluginSideView[] => {
+    if (plugin.disabled) return [];
     if (!plugin.manifest) {
       return [{ key: plugin.id, title: plugin.id, target: null, error: plugin.error }];
     }

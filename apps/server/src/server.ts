@@ -883,7 +883,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(ManagedPolicy.layer))),
   Layer.provideMerge(ExternalLauncher.layer),
   // One worker per plugin, shared by the view route and every WebSocket connection.
-  Layer.provideMerge(PluginHost.layer),
+  Layer.provideMerge(PluginHost.layer.pipe(Layer.provide(layerServerSettings))),
   Layer.provideMerge(RemoteOpenTargets.layer),
   Layer.provideMerge(DirectEndpoints.layer.pipe(Layer.provide(layerServerEnvironment))),
   Layer.provideMerge(ServerLifecycleEvents.layer),

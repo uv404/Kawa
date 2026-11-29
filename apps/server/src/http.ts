@@ -599,7 +599,7 @@ export const layerPluginViewRoute = HttpRouter.add(
         PluginError: (error) =>
           Effect.succeed(
             HttpServerResponse.text(error.message, {
-              status: error.reason === "not-found" ? 404 : 500,
+              status: error.reason === "not-found" || error.reason === "disabled" ? 404 : 500,
             }),
           ),
       }),

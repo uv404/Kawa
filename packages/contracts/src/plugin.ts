@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
@@ -48,6 +49,13 @@ export type PluginManifest = typeof PluginManifest.Type;
 
 export const PluginManifestFromJson = Schema.fromJsonString(PluginManifest);
 
+/** This machine's record of a kept plugin, under `plugins.installed` in server settings. A folder with no record is local and on. */
+export const PluginInstallRecord = Schema.Struct({
+  fromMarketplace: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
+});
+export type PluginInstallRecord = typeof PluginInstallRecord.Type;
+
 /**
  * A plugin folder as the server found it; `error` is set when it failed to load or its server code
  * failed. `revision` changes whenever the plugin's source does, so clients reload its views.
@@ -57,6 +65,8 @@ export const PluginInfo = Schema.Struct({
   revision: Schema.String,
   manifest: Schema.optional(PluginManifest),
   error: Schema.optional(Schema.String),
+  /** Turned off in the Plugins tab: listed, but none of its views or server code run. */
+  disabled: Schema.optional(Schema.Boolean),
 });
 export type PluginInfo = typeof PluginInfo.Type;
 
@@ -71,8 +81,19 @@ export const PluginCallInput = Schema.Struct({
 });
 export type PluginCallInput = typeof PluginCallInput.Type;
 
+export const PluginSetEnabledInput = Schema.Struct({
+  pluginId: Schema.String,
+  enabled: Schema.Boolean,
+});
+export type PluginSetEnabledInput = typeof PluginSetEnabledInput.Type;
+
+export const PluginDeleteInput = Schema.Struct({ pluginId: Schema.String });
+export type PluginDeleteInput = typeof PluginDeleteInput.Type;
+
 export const PluginErrorReason = Schema.Literals([
   "not-found",
+  "disabled",
+  "write-failed",
   "invalid-manifest",
   "build-failed",
   "no-server",
@@ -91,6 +112,8 @@ export class PluginError extends Schema.TaggedError<PluginError>()("PluginError"
   override get message(): string {
     const summary = {
       "not-found": "Plugin not found",
+      disabled: "Plugin is turned off",
+      "write-failed": "Could not save the change",
       "invalid-manifest": "Invalid plugin.json",
       "build-failed": "Plugin build failed",
       "no-server": "Plugin has no server code",

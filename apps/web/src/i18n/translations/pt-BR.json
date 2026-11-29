@@ -13048,5 +13048,11 @@
   "e6c7d3afa2be3b4f": "Os plugins que o agente cria e você mantém aparecem aqui.",
   "35e51c21cc5fc3fc": "Falhou",
   "2de59cb4df603f53": "Carregado",
-  "794e90085842755e": "Uso de disco"
+  "794e90085842755e": "Uso de disco",
+  "7a42aaa24495c017": "Este plugin está desativado",
+  "3c31276fe8020cb8": "Ative-o novamente em Configurações para ver esta visualização de novo.",
+  "f56d2450af43fe38": "Abrir configurações de plugins",
+  "11838f629ecf2e19": "Excluir {name}? A pasta e tudo o que há nela serão removidos para sempre.",
+  "f4f691e10eef77c9": "Desativado",
+  "2946e8320f82e1c0": "Ativar {name}"
 }

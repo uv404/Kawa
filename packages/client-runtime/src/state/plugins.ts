@@ -26,5 +26,13 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-command:plugins:call",
       tag: WS_METHODS.pluginsCall,
     }),
+    setEnabled: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:set-enabled",
+      tag: WS_METHODS.pluginsSetEnabled,
+    }),
+    delete: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:delete",
+      tag: WS_METHODS.pluginsDelete,
+    }),
   };
 }

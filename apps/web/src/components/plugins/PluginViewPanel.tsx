@@ -1,5 +1,6 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { PuzzleIcon } from "lucide-react";
 import { Suspense, use, useState } from "react";
@@ -29,6 +30,27 @@ function PluginViewProblem(props: { error: string; onRetry: () => void }) {
       </EmptyHeader>
       <Button size="sm" variant="outline" onClick={props.onRetry}>
         <T>Retry</T>
+      </Button>
+    </Empty>
+  );
+}
+
+function PluginTurnedOff() {
+  return (
+    <Empty>
+      <EmptyMedia variant="icon">
+        <PuzzleIcon />
+      </EmptyMedia>
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>This plugin is turned off</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>Turn it back on in Settings to see this view again.</T>
+        </EmptyDescription>
+      </EmptyHeader>
+      <Button render={<Link to="/settings/plugins" />} size="sm" variant="outline">
+        <T>Open Plugins settings</T>
       </Button>
     </Empty>
   );
@@ -65,8 +87,8 @@ export function PluginViewPanel(props: {
 }) {
   const [attempt, setAttempt] = useState(0);
   // A saved edit changes the revision, which loads the rebuilt view in place.
-  const revision =
-    usePlugins(props.environmentId).find((plugin) => plugin.id === props.pluginId)?.revision ?? "";
+  const plugin = usePlugins(props.environmentId).find((entry) => entry.id === props.pluginId);
+  const revision = plugin?.revision ?? "";
   const callCommand = useAtomCommand(pluginEnvironment.call, { reportFailure: false });
   // Stable: views pass it to effect dependencies.
   const call = useStableCallback(async (method: string, input?: unknown) => {
@@ -80,6 +102,8 @@ export function PluginViewPanel(props: {
     }
     return result.value;
   });
+  // The tab stays so turning the plugin back on brings its view back in place.
+  if (plugin?.disabled) return <PluginTurnedOff />;
   return (
     <div
       data-tonicode-plugin={props.pluginId}

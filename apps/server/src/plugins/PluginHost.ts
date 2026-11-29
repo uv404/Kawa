@@ -27,8 +27,10 @@ import {
   type PluginCallInput,
   type PluginDiskUse,
   type PluginInfo,
+  type PluginSetEnabledInput,
 } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 
 export class PluginHost extends Context.Service<
   PluginHost,
@@ -49,10 +51,18 @@ export class PluginHost extends Context.Service<
     readonly buildView: (pluginId: string, viewId: string) => Effect.Effect<string, PluginError>;
     /** Calls a method the plugin's server entry returned, in that plugin's worker thread. */
     readonly call: (input: PluginCallInput) => Effect.Effect<unknown, PluginError>;
+    /** Turns a plugin off (stops its worker, builds nothing) or back on; saved in server settings. */
+    readonly setEnabled: (input: PluginSetEnabledInput) => Effect.Effect<void, PluginError>;
+    /** Deletes a kept plugin's folder, build cache and settings record. */
+    readonly remove: (pluginId: string) => Effect.Effect<void, PluginError>;
   }
 >()("t3/plugins/PluginHost") {}
 
 const decodeManifest = Schema.decodeEffect(PluginManifestFromJson);
+
+/** Ids arrive from clients; one plain folder name, never a path, a drive or a draft. */
+const isPluginFolderName = (pluginId: string) =>
+  pluginId !== "" && !pluginId.startsWith(".") && !/[\\/:]/.test(pluginId);
 
 const DETAIL_MAX_LENGTH = 2_000;
 const detailOf = (cause: unknown) => {
@@ -137,6 +147,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
   options: { readonly callTimeout?: Duration.Input } = {},
 ) {
   const config = yield* ServerConfig.ServerConfig;
+  const settings = yield* ServerSettings.ServerSettingsService;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const callTimeout = options.callTimeout ?? Duration.seconds(10);
@@ -157,8 +168,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
   );
 
   const loadManifest = Effect.fn("PluginHost.loadManifest")(function* (pluginId: string) {
-    // Ids arrive from clients; one plain folder name, never a path or a draft.
-    if (pluginId === "" || pluginId.startsWith(".") || /[\\/]/.test(pluginId)) {
+    if (!isPluginFolderName(pluginId)) {
       return yield* new PluginError({ pluginId, reason: "not-found" });
     }
     const pluginDir = path.join(config.pluginsDir, pluginId);
@@ -380,11 +390,32 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return NodeCrypto.createHash("sha1").update(entries.join("\n")).digest("hex").slice(0, 16);
   });
 
+  const installRecord = (pluginId: string) =>
+    settings.getSettings.pipe(
+      Effect.map(({ plugins }) =>
+        Object.hasOwn(plugins.installed, pluginId) ? plugins.installed[pluginId] : undefined,
+      ),
+      // Unreadable settings must not turn every plugin off.
+      Effect.orElseSucceed(() => undefined),
+    );
+  const isEnabled = (pluginId: string) =>
+    installRecord(pluginId).pipe(Effect.map((record) => record?.enabled ?? true));
+
   /** Loads the manifest and builds every entry, so a build error shows before anything opens. */
   const load = Effect.fn("PluginHost.load")(function* (pluginId: string, revision: string) {
     const manifest = yield* loadManifest(pluginId).pipe(Effect.result);
+    const disabled = !(yield* isEnabled(pluginId));
     if (manifest._tag === "Failure") {
-      return { id: pluginId, revision, error: manifest.failure.message } satisfies PluginInfo;
+      return {
+        id: pluginId,
+        revision,
+        error: manifest.failure.message,
+        ...(disabled ? { disabled } : {}),
+      } satisfies PluginInfo;
+    }
+    // A plugin that is off builds nothing, so turning off a broken one quiets it.
+    if (disabled) {
+      return { id: pluginId, revision, manifest: manifest.success, disabled } satisfies PluginInfo;
     }
     const { views = [], server } = manifest.success;
     const built = yield* Effect.forEach(
@@ -564,8 +595,15 @@ export const make = Effect.fn("PluginHost.make")(function* (
     Effect.forkScoped,
   );
 
+  const ensureEnabled = Effect.fn("PluginHost.ensureEnabled")(function* (pluginId: string) {
+    if (!(yield* isEnabled(pluginId))) {
+      return yield* new PluginError({ pluginId, reason: "disabled" });
+    }
+  });
+
   const buildView = Effect.fn("PluginHost.buildView")(function* (pluginId: string, viewId: string) {
     const manifest = yield* loadManifest(pluginId);
+    yield* ensureEnabled(pluginId);
     const index = manifest.views?.findIndex((view) => view.id === viewId) ?? -1;
     const view = manifest.views?.[index];
     if (!view) {
@@ -583,6 +621,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const call = Effect.fn("PluginHost.call")(function* (input: PluginCallInput) {
     const { pluginId } = input;
     const manifest = yield* loadManifest(pluginId);
+    yield* ensureEnabled(pluginId);
     if (manifest.server === undefined) {
       return yield* new PluginError({ pluginId, reason: "no-server" });
     }
@@ -605,7 +644,69 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return value;
   });
 
-  return PluginHost.of({ list, diskUse, changes, buildView, call });
+  /** The kept plugin folder for a client-sent id, or not-found; never a path outside `pluginsDir`. */
+  const pluginFolder = Effect.fn("PluginHost.pluginFolder")(function* (pluginId: string) {
+    const folder = path.join(config.pluginsDir, pluginId);
+    const info = isPluginFolderName(pluginId)
+      ? yield* fs.stat(folder).pipe(Effect.option)
+      : undefined;
+    if (info?._tag !== "Some" || info.value.type !== "Directory") {
+      return yield* new PluginError({ pluginId, reason: "not-found" });
+    }
+    return folder;
+  });
+
+  const writeFailed = (pluginId: string) => (cause: unknown) =>
+    new PluginError({ pluginId, reason: "write-failed", detail: detailOf(cause) });
+
+  /** Stops the plugin's worker and waits for it, so no thread holds its files. */
+  const stopPlugin = (pluginId: string, reason: string) =>
+    Effect.suspend(() => {
+      const worker = workers.get(pluginId);
+      failures.delete(pluginId);
+      loaded.delete(pluginId);
+      if (!worker) return Effect.void;
+      endWorker(pluginId, worker, reason);
+      return Effect.promise(() => worker.thread.terminate()).pipe(Effect.ignore);
+    });
+
+  const setEnabled = Effect.fn("PluginHost.setEnabled")(function* (input: PluginSetEnabledInput) {
+    const { pluginId, enabled } = input;
+    yield* pluginFolder(pluginId);
+    const record = yield* installRecord(pluginId);
+    yield* settings
+      .updateSettings({
+        plugins: {
+          installed: { [pluginId]: { fromMarketplace: record?.fromMarketplace ?? false, enabled } },
+        },
+      })
+      .pipe(Effect.mapError(writeFailed(pluginId)));
+    // Forget the last load so the next refresh rebuilds it (on) or skips its builds (off).
+    yield* refreshLock.withPermits(1)(stopPlugin(pluginId, "The plugin was turned off"));
+    yield* refresh(new Set([pluginId]));
+  });
+
+  const remove = Effect.fn("PluginHost.remove")(function* (pluginId: string) {
+    const folder = yield* pluginFolder(pluginId);
+    yield* refreshLock.withPermits(1)(
+      Effect.gen(function* () {
+        yield* stopPlugin(pluginId, "The plugin was deleted");
+        // A symlinked plugin loses only its link, not the folder it points to.
+        yield* fs.remove(folder, { recursive: true }).pipe(Effect.mapError(writeFailed(pluginId)));
+        yield* fs
+          .remove(path.join(config.pluginCacheDir, pluginId), { recursive: true })
+          .pipe(Effect.ignore);
+      }),
+    );
+    PubSub.publishUnsafe(changed, undefined);
+    if ((yield* installRecord(pluginId)) !== undefined) {
+      yield* settings
+        .updateSettings({ plugins: { installed: { [pluginId]: null } } })
+        .pipe(Effect.mapError(writeFailed(pluginId)));
+    }
+  });
+
+  return PluginHost.of({ list, diskUse, changes, buildView, call, setEnabled, remove });
 });
 
 export const layer = Layer.effect(PluginHost, make());

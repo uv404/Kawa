@@ -9,16 +9,20 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as PluginHost from "./PluginHost.ts";
 
-const layerTest = Layer.effect(
-  PluginHost.PluginHost,
-  // Real worker threads: a hung call has to be stopped by the wall clock.
-  PluginHost.make({ callTimeout: Duration.millis(500) }),
-).pipe(
-  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-plugins-test-" })),
-  Layer.provideMerge(NodeServices.layer),
-);
+const makeLayer = (settings: Parameters<typeof ServerSettings.layerTest>[0] = {}) =>
+  Layer.effect(
+    PluginHost.PluginHost,
+    // Real worker threads: a hung call has to be stopped by the wall clock.
+    PluginHost.make({ callTimeout: Duration.millis(500) }),
+  ).pipe(
+    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-plugins-test-" })),
+    Layer.provideMerge(ServerSettings.layerTest(settings)),
+    Layer.provideMerge(NodeServices.layer),
+  );
+const layerTest = makeLayer();
 
 const installFixture = Effect.fn("installFixture")(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -265,6 +269,80 @@ describe("PluginHost", () => {
       const use = yield* (yield* PluginHost.PluginHost).diskUse();
       expect(use["sized"]).toBe(pluginJson.length + 1_000);
       expect(use["other"]).toBe(manifest("other").length);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("turning a plugin off stops its views and server code until it is turned back on", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      const host = yield* PluginHost.PluginHost;
+      const settings = yield* ServerSettings.ServerSettingsService;
+      const hello = () =>
+        host.list().pipe(Effect.map((plugins) => plugins.find((plugin) => plugin.id === "hello")));
+      yield* host.call({ pluginId: "hello", method: "greet" });
+
+      yield* host.setEnabled({ pluginId: "hello", enabled: false });
+      expect(yield* hello()).toMatchObject({ disabled: true, manifest: { name: "Hello" } });
+      expect((yield* settings.getSettings).plugins.installed["hello"]).toEqual({
+        fromMarketplace: false,
+        enabled: false,
+      });
+      const view = yield* host.buildView("hello", "greeting").pipe(Effect.flip);
+      expect(view.reason).toBe("disabled");
+      const call = yield* host
+        .call({ pluginId: "hello", method: "greet" })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(call.reason).toBe("disabled");
+
+      yield* host.setEnabled({ pluginId: "hello", enabled: true });
+      expect((yield* hello())?.disabled).toBeUndefined();
+      expect(yield* host.call({ pluginId: "hello", method: "greet" })).toEqual({
+        message: "Hello, world, from hello's server code.",
+      });
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("a plugin turned off in saved settings starts off", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      const host = yield* PluginHost.PluginHost;
+      const plugins = yield* host.list();
+      expect(plugins.find((plugin) => plugin.id === "hello")?.disabled).toBe(true);
+      const error = yield* host.buildView("hello", "greeting").pipe(Effect.flip);
+      expect(error.reason).toBe("disabled");
+    }).pipe(
+      Effect.provide(
+        makeLayer({
+          plugins: { installed: { hello: { fromMarketplace: false, enabled: false } } },
+        }),
+      ),
+    ),
+  );
+
+  it.live("deletes a plugin's folder, cache and record, and never a path outside it", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      yield* writePlugin(".drafts/thread-1/draft", { "plugin.json": manifest("draft") });
+      const host = yield* PluginHost.PluginHost;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const settings = yield* ServerSettings.ServerSettingsService;
+      const { pluginsDir, pluginCacheDir } = yield* ServerConfig.ServerConfig;
+      yield* host.call({ pluginId: "hello", method: "greet" });
+      yield* host.setEnabled({ pluginId: "hello", enabled: false });
+
+      for (const pluginId of ["", ".", "..", ".drafts", "../hello", "hello/views", "C:", "nope"]) {
+        const error = yield* host.remove(pluginId).pipe(Effect.flip);
+        expect(error.reason).toBe("not-found");
+      }
+      expect(yield* fs.exists(path.join(pluginsDir, ".drafts", "thread-1", "draft"))).toBe(true);
+
+      yield* host.remove("hello");
+      expect(yield* fs.exists(path.join(pluginsDir, "hello"))).toBe(false);
+      expect(yield* fs.exists(path.join(pluginCacheDir, "hello"))).toBe(false);
+      expect(yield* fs.exists(pluginsDir)).toBe(true);
+      expect((yield* settings.getSettings).plugins.installed).toEqual({});
+      expect((yield* host.list()).map((plugin) => plugin.id)).not.toContain("hello");
     }).pipe(Effect.provide(layerTest)),
   );
 });
