@@ -301,6 +301,7 @@ import {
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { PluginHomeWidgets } from "./plugins/PluginHomeWidgets";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import {
   BranchRestoreConfirmHost,
@@ -3838,6 +3839,14 @@ export default function ChatView(props: ChatViewProps) {
                           activeProjectTitle={activeProject?.title ?? null}
                         />
                       </div>
+                    </div>
+                  ) : null}
+                  {isDraftHeroState && !embedded ? (
+                    <div className="absolute inset-x-0 top-full pt-4 [@media(max-height:34rem)]:hidden">
+                      <PluginHomeWidgets
+                        environmentId={environmentId}
+                        projectId={activeProject?.id ?? null}
+                      />
                     </div>
                   ) : null}
                   <div

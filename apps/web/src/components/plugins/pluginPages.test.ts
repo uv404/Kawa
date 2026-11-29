@@ -1,7 +1,7 @@
 import { ProjectId, type PluginInfo, type PluginView } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { getPluginPages, pluginPageLink } from "./pluginPages";
+import { getPluginPages, getPluginViews, pluginPageLink } from "./pluginPages";
 
 function plugin(id: string, views: ReadonlyArray<PluginView>): PluginInfo {
   return {
@@ -55,4 +55,20 @@ it("lists declared page views and removes them when the plugin is disabled", () 
   expect(pluginPageLink({ pluginId: dashboard.id, viewId: page.id }, projectId).search).toEqual({
     projectId,
   });
+});
+
+it("lists views for any placement", () => {
+  const widget: PluginView = {
+    id: "quota",
+    title: "Quota",
+    icon: "gauge",
+    entry: "Quota.tsx",
+    placements: ["home-widget", "status-item"],
+  };
+  const meter = plugin("meter", [widget]);
+  expect(getPluginViews([meter], null, "home-widget").map((view) => view.viewId)).toEqual([
+    "quota",
+  ]);
+  expect(getPluginViews([meter], null, "page")).toEqual([]);
+  expect(getPluginViews([{ ...meter, disabled: true }], null, "status-item")).toEqual([]);
 });

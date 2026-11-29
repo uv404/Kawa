@@ -10,7 +10,7 @@
       "title": "Live",
       "icon": "activity",
       "entry": "views/Live.tsx",
-      "placements": ["side-panel"]
+      "placements": ["side-panel", "home-widget"]
     }
   ]
 }
