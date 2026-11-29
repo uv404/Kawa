@@ -39,9 +39,10 @@ async function loadPluginView(
   projectId?: ProjectId,
 ): Promise<PluginViewLoad> {
   try {
-    const query = projectId === undefined ? "" : `?${new URLSearchParams({ projectId })}`;
+    // The resolver sets `pathname`, which escapes a `?` in the path to %3F.
     const url = resolvePrimaryEnvironmentHttpUrl(
-      `/api/plugins/${pluginId}/views/${viewId}.js${query}`,
+      `/api/plugins/${pluginId}/views/${viewId}.js`,
+      projectId === undefined ? undefined : { projectId },
     );
     // Desktop reaches its server on another origin with a bearer token; the browser uses its cookie.
     const bearer = await readDesktopPrimaryBearerToken();
