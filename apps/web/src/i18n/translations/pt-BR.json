@@ -13056,5 +13056,8 @@
   "f56d2450af43fe38": "Abrir configurações de plugins",
   "11838f629ecf2e19": "Excluir {name}? A pasta e tudo o que há nela serão removidos para sempre.",
   "f4f691e10eef77c9": "Desativado",
-  "2946e8320f82e1c0": "Ativar {name}"
+  "2946e8320f82e1c0": "Ativar {name}",
+  "7aef933244d66eed": "Projetos para {name}",
+  "3a42b86cbb405571": "Desativado neste dispositivo",
+  "2b8f9729b279cc23": "Ativar {name} para {project}"
 }

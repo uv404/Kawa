@@ -13051,5 +13051,8 @@
   "f56d2450af43fe38": "Abrir ajustes de plugins",
   "11838f629ecf2e19": "¿Eliminar {name}? Su carpeta y todo su contenido se eliminarán para siempre.",
   "f4f691e10eef77c9": "Desactivado",
-  "2946e8320f82e1c0": "Activar {name}"
+  "2946e8320f82e1c0": "Activar {name}",
+  "7aef933244d66eed": "Proyectos para {name}",
+  "3a42b86cbb405571": "Desactivado en este equipo",
+  "2b8f9729b279cc23": "Activar {name} para {project}"
 }

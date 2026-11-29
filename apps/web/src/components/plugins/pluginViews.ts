@@ -4,6 +4,7 @@ import * as ReactDOM from "react-dom";
 import * as JsxRuntime from "react/jsx-runtime";
 
 import { msg } from "gt-react";
+import type { ProjectId } from "@t3tools/contracts";
 
 import { m } from "~/i18n/messages";
 import { resolvePrimaryEnvironmentHttpUrl } from "~/environments/primary";
@@ -29,9 +30,16 @@ const installSharedRuntime = () => {
   };
 };
 
-async function loadPluginView(pluginId: string, viewId: string): Promise<PluginViewLoad> {
+async function loadPluginView(
+  pluginId: string,
+  viewId: string,
+  projectId?: ProjectId,
+): Promise<PluginViewLoad> {
   try {
-    const url = resolvePrimaryEnvironmentHttpUrl(`/api/plugins/${pluginId}/views/${viewId}.js`);
+    const query = projectId === undefined ? "" : `?${new URLSearchParams({ projectId })}`;
+    const url = resolvePrimaryEnvironmentHttpUrl(
+      `/api/plugins/${pluginId}/views/${viewId}.js${query}`,
+    );
     // Desktop reaches its server on another origin with a bearer token; the browser uses its cookie.
     const bearer = await readDesktopPrimaryBearerToken();
     const response = await fetch(
@@ -56,11 +64,16 @@ async function loadPluginView(pluginId: string, viewId: string): Promise<PluginV
 const loads = new Map<string, Promise<PluginViewLoad>>();
 
 /** One load per key for `use()`; a new `version` (plugin revision or retry) loads the view again. */
-export function pluginViewLoad(pluginId: string, viewId: string, version: string) {
-  const key = `${pluginId}/${viewId}#${version}`;
+export function pluginViewLoad(
+  pluginId: string,
+  viewId: string,
+  version: string,
+  projectId?: ProjectId,
+) {
+  const key = JSON.stringify([pluginId, viewId, version, projectId]);
   let load = loads.get(key);
   if (!load) {
-    load = loadPluginView(pluginId, viewId);
+    load = loadPluginView(pluginId, viewId, projectId);
     loads.set(key, load);
   }
   return load;

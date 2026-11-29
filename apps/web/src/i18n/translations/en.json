@@ -13065,5 +13065,8 @@
   "f56d2450af43fe38": "Open Plugins settings",
   "11838f629ecf2e19": "Delete {name}? Its folder and everything in it are removed for good.",
   "f4f691e10eef77c9": "Off",
-  "2946e8320f82e1c0": "Turn {name} on"
+  "2946e8320f82e1c0": "Turn {name} on",
+  "7aef933244d66eed": "Projects for {name}",
+  "3a42b86cbb405571": "Off on this machine",
+  "2b8f9729b279cc23": "Turn {name} on for {project}"
 }

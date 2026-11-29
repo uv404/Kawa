@@ -30,6 +30,10 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-command:plugins:set-enabled",
       tag: WS_METHODS.pluginsSetEnabled,
     }),
+    setProjectEnabled: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:set-project-enabled",
+      tag: WS_METHODS.pluginsSetProjectEnabled,
+    }),
     delete: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:plugins:delete",
       tag: WS_METHODS.pluginsDelete,

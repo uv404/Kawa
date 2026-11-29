@@ -1,5 +1,5 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { isPluginEnabledForProject, type EnvironmentId, type ProjectId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { PuzzleIcon } from "lucide-react";
@@ -59,12 +59,13 @@ function PluginTurnedOff() {
 function LoadedPluginView(props: {
   pluginId: string;
   viewId: string;
+  projectId?: ProjectId | undefined;
   version: string;
   call: PluginCall;
   onRetry: () => void;
 }) {
   const gt = useGT();
-  const load = use(pluginViewLoad(props.pluginId, props.viewId, props.version));
+  const load = use(pluginViewLoad(props.pluginId, props.viewId, props.version, props.projectId));
   if (!load.ok) return <PluginViewProblem error={load.error} onRetry={props.onRetry} />;
   const View = load.View;
   return (
@@ -84,6 +85,7 @@ export function PluginViewPanel(props: {
   environmentId: EnvironmentId;
   pluginId: string;
   viewId: string;
+  projectId?: ProjectId | undefined;
 }) {
   const [attempt, setAttempt] = useState(0);
   // A saved edit changes the revision, which loads the rebuilt view in place.
@@ -94,7 +96,12 @@ export function PluginViewPanel(props: {
   const call = useStableCallback(async (method: string, input?: unknown) => {
     const result = await callCommand({
       environmentId: props.environmentId,
-      input: { pluginId: props.pluginId, method, input },
+      input: {
+        pluginId: props.pluginId,
+        method,
+        input,
+        ...(props.projectId === undefined ? {} : { projectId: props.projectId }),
+      },
     });
     if (result._tag !== "Success") {
       const error = squashAtomCommandFailure(result);
@@ -102,8 +109,7 @@ export function PluginViewPanel(props: {
     }
     return result.value;
   });
-  // The tab stays so turning the plugin back on brings its view back in place.
-  if (plugin?.disabled) return <PluginTurnedOff />;
+  if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) return <PluginTurnedOff />;
   return (
     <div
       data-tonicode-plugin={props.pluginId}
@@ -119,6 +125,7 @@ export function PluginViewPanel(props: {
         <LoadedPluginView
           pluginId={props.pluginId}
           viewId={props.viewId}
+          projectId={props.projectId}
           version={`${revision}#${attempt}`}
           call={call}
           onRetry={() => setAttempt((value) => value + 1)}

@@ -21,6 +21,7 @@ import * as Stream from "effect/Stream";
 import * as Esbuild from "esbuild";
 
 import {
+  isPluginEnabledForProject,
   PLUGIN_MANIFEST_FILE_NAME,
   PluginError,
   PluginManifestFromJson,
@@ -28,6 +29,8 @@ import {
   type PluginDiskUse,
   type PluginInfo,
   type PluginSetEnabledInput,
+  type PluginSetProjectEnabledInput,
+  type ProjectId,
 } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -48,11 +51,18 @@ export class PluginHost extends Context.Service<
      * Builds a view into one ES module. The view default-exports a React component that receives
      * `call(method, input)`; react and the jsx runtime come from `globalThis.__tonicodePluginRuntime`.
      */
-    readonly buildView: (pluginId: string, viewId: string) => Effect.Effect<string, PluginError>;
+    readonly buildView: (
+      pluginId: string,
+      viewId: string,
+      projectId?: ProjectId,
+    ) => Effect.Effect<string, PluginError>;
     /** Calls a method the plugin's server entry returned, in that plugin's worker thread. */
     readonly call: (input: PluginCallInput) => Effect.Effect<unknown, PluginError>;
     /** Turns a plugin off (stops its worker, builds nothing) or back on; saved in server settings. */
     readonly setEnabled: (input: PluginSetEnabledInput) => Effect.Effect<void, PluginError>;
+    readonly setProjectEnabled: (
+      input: PluginSetProjectEnabledInput,
+    ) => Effect.Effect<void, PluginError>;
     /** Deletes a kept plugin's folder, build cache and settings record. */
     readonly remove: (pluginId: string) => Effect.Effect<void, PluginError>;
   }
@@ -159,6 +169,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const loaded = new Map<string, PluginInfo>();
   const changed = yield* PubSub.sliding<void>(1);
   const refreshLock = yield* Semaphore.make(1);
+  const mutationLock = yield* Semaphore.make(1);
 
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
@@ -390,16 +401,24 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return NodeCrypto.createHash("sha1").update(entries.join("\n")).digest("hex").slice(0, 16);
   });
 
+  const installed = settings.getSettings.pipe(Effect.map(({ plugins }) => plugins.installed));
   const installRecord = (pluginId: string) =>
-    settings.getSettings.pipe(
-      Effect.map(({ plugins }) =>
-        Object.hasOwn(plugins.installed, pluginId) ? plugins.installed[pluginId] : undefined,
-      ),
-      // Unreadable settings must not turn every plugin off.
-      Effect.orElseSucceed(() => undefined),
+    installed.pipe(
+      Effect.map((records) => (Object.hasOwn(records, pluginId) ? records[pluginId] : undefined)),
     );
-  const isEnabled = (pluginId: string) =>
-    installRecord(pluginId).pipe(Effect.map((record) => record?.enabled ?? true));
+  const isEnabled = (pluginId: string, projectId?: ProjectId) =>
+    installRecord(pluginId).pipe(
+      Effect.map((record) =>
+        isPluginEnabledForProject(
+          {
+            disabled: record?.enabled === false,
+            ...(record?.disabledIn ? { disabledIn: record.disabledIn } : {}),
+          },
+          projectId,
+        ),
+      ),
+      Effect.orElseSucceed(() => true),
+    );
 
   /** Loads the manifest and builds every entry, so a build error shows before anything opens. */
   const load = Effect.fn("PluginHost.load")(function* (pluginId: string, revision: string) {
@@ -481,13 +500,23 @@ export const make = Effect.fn("PluginHost.make")(function* (
       )
       .pipe(Effect.withSpan("PluginHost.refresh"));
 
-  const snapshot = () =>
-    [...loaded.values()]
-      .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-      .map((info): PluginInfo => {
-        const failure = info.error === undefined ? failures.get(info.id) : undefined;
-        return failure === undefined ? info : { ...info, error: failure };
-      });
+  const snapshot = installed.pipe(
+    Effect.orElseSucceed(() => undefined),
+    Effect.map((records) =>
+      [...loaded.values()]
+        .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .map((info): PluginInfo => {
+          const failure = info.error === undefined ? failures.get(info.id) : undefined;
+          const disabledIn =
+            records && Object.hasOwn(records, info.id) ? records[info.id]?.disabledIn : undefined;
+          return {
+            ...info,
+            ...(failure === undefined ? {} : { error: failure }),
+            ...(disabledIn?.length ? { disabledIn } : {}),
+          };
+        }),
+    ),
+  );
 
   /** Sums file sizes under a folder; lstat so pnpm's symlinked node_modules are not followed. */
   const folderSize: (folder: string) => Effect.Effect<number> = Effect.fn("PluginHost.folderSize")(
@@ -521,7 +550,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
 
   const list = Effect.fn("PluginHost.list")(function* () {
     yield* refresh("all");
-    return snapshot();
+    return yield* snapshot;
   });
 
   const changes = Stream.unwrap(
@@ -531,7 +560,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
       const initial = yield* list();
       return Stream.concat(
         Stream.make(initial),
-        Stream.fromSubscription(subscription).pipe(Stream.map(snapshot)),
+        Stream.fromSubscription(subscription).pipe(Stream.mapEffect(() => snapshot)),
       );
     }),
   ).pipe(Stream.scoped);
@@ -595,15 +624,22 @@ export const make = Effect.fn("PluginHost.make")(function* (
     Effect.forkScoped,
   );
 
-  const ensureEnabled = Effect.fn("PluginHost.ensureEnabled")(function* (pluginId: string) {
-    if (!(yield* isEnabled(pluginId))) {
+  const ensureEnabled = Effect.fn("PluginHost.ensureEnabled")(function* (
+    pluginId: string,
+    projectId?: ProjectId,
+  ) {
+    if (!(yield* isEnabled(pluginId, projectId))) {
       return yield* new PluginError({ pluginId, reason: "disabled" });
     }
   });
 
-  const buildView = Effect.fn("PluginHost.buildView")(function* (pluginId: string, viewId: string) {
+  const buildView = Effect.fn("PluginHost.buildView")(function* (
+    pluginId: string,
+    viewId: string,
+    projectId?: ProjectId,
+  ) {
     const manifest = yield* loadManifest(pluginId);
-    yield* ensureEnabled(pluginId);
+    yield* ensureEnabled(pluginId, projectId);
     const index = manifest.views?.findIndex((view) => view.id === viewId) ?? -1;
     const view = manifest.views?.[index];
     if (!view) {
@@ -621,7 +657,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const call = Effect.fn("PluginHost.call")(function* (input: PluginCallInput) {
     const { pluginId } = input;
     const manifest = yield* loadManifest(pluginId);
-    yield* ensureEnabled(pluginId);
+    yield* ensureEnabled(pluginId, input.projectId);
     if (manifest.server === undefined) {
       return yield* new PluginError({ pluginId, reason: "no-server" });
     }
@@ -673,18 +709,47 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const setEnabled = Effect.fn("PluginHost.setEnabled")(function* (input: PluginSetEnabledInput) {
     const { pluginId, enabled } = input;
     yield* pluginFolder(pluginId);
-    const record = yield* installRecord(pluginId);
+    const record = yield* installRecord(pluginId).pipe(Effect.mapError(writeFailed(pluginId)));
     yield* settings
       .updateSettings({
         plugins: {
-          installed: { [pluginId]: { fromMarketplace: record?.fromMarketplace ?? false, enabled } },
+          installed: { [pluginId]: { fromMarketplace: false, ...record, enabled } },
         },
       })
       .pipe(Effect.mapError(writeFailed(pluginId)));
     // Forget the last load so the next refresh rebuilds it (on) or skips its builds (off).
     yield* refreshLock.withPermits(1)(stopPlugin(pluginId, "The plugin was turned off"));
     yield* refresh(new Set([pluginId]));
-  });
+  }, mutationLock.withPermits(1));
+
+  const setProjectEnabled = Effect.fn("PluginHost.setProjectEnabled")(
+    function* ({ pluginId, projectId, enabled }: PluginSetProjectEnabledInput) {
+      yield* pluginFolder(pluginId);
+      const record = yield* installRecord(pluginId).pipe(Effect.mapError(writeFailed(pluginId)));
+      const disabledIn = record?.disabledIn ?? [];
+      if (enabled === !disabledIn.includes(projectId)) return;
+
+      yield* settings
+        .updateSettings({
+          plugins: {
+            installed: {
+              [pluginId]: {
+                fromMarketplace: false,
+                enabled: true,
+                ...record,
+                disabledIn: enabled
+                  ? disabledIn.filter((id) => id !== projectId)
+                  : [...disabledIn, projectId],
+              },
+            },
+          },
+        })
+        .pipe(Effect.mapError(writeFailed(pluginId)));
+      PubSub.publishUnsafe(changed, undefined);
+    },
+    Effect.uninterruptible,
+    mutationLock.withPermits(1),
+  );
 
   const remove = Effect.fn("PluginHost.remove")(function* (pluginId: string) {
     const folder = yield* pluginFolder(pluginId);
@@ -699,14 +764,25 @@ export const make = Effect.fn("PluginHost.make")(function* (
       }),
     );
     PubSub.publishUnsafe(changed, undefined);
-    if ((yield* installRecord(pluginId)) !== undefined) {
+    if (
+      (yield* installRecord(pluginId).pipe(Effect.mapError(writeFailed(pluginId)))) !== undefined
+    ) {
       yield* settings
         .updateSettings({ plugins: { installed: { [pluginId]: null } } })
         .pipe(Effect.mapError(writeFailed(pluginId)));
     }
-  });
+  }, mutationLock.withPermits(1));
 
-  return PluginHost.of({ list, diskUse, changes, buildView, call, setEnabled, remove });
+  return PluginHost.of({
+    list,
+    diskUse,
+    changes,
+    buildView,
+    call,
+    setEnabled,
+    setProjectEnabled,
+    remove,
+  });
 });
 
 export const layer = Layer.effect(PluginHost, make());
