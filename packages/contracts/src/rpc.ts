@@ -478,6 +478,15 @@ import {
   McpServerStatusList,
   McpServerUpsertInput,
 } from "./mcpServers.ts";
+import {
+  SkillDocument,
+  SkillList,
+  SkillListInput,
+  SkillReadInput,
+  SkillSaveInput,
+  SkillSetEnabledInput,
+  SkillSettingsError,
+} from "./skills.ts";
 import { AgentFeedbackAnswerInput, AgentFeedbackRequestError } from "./agentFeedback.ts";
 import {
   ProjectCloneActionInput,
@@ -557,6 +566,10 @@ export const WS_METHODS = {
   providerMcpServersUpsert: "provider.mcpServers.upsert",
   providerMcpServersRemove: "provider.mcpServers.remove",
   providerMcpServersSetEnabled: "provider.mcpServers.setEnabled",
+  providerSkillsList: "provider.skills.list",
+  providerSkillsRead: "provider.skills.read",
+  providerSkillsSave: "provider.skills.save",
+  providerSkillsSetEnabled: "provider.skills.setEnabled",
   providerAuthStart: "provider.auth.start",
   providerConsumeResetCredit: "provider.consumeResetCredit",
   providerAuthComplete: "provider.auth.complete",
@@ -1907,6 +1920,30 @@ const WsProviderMcpSignInCompleteRpc = Rpc.make(WS_METHODS.providerMcpSignInComp
   error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
 });
 
+const SkillSettingsRpcError = Schema.Union([SkillSettingsError, EnvironmentAuthorizationError]);
+
+const WsProviderSkillsListRpc = Rpc.make(WS_METHODS.providerSkillsList, {
+  payload: SkillListInput,
+  success: SkillList,
+  error: SkillSettingsRpcError,
+});
+
+const WsProviderSkillsReadRpc = Rpc.make(WS_METHODS.providerSkillsRead, {
+  payload: SkillReadInput,
+  success: SkillDocument,
+  error: SkillSettingsRpcError,
+});
+
+const WsProviderSkillsSaveRpc = Rpc.make(WS_METHODS.providerSkillsSave, {
+  payload: SkillSaveInput,
+  error: SkillSettingsRpcError,
+});
+
+const WsProviderSkillsSetEnabledRpc = Rpc.make(WS_METHODS.providerSkillsSetEnabled, {
+  payload: SkillSetEnabledInput,
+  error: SkillSettingsRpcError,
+});
+
 const McpServersRpcError = Schema.Union([McpServerConfigError, EnvironmentAuthorizationError]);
 
 /** Claude Code's MCP servers: user scope, plus the project's `.mcp.json` and local ones. */
@@ -2795,6 +2832,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderMcpServersUpsertRpc,
   WsProviderMcpServersRemoveRpc,
   WsProviderMcpServersSetEnabledRpc,
+  WsProviderSkillsListRpc,
+  WsProviderSkillsReadRpc,
+  WsProviderSkillsSaveRpc,
+  WsProviderSkillsSetEnabledRpc,
   WsSubscribeVcsStatusRpc,
   WsSubscribeVcsBranchRpc,
   WsVcsRefreshBranchRpc,

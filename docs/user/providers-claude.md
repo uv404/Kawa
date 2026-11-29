@@ -104,6 +104,17 @@ Claude skills come from the config directory's `skills` folder and the project's
 `.claude/skills` folder. If both define the same name, the config-directory copy
 wins. Skills disabled in Claude's settings do not appear in the composer.
 
+Open **Settings > Skills** to see the default Claude Code instance's skills and
+their estimated context cost. Pick a project at the top of Settings to include
+its skills. **Edit** opens `SKILL.md` on the connected environment. Saving a
+tracked project skill shows up in Git like any other edit.
+
+The switch changes visibility for the selected project in
+`.claude/settings.local.json`. With no project selected, it changes visibility in
+Claude Code's user `settings.json`. Plugin skills are managed through Claude Code's
+`/plugin` menu. After a file edit, use `/reload-skills` if an open session hasn't
+picked it up. Start a new session to pick up visibility changes.
+
 Use `$` in the composer to select a skill. Enabled installed Claude plugins,
 and plugins synced from your claude.ai account, also contribute skills under
 names such as `plugin:review`. Skills marked `disable-model-invocation` can

@@ -27,6 +27,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.providerMcpServersUpsert]: AuthTerminalOperateScope,
   [WS_METHODS.providerMcpServersRemove]: AuthTerminalOperateScope,
   [WS_METHODS.providerMcpServersSetEnabled]: AuthTerminalOperateScope,
+  [WS_METHODS.providerSkillsRead]: AuthTerminalOperateScope,
+  [WS_METHODS.providerSkillsSave]: AuthTerminalOperateScope,
+  [WS_METHODS.providerSkillsSetEnabled]: AuthTerminalOperateScope,
   // The health check starts every stdio server in the list.
   [WS_METHODS.providerMcpServersStatus]: AuthTerminalOperateScope,
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
