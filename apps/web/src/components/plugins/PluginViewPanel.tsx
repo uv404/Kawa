@@ -13,6 +13,7 @@ import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Spinner } from "../ui/spinner";
+import { PluginViewContext } from "./pluginViewHooks";
 import { pluginViewLoad, type PluginCall } from "./pluginViews";
 
 function PluginViewProblem(props: { error: string; onRetry: () => void }) {
@@ -90,6 +91,8 @@ export function PluginViewPanel(props: {
   pluginId: string;
   viewId: string;
   projectId?: ProjectId | undefined;
+  /** False while the placement is mounted but not shown; push and timers pause. */
+  shown: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
   // A saved edit changes the revision, which loads the rebuilt view in place.
@@ -121,22 +124,30 @@ export function PluginViewPanel(props: {
       data-tonicode-plugin={props.pluginId}
       className="flex min-h-0 flex-1 flex-col overflow-auto"
     >
-      <Suspense
-        fallback={
-          <div className="flex flex-1 items-center justify-center">
-            <Spinner />
-          </div>
-        }
+      <PluginViewContext
+        value={{
+          environmentId: props.environmentId,
+          pluginId: props.pluginId,
+          shown: props.shown,
+        }}
       >
-        <LoadedPluginView
-          pluginId={props.pluginId}
-          viewId={props.viewId}
-          projectId={props.projectId}
-          version={`${revision}#${attempt}`}
-          call={call}
-          onRetry={() => setAttempt((value) => value + 1)}
-        />
-      </Suspense>
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center">
+              <Spinner />
+            </div>
+          }
+        >
+          <LoadedPluginView
+            pluginId={props.pluginId}
+            viewId={props.viewId}
+            projectId={props.projectId}
+            version={`${revision}#${attempt}`}
+            call={call}
+            onRetry={() => setAttempt((value) => value + 1)}
+          />
+        </Suspense>
+      </PluginViewContext>
     </div>
   );
 }

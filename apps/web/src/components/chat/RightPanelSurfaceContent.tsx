@@ -245,6 +245,7 @@ export function RightPanelSurfaceContent(props: {
             pluginId={surface.pluginId}
             viewId={surface.viewId}
             projectId={props.projectId}
+            shown={visible && props.activeSurfaceId === surface.id}
           />
         </Suspense>
       );

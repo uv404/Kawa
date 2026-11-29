@@ -105,6 +105,12 @@ export type PluginSetProjectEnabledInput = typeof PluginSetProjectEnabledInput.T
 
 export const PluginDeleteInput = Schema.Struct({ pluginId: Schema.String });
 export type PluginDeleteInput = typeof PluginDeleteInput.Type;
+/** A push channel of one plugin; its server code publishes with `api.publish(channel, value)`. */
+export const PluginChannelInput = Schema.Struct({
+  pluginId: Schema.String,
+  channel: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+});
+export type PluginChannelInput = typeof PluginChannelInput.Type;
 
 export const PluginErrorReason = Schema.Literals([
   "not-found",

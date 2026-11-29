@@ -22,6 +22,12 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-data:plugins:disk-use",
       tag: WS_METHODS.pluginsDiskUse,
     }),
+    /** A view's push channel; dropped as soon as no view shows it, so nothing is sent unseen. */
+    channel: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:plugins:channel",
+      tag: WS_METHODS.pluginsChannel,
+      idleTtlMs: 0,
+    }),
     call: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:plugins:call",
       tag: WS_METHODS.pluginsCall,

@@ -14,6 +14,7 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -26,6 +27,7 @@ import {
   PluginError,
   PluginManifestFromJson,
   type PluginCallInput,
+  type PluginChannelInput,
   type PluginDiskUse,
   type PluginInfo,
   type PluginSetEnabledInput,
@@ -65,6 +67,11 @@ export class PluginHost extends Context.Service<
     ) => Effect.Effect<void, PluginError>;
     /** Deletes a kept plugin's folder, build cache and settings record. */
     readonly remove: (pluginId: string) => Effect.Effect<void, PluginError>;
+    /**
+     * What the plugin's server code publishes with `api.publish(channel, value)`: the last value,
+     * then each new one, at most a few per second. Subscribing starts the server code.
+     */
+    readonly channel: (input: PluginChannelInput) => Stream.Stream<unknown, PluginError>;
   }
 >()("t3/plugins/PluginHost") {}
 
@@ -81,7 +88,8 @@ const detailOf = (cause: unknown) => {
 };
 
 // Modules a view shares with the host instead of bundling its own copy.
-const SHARED_RUNTIME_MODULES = /^(?:react|react\/jsx-runtime|react-dom)$/;
+// `tonicode` holds the view hooks (`useChannel`, `useRefresh`).
+const SHARED_RUNTIME_MODULES = /^(?:react|react\/jsx-runtime|react-dom|tonicode)$/;
 const SHARED_RUNTIME_NAMESPACE = "tonicode-runtime";
 const sharedRuntimeModules: Esbuild.Plugin = {
   name: "tonicode-shared-runtime",
@@ -101,11 +109,15 @@ const sharedRuntimeModules: Esbuild.Plugin = {
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require("node:worker_threads");
 const message = (error) => String((error && error.message) || error);
+const api = {
+  ...workerData.api,
+  publish: (channel, value) => parentPort.postMessage({ type: "publish", channel: String(channel), value }),
+};
 const ready = import(workerData.file).then((module) => {
   if (typeof module.default !== "function") {
     throw new Error("The server entry must default-export a function.");
   }
-  return module.default(workerData.api);
+  return module.default(api);
 });
 ready.catch((error) => parentPort.postMessage({ type: "failed", error: message(error) }));
 parentPort.on("message", async (request) => {
@@ -125,7 +137,18 @@ parentPort.on("message", async (request) => {
 type WorkerMessage =
   | { readonly type: "reply"; readonly id: number; readonly ok: true; readonly value: unknown }
   | { readonly type: "reply"; readonly id: number; readonly ok: false; readonly error: string }
-  | { readonly type: "failed"; readonly error: string };
+  | { readonly type: "failed"; readonly error: string }
+  | { readonly type: "publish"; readonly channel: string; readonly value: unknown };
+
+// Batches rapid publishes: a viewer gets the latest value at most this often.
+const CHANNEL_PUSH_INTERVAL = Duration.millis(250);
+
+interface PluginChannel {
+  readonly pluginId: string;
+  /** Signals a new value in `latestValues`; viewers read the value when they send it. */
+  readonly updates: PubSub.PubSub<void>;
+  viewers: number;
+}
 
 /**
  * Which plugin a recursive watch event under `pluginsDir` touches: its id, `null` to rescan every
@@ -168,6 +191,11 @@ export const make = Effect.fn("PluginHost.make")(function* (
   // The last load of each plugin folder, keyed by id; `revision` is its source fingerprint.
   const loaded = new Map<string, PluginInfo>();
   const changed = yield* PubSub.sliding<void>(1);
+  // Keyed by `pluginId/channel`. Channels live as long as the host; last values until a reload.
+  const channels = new Map<string, PluginChannel>();
+  const latestValues = new Map<string, { readonly value: unknown }>();
+  const isViewed = (pluginId: string) =>
+    [...channels.values()].some((channel) => channel.pluginId === pluginId && channel.viewers > 0);
   const refreshLock = yield* Semaphore.make(1);
   const mutationLock = yield* Semaphore.make(1);
 
@@ -335,6 +363,13 @@ export const make = Effect.fn("PluginHost.make")(function* (
         stopWorker(pluginId, worker, `Server entry failed to start: ${message.error}`);
         return;
       }
+      if (message.type === "publish") {
+        const key = `${pluginId}/${message.channel}`;
+        latestValues.set(key, { value: message.value });
+        const channel = channels.get(key);
+        if (channel) PubSub.publishUnsafe(channel.updates, undefined);
+        return;
+      }
       const resume = worker.pending.get(message.id);
       worker.pending.delete(message.id);
       resume?.(
@@ -488,9 +523,28 @@ export const make = Effect.fn("PluginHost.make")(function* (
                 // Edited server code runs in a fresh worker on the next call.
                 const worker = workers.get(id);
                 if (previous && worker) endWorker(id, worker, "The plugin was reloaded");
-                if (previous) failures.delete(id);
+                if (previous) {
+                  failures.delete(id);
+                  // Values the old code published may not fit the edited view.
+                  for (const key of latestValues.keys()) {
+                    if (key.startsWith(`${id}/`)) latestValues.delete(key);
+                  }
+                }
                 if (revision === undefined) loaded.delete(id);
-                else loaded.set(id, yield* load(id, revision));
+                else {
+                  const info = yield* load(id, revision);
+                  loaded.set(id, info);
+                  // Open views keep their channels, so the edited server code starts for them now.
+                  const server = info.manifest?.server;
+                  if (
+                    previous &&
+                    server !== undefined &&
+                    info.error === undefined &&
+                    isViewed(id)
+                  ) {
+                    yield* startWorker(id, server).pipe(Effect.ignore);
+                  }
+                }
                 return true;
               }),
             { concurrency: 4 },
@@ -773,6 +827,49 @@ export const make = Effect.fn("PluginHost.make")(function* (
     }
   }, mutationLock.withPermits(1));
 
+  const channel = (input: PluginChannelInput) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const manifest = yield* loadManifest(input.pluginId);
+        const key = `${input.pluginId}/${input.channel}`;
+        // One pending signal is enough: a burst collapses into a single read of the last value.
+        const entry = channels.get(key) ?? {
+          pluginId: input.pluginId,
+          updates: yield* PubSub.sliding<void>(1),
+          viewers: 0,
+        };
+        channels.set(key, entry);
+        // Subscribe before reading the last value so no publish is lost.
+        const subscription = yield* PubSub.subscribe(entry.updates);
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            entry.viewers += 1;
+          }),
+          () =>
+            Effect.sync(() => {
+              entry.viewers -= 1;
+            }),
+        );
+        if (manifest.server !== undefined && !workers.has(input.pluginId)) {
+          // A server that cannot start shows as failed in the plugin list; the view just gets no values.
+          yield* startWorker(input.pluginId, manifest.server).pipe(Effect.ignore);
+        }
+        return Stream.concat(Stream.make(undefined), Stream.fromSubscription(subscription)).pipe(
+          Stream.throttle({
+            cost: () => 1,
+            units: 1,
+            duration: CHANNEL_PUSH_INTERVAL,
+            strategy: "shape",
+          }),
+          // Read when sending, so a value replaced while throttled is never sent.
+          Stream.filterMap(() => {
+            const latest = latestValues.get(key);
+            return latest ? Result.succeed(latest.value) : Result.failVoid;
+          }),
+        );
+      }),
+    ).pipe(Stream.scoped, Stream.withSpan("PluginHost.channel"));
+
   return PluginHost.of({
     list,
     diskUse,
@@ -782,6 +879,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     setEnabled,
     setProjectEnabled,
     remove,
+    channel,
   });
 });
 
