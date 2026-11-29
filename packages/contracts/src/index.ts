@@ -60,6 +60,7 @@ export * from "./assets.ts";
 export * from "./review.ts";
 export * from "./mcpApps.ts";
 export * from "./mcpServers.ts";
+export * from "./skills.ts";
 export * from "./plugin.ts";
 export * from "./browserImport.ts";
 export * from "./browserProfile.ts";

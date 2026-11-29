@@ -272,6 +272,7 @@ import * as TriageService from "./triage/TriageService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
 import * as ClaudeMcpServers from "./provider/ClaudeMcpServers.ts";
+import * as ClaudeSkillSettings from "./provider/ClaudeSkillSettings.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
@@ -1490,6 +1491,7 @@ export const layerWsRpc = (
       const pluginHost = yield* PluginHost.PluginHost;
       const mcpSignIn = yield* McpSignIn.McpSignIn;
       const claudeMcpServers = yield* ClaudeMcpServers.ClaudeMcpServers;
+      const claudeSkillSettings = yield* ClaudeSkillSettings.ClaudeSkillSettings;
       const analytics = yield* AnalyticsService.AnalyticsService;
       const originProps = clientAnalyticsProps;
       const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
@@ -2719,6 +2721,10 @@ export const layerWsRpc = (
         [WS_METHODS.providerMcpServersUpsert]: (input) => claudeMcpServers.upsert(input),
         [WS_METHODS.providerMcpServersRemove]: (input) => claudeMcpServers.remove(input),
         [WS_METHODS.providerMcpServersSetEnabled]: (input) => claudeMcpServers.setEnabled(input),
+        [WS_METHODS.providerSkillsList]: (input) => claudeSkillSettings.list(input),
+        [WS_METHODS.providerSkillsRead]: (input) => claudeSkillSettings.read(input),
+        [WS_METHODS.providerSkillsSave]: (input) => claudeSkillSettings.save(input),
+        [WS_METHODS.providerSkillsSetEnabled]: (input) => claudeSkillSettings.setEnabled(input),
         [WS_METHODS.providerUploadFeedback]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(
@@ -3829,6 +3835,7 @@ export const layer = Layer.unwrap(
     const threadIssues = yield* ThreadIssueService.ThreadIssueService;
     const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
     const claudeMcpServers = yield* ClaudeMcpServers.ClaudeMcpServers;
+    const claudeSkillSettings = yield* ClaudeSkillSettings.ClaudeSkillSettings;
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
     const peerLinks = yield* PeerLinks.PeerLinks;
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
@@ -3932,7 +3939,12 @@ export const layer = Layer.unwrap(
               Layer.provide(
                 Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
               ),
-              Layer.provide(Layer.succeed(ClaudeMcpServers.ClaudeMcpServers, claudeMcpServers)),
+              Layer.provide(
+                Layer.merge(
+                  Layer.succeed(ClaudeMcpServers.ClaudeMcpServers, claudeMcpServers),
+                  Layer.succeed(ClaudeSkillSettings.ClaudeSkillSettings, claudeSkillSettings),
+                ),
+              ),
               Layer.provide(OtlpEndpointCheck.layer),
               Layer.provide(
                 Layer.succeed(

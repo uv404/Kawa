@@ -399,6 +399,10 @@
       "types": "./src/state/mcpServers.ts",
       "default": "./src/state/mcpServers.ts"
     },
+    "./state/skills": {
+      "types": "./src/state/skills.ts",
+      "default": "./src/state/skills.ts"
+    },
     "./state/issue-trackers": {
       "types": "./src/state/issueTrackers.ts",
       "default": "./src/state/issueTrackers.ts"

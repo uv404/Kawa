@@ -231,7 +231,12 @@ const findPluginRepositoryRoot = Effect.fnUntraced(function* (cwd: string) {
  * that file, so this schema does the same rather than applying the valid
  * siblings the CLI ignores.
  */
-const SkillOverrideValue = Schema.Literals(["on", "name-only", "user-invocable-only", "off"]);
+export const SkillOverrideValue = Schema.Literals([
+  "on",
+  "name-only",
+  "user-invocable-only",
+  "off",
+]);
 
 // Lenient because these settings files are hand-edited and Claude Code itself
 // tolerates comments and trailing commas in them.
@@ -247,18 +252,20 @@ const decodeSkillSettings = Schema.decodeUnknownEffect(SkillSettings);
 type SkillOverride = {
   readonly enabled: boolean;
   readonly userInvocationOnly: boolean;
+  readonly nameOnly: boolean;
+  readonly managed: boolean;
 };
 
-function parseSkillOverride(value: typeof SkillOverrideValue.Type): SkillOverride {
-  switch (value) {
-    case "off":
-      return { enabled: false, userInvocationOnly: false };
-    case "user-invocable-only":
-      return { enabled: true, userInvocationOnly: true };
-    case "on":
-    case "name-only":
-      return { enabled: true, userInvocationOnly: false };
-  }
+function parseSkillOverride(
+  value: typeof SkillOverrideValue.Type,
+  managed: boolean,
+): SkillOverride {
+  return {
+    enabled: value !== "off",
+    userInvocationOnly: value === "user-invocable-only",
+    nameOnly: value === "name-only",
+    managed,
+  };
 }
 
 const readSkillSettings = Effect.fn("readSkillSettings")(function* (
@@ -303,7 +310,7 @@ const readSkillSettings = Effect.fn("readSkillSettings")(function* (
       Effect.orElseSucceed(() => undefined),
     );
     for (const [name, value] of Object.entries(parsed?.skillOverrides ?? {})) {
-      overridesByName.set(name, parseSkillOverride(value));
+      overridesByName.set(name, parseSkillOverride(value, managedPaths.has(settingsPath)));
     }
     for (const [key, enabled] of Object.entries(parsed?.enabledPlugins ?? {})) {
       if (typeof enabled === "boolean") {
@@ -721,7 +728,7 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
   return roots;
 });
 
-const resolveClaudeConfigDirPath = Effect.fn("resolveClaudeConfigDirPath")(function* (
+export const resolveClaudeConfigDirPath = Effect.fn("resolveClaudeConfigDirPath")(function* (
   config: Pick<ClaudeSettings, "homePath">,
   environment: NodeJS.ProcessEnv,
   cwd?: string,
@@ -854,12 +861,11 @@ export function claudeLaunchArgPluginDirectories(launchArgs?: string): ReadonlyA
   return directories;
 }
 
-/** First name wins: managed skills, then user skills, then project skills. */
-export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* (
+export const discoverClaudeSkillEntries = Effect.fn("discoverClaudeSkillEntries")(function* (
   config: Pick<ClaudeSettings, "homePath"> & Partial<Pick<ClaudeSettings, "launchArgs">>,
   cwd?: string,
   environment?: NodeJS.ProcessEnv,
-): Effect.fn.Return<ReadonlyArray<ServerProviderSkill>, never, FileSystem.FileSystem | Path.Path> {
+) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const env = environment ?? process.env;
@@ -888,12 +894,14 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
     managedPluginNames,
   );
 
+  const userSkills = path.join(configDirPath, "skills");
+  const projectSkills = cwd ? path.join(cwd, ".claude", "skills") : undefined;
   const roots: ReadonlyArray<ClaudeSkillRoot> = [
     ...(managedDirectory
       ? [{ directory: path.join(managedDirectory, ".claude", "skills"), scope: "user" as const }]
       : []),
-    { directory: path.join(configDirPath, "skills"), scope: "user" },
-    ...(cwd ? [{ directory: path.join(cwd, ".claude", "skills"), scope: "project" as const }] : []),
+    { directory: userSkills, scope: "user" },
+    ...(projectSkills ? [{ directory: projectSkills, scope: "project" as const }] : []),
     ...claudeLaunchArgDirectories(config.launchArgs)
       .filter((directory) => directory && (cwd || path.isAbsolute(directory)))
       .map((directory) => ({
@@ -911,7 +919,14 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
     )),
   ];
 
-  const skillsByName = new Map<string, ServerProviderSkill>();
+  const skillsByName = new Map<
+    string,
+    {
+      skill: ServerProviderSkill & { readonly scope: ClaudeSkillScope };
+      nativeDirectory: string | undefined;
+      override: SkillOverride | undefined;
+    }
+  >();
   for (const root of roots) {
     const singleSkill =
       root.prefix !== undefined &&
@@ -928,6 +943,8 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
       const skillPath = singleSkill
         ? path.join(root.directory, "SKILL.md")
         : path.join(root.directory, entry, "SKILL.md");
+      const info = yield* fileSystem.stat(skillPath).pipe(Effect.option);
+      if (Option.isNone(info) || info.value.type !== "File") continue;
       const contents = yield* fileSystem
         .readFileString(skillPath)
         .pipe(Effect.orElseSucceed(() => undefined));
@@ -964,20 +981,35 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
         (frontmatter.kind === "parsed" && frontmatter.userInvocationOnly === true) ||
         override?.userInvocationOnly === true;
       skillsByName.set(name, {
-        name,
-        path: skillPath,
-        enabled: override?.enabled ?? true,
-        scope: root.scope,
-        ...(frontmatter.kind === "parsed" && frontmatter.description
-          ? { description: frontmatter.description }
-          : {}),
-        ...(userInvocationOnly ? { userInvocationOnly: true } : {}),
-        ...(frontmatter.kind === "parsed" && frontmatter.userInvocable === false
-          ? { userInvocable: false }
-          : {}),
+        skill: {
+          name,
+          path: skillPath,
+          enabled: override?.enabled ?? true,
+          scope: root.scope,
+          ...(frontmatter.kind === "parsed" && frontmatter.description
+            ? { description: frontmatter.description }
+            : {}),
+          ...(userInvocationOnly ? { userInvocationOnly: true } : {}),
+          ...(frontmatter.kind === "parsed" && frontmatter.userInvocable === false
+            ? { userInvocable: false }
+            : {}),
+        },
+        nativeDirectory:
+          !root.prefix && (root.directory === userSkills || root.directory === projectSkills)
+            ? entry
+            : undefined,
+        override,
       });
     }
   }
 
-  return [...skillsByName.values()].sort((left, right) => left.name.localeCompare(right.name));
+  return [...skillsByName.values()].sort((left, right) =>
+    left.skill.name.localeCompare(right.skill.name),
+  );
 });
+
+/** First name wins: managed skills, then user skills, then project skills. */
+export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(
+  discoverClaudeSkillEntries,
+  Effect.map((entries) => entries.map(({ skill }) => skill)),
+);

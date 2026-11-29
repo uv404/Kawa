@@ -29,6 +29,7 @@ export type SettingsPath =
   | "/settings/snap-shot"
   | "/settings/providers"
   | "/settings/mcp-servers"
+  | "/settings/skills"
   | "/settings/plugins"
   | "/settings/threads"
   | "/settings/browser"
@@ -109,6 +110,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
   "/settings/mcp-servers": msg("MCP servers"),
+  "/settings/skills": msg("Skills"),
   "/settings/plugins": msg("Plugins"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
@@ -161,6 +163,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/providers",
       "/settings/mcp-servers",
+      "/settings/skills",
       "/settings/plugins",
       "/settings/threads",
       "/settings/browser",
@@ -1143,6 +1146,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("mcp model context protocol claude code tools servers mcp.json connectors")],
   },
   {
+    id: "skills",
+    title: msg("Skills"),
+    to: "/settings/skills",
+    searchTerms: [msg("claude code skill instructions SKILL.md context tokens")],
+  },
+  {
     id: "plugins",
     title: msg("Plugins"),
     to: "/settings/plugins",
@@ -1561,6 +1570,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/mcp-servers": null,
+  "/settings/skills": null,
   "/settings/plugins": null,
   "/settings/threads": null,
   "/settings/browser": null,
