@@ -36,6 +36,7 @@ import {
 } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as PluginStorage from "./PluginStorage.ts";
 
 export class PluginHost extends Context.Service<
   PluginHost,
@@ -109,8 +110,33 @@ const sharedRuntimeModules: Esbuild.Plugin = {
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require("node:worker_threads");
 const message = (error) => String((error && error.message) || error);
+const storageCalls = new Map();
+let nextStorageCall = 0;
+const storageCall = (operation, args) =>
+  new Promise((resolve, reject) => {
+    const id = nextStorageCall++;
+    storageCalls.set(id, { resolve, reject });
+    parentPort.postMessage({ type: "storage", id, operation, args });
+  });
+const storageScope = (scope) => ({
+  get: (key) => storageCall("get", [scope, key]),
+  set: (key, value) => storageCall("set", [scope, key, value]),
+  delete: (key) => storageCall("delete", [scope, key]),
+  keys: () => storageCall("keys", [scope]),
+  readFile: (name) => storageCall("readFile", [scope, name]),
+  writeFile: (name, data) => storageCall("writeFile", [scope, name, data]),
+  deleteFile: (name) => storageCall("deleteFile", [scope, name]),
+  listFiles: () => storageCall("listFiles", [scope]),
+  fileUrl: (name) =>
+    "/api/plugins/" + workerData.api.pluginId + "/storage/" + encodeURIComponent(scope) + "/" + encodeURIComponent(name),
+});
+const scopeOf = (kind) => (id) => {
+  if (typeof id !== "string" || id === "") throw new TypeError("storage." + kind + "(id) needs a non-empty string id");
+  return storageScope(kind + ":" + id);
+};
 const api = {
   ...workerData.api,
+  storage: { plugin: storageScope("plugin"), project: scopeOf("project"), thread: scopeOf("thread") },
   publish: (channel, value) => parentPort.postMessage({ type: "publish", channel: String(channel), value }),
 };
 const ready = import(workerData.file).then((module) => {
@@ -121,6 +147,13 @@ const ready = import(workerData.file).then((module) => {
 });
 ready.catch((error) => parentPort.postMessage({ type: "failed", error: message(error) }));
 parentPort.on("message", async (request) => {
+  if (request.type === "storage-reply") {
+    const call = storageCalls.get(request.id);
+    storageCalls.delete(request.id);
+    if (request.ok) call?.resolve(request.value);
+    else call?.reject(new Error(request.error));
+    return;
+  }
   try {
     const methods = await ready;
     if (!methods || !Object.hasOwn(methods, request.method) || typeof methods[request.method] !== "function") {
@@ -138,6 +171,12 @@ type WorkerMessage =
   | { readonly type: "reply"; readonly id: number; readonly ok: true; readonly value: unknown }
   | { readonly type: "reply"; readonly id: number; readonly ok: false; readonly error: string }
   | { readonly type: "failed"; readonly error: string }
+  | {
+      readonly type: "storage";
+      readonly id: number;
+      readonly operation: unknown;
+      readonly args: unknown;
+    }
   | { readonly type: "publish"; readonly channel: string; readonly value: unknown };
 
 // Batches rapid publishes: a viewer gets the latest value at most this often.
@@ -184,6 +223,9 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const callTimeout = options.callTimeout ?? Duration.seconds(10);
+  const storage = yield* PluginStorage.PluginStorage;
+  // Storage calls arrive in worker message callbacks and finish even if the worker is stopped.
+  const runFork = Effect.runForkWith(yield* Effect.context<never>());
 
   const workers = new Map<string, PluginWorker>();
   // Why a plugin's server code was stopped; cleared by its next successful call or a reload.
@@ -361,6 +403,30 @@ export const make = Effect.fn("PluginHost.make")(function* (
     thread.on("message", (message: WorkerMessage) => {
       if (message.type === "failed") {
         stopWorker(pluginId, worker, `Server entry failed to start: ${message.error}`);
+        return;
+      }
+      if (message.type === "storage") {
+        const { id } = message;
+        runFork(
+          storage
+            .handle(pluginId, message.operation, Array.isArray(message.args) ? message.args : [])
+            .pipe(
+              Effect.tapErrorTag("PluginStorageIoError", (error) =>
+                Effect.logWarning("plugin storage call failed", { pluginId, error }),
+              ),
+              Effect.match({
+                onSuccess: (value) => ({ type: "storage-reply", id, ok: true, value }),
+                onFailure: (error) => ({
+                  type: "storage-reply",
+                  id,
+                  ok: false,
+                  error: error.message,
+                }),
+              }),
+              Effect.flatMap((reply) => Effect.sync(() => thread.postMessage(reply))),
+              Effect.ignore,
+            ),
+        );
         return;
       }
       if (message.type === "publish") {
@@ -815,6 +881,12 @@ export const make = Effect.fn("PluginHost.make")(function* (
         yield* fs
           .remove(path.join(config.pluginCacheDir, pluginId), { recursive: true })
           .pipe(Effect.ignore);
+        yield* storage.removePlugin(pluginId).pipe(
+          Effect.tapError((error) =>
+            Effect.logWarning("plugin storage cleanup failed", { pluginId, error }),
+          ),
+          Effect.ignore,
+        );
       }),
     );
     PubSub.publishUnsafe(changed, undefined);
@@ -831,6 +903,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     Stream.unwrap(
       Effect.gen(function* () {
         const manifest = yield* loadManifest(input.pluginId);
+        yield* ensureEnabled(input.pluginId);
         const key = `${input.pluginId}/${input.channel}`;
         // One pending signal is enough: a burst collapses into a single read of the last value.
         const entry = channels.get(key) ?? {

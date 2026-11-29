@@ -14,7 +14,12 @@ import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Spinner } from "../ui/spinner";
 import { PluginViewContext } from "./pluginViewHooks";
-import { pluginViewLoad, type PluginCall } from "./pluginViews";
+import {
+  fetchPluginFile,
+  pluginViewLoad,
+  type PluginCall,
+  type PluginFetchFile,
+} from "./pluginViews";
 
 function PluginViewProblem(props: { error: string; onRetry: () => void }) {
   const gt = useGT();
@@ -67,6 +72,7 @@ function LoadedPluginView(props: {
   projectId?: ProjectId | undefined;
   version: string;
   call: PluginCall;
+  fetchFile: PluginFetchFile;
   onRetry: () => void;
 }) {
   const gt = useGT();
@@ -80,7 +86,7 @@ function LoadedPluginView(props: {
         <PluginViewProblem error={gt("The view stopped with an error.")} onRetry={props.onRetry} />
       }
     >
-      <View call={props.call} />
+      <View call={props.call} fetchFile={props.fetchFile} />
     </RenderErrorBoundary>
   );
 }
@@ -116,6 +122,7 @@ export function PluginViewPanel(props: {
     }
     return result.value;
   });
+  const fetchFile = useStableCallback((url: string) => fetchPluginFile(props.pluginId, url));
   if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) {
     return <PluginTurnedOff forProject={!plugin.disabled} />;
   }
@@ -144,6 +151,7 @@ export function PluginViewPanel(props: {
             projectId={props.projectId}
             version={`${revision}#${attempt}`}
             call={call}
+            fetchFile={fetchFile}
             onRetry={() => setAttempt((value) => value + 1)}
           />
         </Suspense>

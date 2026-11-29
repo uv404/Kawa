@@ -12,28 +12,65 @@ import * as Stream from "effect/Stream";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as PluginHost from "./PluginHost.ts";
+import * as PluginStorage from "./PluginStorage.ts";
 
-const makeLayer = (settings: Parameters<typeof ServerSettings.layerTest>[0] = {}) =>
+const makeLayer = (
+  settings: Parameters<typeof ServerSettings.layerTest>[0] = {},
+  baseDir: string | { readonly prefix: string } = { prefix: "t3-plugins-test-" },
+) =>
   Layer.effect(
     PluginHost.PluginHost,
     // Real worker threads: a hung call has to be stopped by the wall clock.
     PluginHost.make({ callTimeout: Duration.millis(500) }),
   ).pipe(
-    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-plugins-test-" })),
+    Layer.provideMerge(PluginStorage.layer),
+    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), baseDir)),
     Layer.provideMerge(ServerSettings.layerTest(settings)),
     Layer.provideMerge(NodeServices.layer),
   );
+const layerHost = (baseDir: string | { readonly prefix: string }) => makeLayer({}, baseDir);
 const layerTest = makeLayer();
 
-const installFixture = Effect.fn("installFixture")(function* () {
+const installFixture = Effect.fn("installFixture")(function* (folder = "hello") {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { pluginsDir } = yield* ServerConfig.ServerConfig;
   yield* fs.makeDirectory(pluginsDir, { recursive: true });
   yield* fs.copy(
     path.join(import.meta.dirname, "../../test/fixtures/plugins/hello"),
-    path.join(pluginsDir, "hello"),
+    path.join(pluginsDir, folder),
   );
+});
+
+// Server code for a copy of the hello fixture that writes and reads every storage scope.
+const STORAGE_SERVER = `
+export default (api) => ({
+  write: async ({ projectId, threadId, text }) => {
+    await api.storage.plugin.set("who", "plugin " + text);
+    await api.storage.project(projectId).set("who", "project " + text);
+    await api.storage.thread(threadId).set("who", "thread " + text);
+    await api.storage.thread(threadId).writeFile("note.txt", "file " + text);
+    return api.storage.thread(threadId).fileUrl("note.txt");
+  },
+  read: async ({ projectId, threadId }) => {
+    const file = await api.storage.thread(threadId).readFile("note.txt");
+    return {
+      plugin: await api.storage.plugin.get("who"),
+      project: await api.storage.project(projectId).get("who"),
+      thread: await api.storage.thread(threadId).get("who"),
+      file: file && new TextDecoder().decode(file),
+    };
+  },
+  escape: () => api.storage.plugin.writeFile("../../escape.txt", "x"),
+});
+`;
+
+const installStoragePlugin = Effect.fn("installStoragePlugin")(function* (id: string) {
+  yield* installFixture(id);
+  yield* writePlugin(id, {
+    "plugin.json": manifest(id, { server: "server/index.ts" }),
+    "server/index.ts": STORAGE_SERVER,
+  });
 });
 
 const writePlugin = Effect.fn("writePlugin")(function* (
@@ -470,5 +507,55 @@ describe("PluginHost", () => {
       expect((yield* settings.getSettings).plugins.installed).toEqual({});
       expect((yield* host.list()).map((plugin) => plugin.id)).not.toContain("hello");
     }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("plugin server code writes and reads each scope, only its own, across a restart", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-plugins-storage-test-" });
+      const scopes = { projectId: "project-1", threadId: "thread:mcp:1" };
+
+      yield* Effect.gen(function* () {
+        yield* installStoragePlugin("hello");
+        yield* installStoragePlugin("other");
+        const host = yield* PluginHost.PluginHost;
+        const url = yield* host.call({
+          pluginId: "hello",
+          method: "write",
+          input: { ...scopes, text: "from hello" },
+        });
+        expect(url).toBe("/api/plugins/hello/storage/thread%3Athread%3Amcp%3A1/note.txt");
+        yield* host.call({ pluginId: "other", method: "write", input: { ...scopes, text: "b" } });
+
+        const escape = yield* host
+          .call({ pluginId: "hello", method: "escape" })
+          .pipe(Effect.asVoid, Effect.flip);
+        expect(escape.message).toContain("storage name");
+      }).pipe(Effect.provide(layerHost(baseDir)));
+
+      // A new host on the same folder is a restart: new workers, the same data.
+      yield* Effect.gen(function* () {
+        const host = yield* PluginHost.PluginHost;
+        expect(yield* host.call({ pluginId: "hello", method: "read", input: scopes })).toEqual({
+          plugin: "plugin from hello",
+          project: "project from hello",
+          thread: "thread from hello",
+          file: "file from hello",
+        });
+        expect(yield* host.call({ pluginId: "other", method: "read", input: scopes })).toEqual({
+          plugin: "plugin b",
+          project: "project b",
+          thread: "thread b",
+          file: "file b",
+        });
+
+        const storage = yield* PluginStorage.PluginStorage;
+        yield* storage.removeScope(`thread:${scopes.threadId}`);
+        expect(yield* host.call({ pluginId: "hello", method: "read", input: scopes })).toEqual({
+          plugin: "plugin from hello",
+          project: "project from hello",
+        });
+      }).pipe(Effect.provide(layerHost(baseDir)));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
