@@ -32,6 +32,10 @@ One raw recursive `fs.watch` on the plugins folder only marks plugins dirty. Aft
 
 A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the folder. A flag in `plugin.json` or a database row could disagree with the folder after a crash or a manual copy, and would leak thread ids into exports. Editing a kept plugin works on a draft copy, which reads the plugin's storage but writes to a scratch layer.
 
+## On/off and origin live in server settings, not the folder
+
+Per-machine plugin records (on/off, whether it came from the marketplace) are one `plugins` key in server settings. `plugin.json` travels with the plugin through exports and the marketplace, so nothing local goes in it. One key, because upstream changes the settings file often. A folder with no record is local and on; deleting a plugin removes its record. A plugin that is off is still listed but builds nothing and refuses view builds and calls, so turning off a broken plugin quiets it. Clients cannot write this key through the settings patch: the plugin RPCs carry their own scope, since turning a plugin on runs its code.
+
 ## Plugin storage has its own database
 
 Key-value storage is in `plugin-storage.sqlite`, not `statev2.sqlite`. Upstream migrates the main database often, so a fork migration there would conflict on merges, and a runaway plugin must not bloat or lock the database the app depends on.

@@ -2,12 +2,18 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, PluginInfo } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react";
+import { Trash2Icon } from "lucide-react";
+import { useState } from "react";
 
+import { requestConfirmDialog } from "../../confirmDialog";
 import { formatBytes } from "../../lib/formatBytes";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { pluginEnvironment } from "../../state/plugins";
 import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
+import { Switch } from "../ui/switch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -62,6 +68,7 @@ function PluginsSection({ environmentId }: { readonly environmentId: Environment
           return (
             <PluginRow
               key={plugin.id}
+              environmentId={environmentId}
               plugin={plugin}
               size={bytes !== undefined ? formatBytes(bytes) : diskUse.error === null ? "…" : null}
             />
@@ -73,20 +80,43 @@ function PluginsSection({ environmentId }: { readonly environmentId: Environment
 }
 
 function PluginRow({
+  environmentId,
   plugin,
   size,
 }: {
+  readonly environmentId: EnvironmentId;
   readonly plugin: PluginInfo;
   readonly size: string | null;
 }) {
   const gt = useGT();
   const failed = plugin.error !== undefined;
+  const name = plugin.manifest?.name ?? plugin.id;
+  const canManage = useAtomValue(pluginEnvironment.setEnabled.permissionAtom(environmentId));
+  const setEnabled = useAtomCommand(pluginEnvironment.setEnabled, {
+    label: "turn plugin on or off",
+  });
+  const remove = useAtomCommand(pluginEnvironment.delete, { label: "delete plugin" });
+  // Turning a plugin on rebuilds it first, so show the requested state until the server answers.
+  const [requested, setRequested] = useState<boolean | null>(null);
+  const toggle = async (enabled: boolean) => {
+    setRequested(enabled);
+    await setEnabled({ environmentId, input: { pluginId: plugin.id, enabled } });
+    setRequested(null);
+  };
+  const deletePlugin = async () => {
+    const message = gt("Delete {name}? Its folder and everything in it are removed for good.", {
+      name,
+    });
+    const confirmed =
+      (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
+    if (confirmed) await remove({ environmentId, input: { pluginId: plugin.id } });
+  };
   return (
     <SettingsRow
       data-plugin-id={plugin.id}
       title={
         <span className="flex items-center gap-2">
-          {plugin.manifest?.name ?? plugin.id}
+          {name}
           {plugin.manifest ? (
             <span className="text-xs font-normal text-muted-foreground">
               {plugin.manifest.version}
@@ -113,11 +143,35 @@ function PluginRow({
               <TooltipPopup>{gt("Disk use")}</TooltipPopup>
             </Tooltip>
           )}
-          <Badge size="sm" variant={failed ? "error" : "success"}>
-            {failed
-              ? gt("Failed", { $context: "plugin status" })
-              : gt("Loaded", { $context: "plugin status" })}
-          </Badge>
+          {plugin.disabled ? (
+            <Badge size="sm" variant="outline">
+              {gt("Off", { $context: "plugin status" })}
+            </Badge>
+          ) : (
+            <Badge size="sm" variant={failed ? "error" : "success"}>
+              {failed
+                ? gt("Failed", { $context: "plugin status" })
+                : gt("Loaded", { $context: "plugin status" })}
+            </Badge>
+          )}
+          {canManage ? (
+            <>
+              <Button
+                size="icon-xs"
+                variant="ghost-destructive"
+                onClick={() => void deletePlugin()}
+                aria-label={gt("Delete {name}", { name })}
+              >
+                <Trash2Icon className="size-3.5" />
+              </Button>
+              <Switch
+                checked={requested ?? !plugin.disabled}
+                disabled={requested !== null}
+                onCheckedChange={(enabled) => void toggle(enabled)}
+                aria-label={gt("Turn {name} on", { name })}
+              />
+            </>
+          ) : null}
         </span>
       }
     />
