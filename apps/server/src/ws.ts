@@ -2711,6 +2711,7 @@ export const layerWsRpc = (
         [WS_METHODS.pluginsSetEnabled]: (input) => pluginHost.setEnabled(input),
         [WS_METHODS.pluginsSetProjectEnabled]: (input) => pluginHost.setProjectEnabled(input),
         [WS_METHODS.pluginsDelete]: (input) => pluginHost.remove(input.pluginId),
+        [WS_METHODS.pluginsChannel]: (input) => pluginHost.channel(input),
         [WS_METHODS.providerMcpSignInStart]: (input) => mcpSignIn.start(input),
         [WS_METHODS.providerMcpSignInComplete]: (input) => mcpSignIn.complete(input),
         [WS_METHODS.providerMcpServersList]: (input) => claudeMcpServers.list(input),

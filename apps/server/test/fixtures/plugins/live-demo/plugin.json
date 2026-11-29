@@ -1,0 +1,16 @@
+{
+  "id": "live-demo",
+  "name": "Live demo",
+  "description": "A clock that refreshes on a timer and a counter its server code pushes.",
+  "version": "1.0.0",
+  "server": "server/index.ts",
+  "views": [
+    {
+      "id": "live",
+      "title": "Live",
+      "icon": "activity",
+      "entry": "views/Live.tsx",
+      "placements": ["side-panel"]
+    }
+  ]
+}

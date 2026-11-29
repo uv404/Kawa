@@ -48,6 +48,7 @@ function PluginPage() {
           projectId={catalog.projectId ?? undefined}
           pluginId={pluginId}
           viewId={viewId}
+          shown
         />
       ) : loading ? (
         <div className="flex flex-1 items-center justify-center">

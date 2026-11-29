@@ -10,6 +10,8 @@ import { m } from "~/i18n/messages";
 import { resolvePrimaryEnvironmentHttpUrl } from "~/environments/primary";
 import { readDesktopPrimaryBearerToken } from "~/environments/primary/desktopAuth";
 
+import { usePluginChannel, usePluginRefresh } from "./pluginViewHooks";
+
 export type PluginCall = (method: string, input?: unknown) => Promise<unknown>;
 export type PluginViewComponent = ComponentType<{ readonly call: PluginCall }>;
 export type PluginViewLoad =
@@ -27,6 +29,7 @@ const installSharedRuntime = () => {
     react: React,
     "react/jsx-runtime": JsxRuntime,
     "react-dom": ReactDOM,
+    tonicode: { useChannel: usePluginChannel, useRefresh: usePluginRefresh },
   };
 };
 

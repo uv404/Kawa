@@ -98,13 +98,20 @@ describe("PluginHost", () => {
       const host = yield* PluginHost.PluginHost;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const { pluginCacheDir } = yield* ServerConfig.ServerConfig;
+      const { pluginsDir, pluginCacheDir } = yield* ServerConfig.ServerConfig;
 
       const view = yield* host.buildView("hello", "greeting");
       expect(view).toContain('globalThis.__tonicodePluginRuntime["react"]');
       expect(view).toContain('globalThis.__tonicodePluginRuntime["react/jsx-runtime"]');
       expect(view).not.toContain("react.production");
       expect(yield* fs.exists(path.join(pluginCacheDir, "hello", "view-greeting.js"))).toBe(true);
+
+      yield* fs.copy(
+        path.join(import.meta.dirname, "../../test/fixtures/plugins/live-demo"),
+        path.join(pluginsDir, "live-demo"),
+      );
+      const live = yield* host.buildView("live-demo", "live");
+      expect(live).toContain('globalThis.__tonicodePluginRuntime["tonicode"]');
 
       const result = yield* host.call({
         pluginId: "hello",
@@ -246,6 +253,56 @@ describe("PluginHost", () => {
       let next = yield* Queue.take(updates);
       while (next[0]?.manifest?.name !== "Edited") next = yield* Queue.take(updates);
       expect(next[0]?.revision).not.toBe(initial[0]?.revision);
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.live("pushes a channel's last value, then batched updates, to each viewer", () =>
+    Effect.gen(function* () {
+      yield* writePlugin("pusher", {
+        "plugin.json": manifest("pusher", { server: "server.ts" }),
+        "server.ts": `export default (api) => {
+          let count = 0;
+          api.publish("count", count);
+          return { burst: (n) => { for (let i = 0; i < n; i++) api.publish("count", ++count); return count; } };
+        };`,
+      });
+      const host = yield* PluginHost.PluginHost;
+      // Subscribing starts the server code, which publishes its first value.
+      const first = yield* host
+        .channel({ pluginId: "pusher", channel: "count" })
+        .pipe(Stream.toQueue({ capacity: "unbounded" }));
+      expect(yield* Queue.take(first)).toBe(0);
+
+      expect(yield* host.call({ pluginId: "pusher", method: "burst", input: 100 })).toBe(100);
+      const seen: Array<unknown> = [];
+      while (seen.at(-1) !== 100) seen.push(yield* Queue.take(first));
+      expect(seen.length).toBeLessThan(10);
+
+      const later = yield* host
+        .channel({ pluginId: "pusher", channel: "count" })
+        .pipe(Stream.toQueue({ capacity: "unbounded" }));
+      expect(yield* Queue.take(later)).toBe(100);
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.live("restarts edited server code for a channel that is still viewed", () =>
+    Effect.gen(function* () {
+      const server = (value: string) =>
+        `export default (api) => { api.publish("version", ${JSON.stringify(value)}); return {}; };`;
+      yield* writePlugin("reloader", {
+        "plugin.json": manifest("reloader", { server: "server.ts" }),
+        "server.ts": server("first"),
+      });
+      const host = yield* PluginHost.PluginHost;
+      yield* host.list();
+      const updates = yield* host
+        .channel({ pluginId: "reloader", channel: "version" })
+        .pipe(Stream.toQueue({ capacity: "unbounded" }));
+      expect(yield* Queue.take(updates)).toBe("first");
+
+      yield* writePlugin("reloader", { "server.ts": server("second") });
+      yield* host.list();
+      expect(yield* Queue.take(updates)).toBe("second");
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
