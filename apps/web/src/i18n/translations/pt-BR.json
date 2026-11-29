@@ -13059,5 +13059,6 @@
   "2946e8320f82e1c0": "Ativar {name}",
   "7aef933244d66eed": "Projetos para {name}",
   "3a42b86cbb405571": "Desativado neste dispositivo",
-  "2b8f9729b279cc23": "Ativar {name} para {project}"
+  "2b8f9729b279cc23": "Ativar {name} para {project}",
+  "ef72616923a2fd1a": "Este plugin está desativado para este projeto"
 }

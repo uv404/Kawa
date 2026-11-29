@@ -1,26 +1,33 @@
-import { useAtomValue } from "@effect/atom-react";
+import { ProjectId } from "@t3tools/contracts";
 import { createFileRoute } from "@tanstack/react-router";
+import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { PluginViewPanel } from "~/components/plugins/PluginViewPanel";
-import { primaryPluginPagesAtom } from "~/components/plugins/pluginPageState";
+import { usePluginPageCatalog } from "~/components/plugins/pluginPageState";
 import { Empty, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { Spinner } from "~/components/ui/spinner";
 import { isElectron } from "~/env";
+import { useHandleNewThread } from "~/hooks/useHandleNewThread";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 
 export const Route = createFileRoute("/_chat/plugins/$pluginId/$viewId")({
+  validateSearch: (raw: Record<string, unknown>) =>
+    Schema.is(ProjectId)(raw.projectId) ? { projectId: raw.projectId } : {},
   component: PluginPage,
 });
 
 function PluginPage() {
   const gt = useGT();
   const { pluginId, viewId } = Route.useParams();
-  const catalog = useAtomValue(primaryPluginPagesAtom);
-  const page = catalog?.pages?.find((item) => item.pluginId === pluginId && item.viewId === viewId);
-  const loading = catalog !== null && catalog.pages === null;
+  const catalog = usePluginPageCatalog(useHandleNewThread());
+  const plugin = catalog?.plugins?.find((item) => item.id === pluginId);
+  const page = plugin?.manifest?.views?.find(
+    (view) => view.id === viewId && view.placements.includes("page"),
+  );
+  const loading = catalog !== null && catalog.plugins === null;
   const title = page?.title ?? gt("Plugin pages");
 
   return (
@@ -34,8 +41,9 @@ function PluginPage() {
       </WorkspacePageHeader>
       {page && catalog ? (
         <PluginViewPanel
-          key={`${catalog.environmentId}/${pluginId}/${viewId}`}
+          key={`${catalog.environmentId}/${catalog.projectId ?? ""}/${pluginId}/${viewId}`}
           environmentId={catalog.environmentId}
+          projectId={catalog.projectId ?? undefined}
           pluginId={pluginId}
           viewId={viewId}
         />

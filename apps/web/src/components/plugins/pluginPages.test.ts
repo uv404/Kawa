@@ -1,7 +1,7 @@
-import type { PluginInfo, PluginView } from "@t3tools/contracts";
+import { ProjectId, type PluginInfo, type PluginView } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { getPluginPages } from "./pluginPages";
+import { getPluginPages, pluginPageLink } from "./pluginPages";
 
 function plugin(id: string, views: ReadonlyArray<PluginView>): PluginInfo {
   return {
@@ -23,8 +23,11 @@ it("lists declared page views and removes them when the plugin is disabled", () 
   const dashboard = plugin("dashboard", [page, chat]);
   const second = plugin("second", [page]);
   const disabled = { ...dashboard, disabled: true };
+  const projectId = ProjectId.make("first");
+  const otherProjectId = ProjectId.make("second");
+  const projectDisabled = { ...dashboard, disabledIn: [projectId] };
 
-  expect(getPluginPages([dashboard, second])).toEqual([
+  expect(getPluginPages([dashboard, second], null)).toEqual([
     {
       pluginId: "dashboard",
       pluginName: "dashboard",
@@ -40,5 +43,16 @@ it("lists declared page views and removes them when the plugin is disabled", () 
       icon: "chart-line",
     },
   ]);
-  expect(getPluginPages([disabled, second])).toEqual(getPluginPages([second]));
+  expect(getPluginPages([disabled, second], otherProjectId)).toEqual(
+    getPluginPages([second], otherProjectId),
+  );
+  expect(getPluginPages([projectDisabled, second], projectId)).toEqual(
+    getPluginPages([second], projectId),
+  );
+  expect(getPluginPages([projectDisabled, second], otherProjectId)).toEqual(
+    getPluginPages([dashboard, second], otherProjectId),
+  );
+  expect(pluginPageLink({ pluginId: dashboard.id, viewId: page.id }, projectId).search).toEqual({
+    projectId,
+  });
 });

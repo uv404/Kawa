@@ -35,7 +35,7 @@ function PluginViewProblem(props: { error: string; onRetry: () => void }) {
   );
 }
 
-function PluginTurnedOff() {
+function PluginTurnedOff({ forProject }: { forProject: boolean }) {
   return (
     <Empty>
       <EmptyMedia variant="icon">
@@ -43,7 +43,11 @@ function PluginTurnedOff() {
       </EmptyMedia>
       <EmptyHeader>
         <EmptyTitle>
-          <T>This plugin is turned off</T>
+          {forProject ? (
+            <T>This plugin is turned off for this project</T>
+          ) : (
+            <T>This plugin is turned off</T>
+          )}
         </EmptyTitle>
         <EmptyDescription>
           <T>Turn it back on in Settings to see this view again.</T>
@@ -109,7 +113,9 @@ export function PluginViewPanel(props: {
     }
     return result.value;
   });
-  if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) return <PluginTurnedOff />;
+  if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) {
+    return <PluginTurnedOff forProject={!plugin.disabled} />;
+  }
   return (
     <div
       data-tonicode-plugin={props.pluginId}

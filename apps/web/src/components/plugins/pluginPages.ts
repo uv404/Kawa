@@ -1,9 +1,9 @@
-import type { PluginInfo } from "@t3tools/contracts";
+import { isPluginEnabledForProject, type PluginInfo, type ProjectId } from "@t3tools/contracts";
 
-export function getPluginPages(plugins: ReadonlyArray<PluginInfo>) {
+export function getPluginPages(plugins: ReadonlyArray<PluginInfo>, projectId: ProjectId | null) {
   return plugins.flatMap((plugin) => {
     const { manifest } = plugin;
-    if (!manifest || ("disabled" in plugin && plugin.disabled === true)) return [];
+    if (!manifest || !isPluginEnabledForProject(plugin, projectId)) return [];
     return (manifest.views ?? [])
       .filter((view) => view.placements.includes("page"))
       .map((view) => ({
@@ -16,6 +16,13 @@ export function getPluginPages(plugins: ReadonlyArray<PluginInfo>) {
   });
 }
 
-export function pluginPageLink({ pluginId, viewId }: { pluginId: string; viewId: string }) {
-  return { to: "/plugins/$pluginId/$viewId" as const, params: { pluginId, viewId } };
+export function pluginPageLink(
+  { pluginId, viewId }: { pluginId: string; viewId: string },
+  projectId: ProjectId | null,
+) {
+  return {
+    to: "/plugins/$pluginId/$viewId" as const,
+    params: { pluginId, viewId },
+    search: projectId === null ? {} : { projectId },
+  };
 }
