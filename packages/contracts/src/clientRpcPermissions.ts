@@ -115,6 +115,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.pluginsCall]: AuthOrchestrationOperateScope,
   // Turning a plugin on runs its code; deleting removes its folder: a terminal's bar either way.
   [WS_METHODS.pluginsSetEnabled]: AuthTerminalOperateScope,
+  [WS_METHODS.pluginsSetProjectEnabled]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsDelete]: AuthTerminalOperateScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;

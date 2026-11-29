@@ -86,6 +86,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   ProviderInteractionMode,
+  isPluginEnabledForProject,
   resolveIdleCompaction,
   RuntimeMode,
 } from "@t3tools/contracts";
@@ -184,12 +185,11 @@ import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider"
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
-  selectActiveRightPanel,
-  selectActiveRightPanelSurface,
   selectThreadPanelOpen,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
+import { usePluginSnapshot } from "../state/plugins";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import {
@@ -1154,17 +1154,31 @@ export default function ChatView(props: ChatViewProps) {
   if (anchorRunSettled) {
     setTimelineAnchor({ threadKey: activeThreadKey, messageId: null });
   }
-  const activeRightPanelKind = useRightPanelStore((state) =>
-    selectActiveRightPanel(state.byThreadKey, activeThreadRef),
-  );
-  const diffOpen = activeRightPanelKind === "diff";
   const rightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),
   );
   const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
-  const activeRightPanelSurface = useRightPanelStore((state) =>
-    selectActiveRightPanelSurface(state.byThreadKey, activeThreadRef),
+  const hasPluginTabs = rightPanelState.surfaces.some((surface) => surface.kind === "plugin");
+  const plugins = usePluginSnapshot(
+    !embedded && rightPanelState.isOpen && hasPluginTabs
+      ? (activeThreadRef?.environmentId ?? null)
+      : null,
   );
+  const rightPanelSurfaces = hasPluginTabs
+    ? rightPanelState.surfaces.filter((surface) => {
+        if (surface.kind !== "plugin") return true;
+        if (plugins === null) return false;
+        const plugin = plugins.find((entry) => entry.id === surface.pluginId);
+        return !plugin || isPluginEnabledForProject(plugin, activeThread?.projectId);
+      })
+    : rightPanelState.surfaces;
+  const activeRightPanelSurface =
+    rightPanelState.isOpen && rightPanelState.activeSurfaceId !== null
+      ? (rightPanelSurfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
+        rightPanelSurfaces.at(-1) ??
+        null)
+      : null;
+  const diffOpen = activeRightPanelSurface?.kind === "diff";
   const activePreviewState = useThreadPreviewState(activeThreadRef);
   const activePreviewServerEpoch = activePreviewState.serverEpoch;
   const resolvePreviewRuntimeTabId = activeThreadRef
@@ -1179,13 +1193,13 @@ export default function ChatView(props: ChatViewProps) {
     ),
   );
   const canReuseTerminal = activeThreadKnownSessionsRaw !== null;
-  const previewPanelOpen = activeRightPanelKind === "preview" && browserAvailable;
+  const previewPanelOpen = activeRightPanelSurface?.kind === "preview" && browserAvailable;
   const rightPanelOpen = rightPanelState.isOpen;
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
   const rightPanelPresenceValue = {
     activeSurface: activeRightPanelSurface,
-    surfaces: rightPanelState.surfaces,
+    surfaces: rightPanelSurfaces,
   };
   const rightPanelPresence = usePanelPresence(
     rightPanelOpen && activeThreadRef !== null,
@@ -2579,6 +2593,11 @@ export default function ChatView(props: ChatViewProps) {
     onDiffPanelOpen,
     closeRightPanelSurface,
   });
+  const moveVisibleRightPanelSurface = useStableCallback((surfaceId: string, toIndex: number) => {
+    const target = renderedRightPanelSurfaces[toIndex];
+    const storedIndex = rightPanelState.surfaces.findIndex((surface) => surface.id === target?.id);
+    if (storedIndex >= 0) moveRightPanelSurfaceStable(surfaceId, storedIndex);
+  });
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
   const {
     acknowledgeActiveThreadWoke,
@@ -3458,6 +3477,7 @@ export default function ChatView(props: ChatViewProps) {
       activeSurfaceId={activeRightPanelSurface?.id ?? null}
       threadRef={activeThreadRef}
       environmentId={activeThread.environmentId}
+      projectId={activeThread.projectId}
       visible={rightPanelOpen}
       composerDraftTarget={composerDraftTarget}
       keybindings={keybindings}
@@ -4260,6 +4280,7 @@ export default function ChatView(props: ChatViewProps) {
           }
           surfaces={renderedRightPanelSurfaces}
           environmentId={activeThreadRef.environmentId}
+          projectId={activeThread.projectId}
           activeSurfaceId={renderedRightPanelSurface?.id ?? null}
           pendingSurfaceIds={pendingFileSurfaceIds}
           previewSessions={activePreviewState.sessions}
@@ -4276,7 +4297,7 @@ export default function ChatView(props: ChatViewProps) {
           onCloseOtherSurfaces={closeOtherRightPanelSurfacesStable}
           onCloseSurfacesToRight={closeRightPanelSurfacesToRightStable}
           onCloseAllSurfaces={closeAllRightPanelSurfacesStable}
-          onMoveSurface={moveRightPanelSurfaceStable}
+          onMoveSurface={moveVisibleRightPanelSurface}
           onCopyFilePath={copyRightPanelFilePathStable}
           onAddBrowser={() => createBrowserSurface()}
           onAddBrowserInProfile={createBrowserSurfaceStable}

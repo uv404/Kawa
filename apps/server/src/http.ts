@@ -3,6 +3,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   EnvironmentHttpApi,
+  ProjectId,
 } from "@t3tools/contracts";
 import { isDevProxiedPath } from "@t3tools/shared/devProxy";
 import {
@@ -574,6 +575,7 @@ export const layerAssetRoute = HttpRouter.add(
 );
 
 const PLUGIN_VIEW_PATH = /^\/api\/plugins\/([a-z0-9-]+)\/views\/([a-z0-9-]+)\.js$/;
+const isProjectId = Schema.is(ProjectId);
 
 // Same-origin cookie auth: `import()` cannot send a bearer header.
 export const layerPluginViewRoute = HttpRouter.add(
@@ -582,13 +584,18 @@ export const layerPluginViewRoute = HttpRouter.add(
   Effect.gen(function* () {
     yield* authenticateRawRouteWithScope(AuthOrchestrationReadScope);
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const match = Option.map(requestUrl(request), (url) => PLUGIN_VIEW_PATH.exec(url.pathname));
-    if (Option.isNone(match) || !match.value) {
+    const url = Option.getOrUndefined(requestUrl(request));
+    const match = url && PLUGIN_VIEW_PATH.exec(url.pathname);
+    if (!url || !match) {
       return HttpServerResponse.text("Not Found", { status: 404 });
     }
-    const [, pluginId = "", viewId = ""] = match.value;
+    const [, pluginId = "", viewId = ""] = match;
+    const projectId = url.searchParams.get("projectId");
+    if (projectId !== null && !isProjectId(projectId)) {
+      return HttpServerResponse.text("Invalid project ID", { status: 400 });
+    }
     const pluginHost = yield* PluginHost.PluginHost;
-    return yield* pluginHost.buildView(pluginId, viewId).pipe(
+    return yield* pluginHost.buildView(pluginId, viewId, projectId ?? undefined).pipe(
       Effect.map((code) =>
         HttpServerResponse.text(code, {
           contentType: "text/javascript; charset=utf-8",

@@ -23,6 +23,7 @@ import {
   PluginError,
   PluginInfo,
   PluginSetEnabledInput,
+  PluginSetProjectEnabledInput,
 } from "./plugin.ts";
 import {
   PeerLink,
@@ -541,6 +542,7 @@ export const WS_METHODS = {
   pluginsSubscribe: "plugins.subscribe",
   pluginsDiskUse: "plugins.diskUse",
   pluginsSetEnabled: "plugins.setEnabled",
+  pluginsSetProjectEnabled: "plugins.setProjectEnabled",
   pluginsDelete: "plugins.delete",
   mcpAppsReadResource: "mcpApps.readResource",
   mcpAppsUpdateModelContext: "mcpApps.updateModelContext",
@@ -1851,6 +1853,11 @@ const WsPluginsSetEnabledRpc = Rpc.make(WS_METHODS.pluginsSetEnabled, {
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
 });
 
+const WsPluginsSetProjectEnabledRpc = Rpc.make(WS_METHODS.pluginsSetProjectEnabled, {
+  payload: PluginSetProjectEnabledInput,
+  error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
+});
+
 const WsPluginsDeleteRpc = Rpc.make(WS_METHODS.pluginsDelete, {
   payload: PluginDeleteInput,
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
@@ -2767,6 +2774,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsSubscribeRpc,
   WsPluginsDiskUseRpc,
   WsPluginsSetEnabledRpc,
+  WsPluginsSetProjectEnabledRpc,
   WsPluginsDeleteRpc,
   WsMcpAppsUpdateModelContextRpc,
   WsProviderUploadFeedbackRpc,

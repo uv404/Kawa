@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export const PLUGIN_MANIFEST_FILE_NAME = "plugin.json";
 
@@ -53,6 +53,7 @@ export const PluginManifestFromJson = Schema.fromJsonString(PluginManifest);
 export const PluginInstallRecord = Schema.Struct({
   fromMarketplace: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   enabled: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
+  disabledIn: Schema.optionalKey(Schema.Array(ProjectId)),
 });
 export type PluginInstallRecord = typeof PluginInstallRecord.Type;
 
@@ -67,8 +68,16 @@ export const PluginInfo = Schema.Struct({
   error: Schema.optional(Schema.String),
   /** Turned off in the Plugins tab: listed, but none of its views or server code run. */
   disabled: Schema.optional(Schema.Boolean),
+  disabledIn: Schema.optionalKey(Schema.Array(ProjectId)),
 });
 export type PluginInfo = typeof PluginInfo.Type;
+
+export function isPluginEnabledForProject(
+  plugin: Pick<PluginInfo, "disabled" | "disabledIn">,
+  projectId?: ProjectId | null,
+): boolean {
+  return !plugin.disabled && (projectId == null || !plugin.disabledIn?.includes(projectId));
+}
 
 /** Bytes each plugin folder takes on disk, `node_modules` included and the build cache not, keyed by id. */
 export const PluginDiskUse = Schema.Record(Schema.String, Schema.Number);
@@ -78,6 +87,7 @@ export const PluginCallInput = Schema.Struct({
   pluginId: Schema.String,
   method: TrimmedNonEmptyString,
   input: Schema.optional(Schema.Unknown),
+  projectId: Schema.optionalKey(ProjectId),
 });
 export type PluginCallInput = typeof PluginCallInput.Type;
 
@@ -86,6 +96,12 @@ export const PluginSetEnabledInput = Schema.Struct({
   enabled: Schema.Boolean,
 });
 export type PluginSetEnabledInput = typeof PluginSetEnabledInput.Type;
+
+export const PluginSetProjectEnabledInput = PluginSetEnabledInput.mapFields((fields) => ({
+  ...fields,
+  projectId: ProjectId,
+}));
+export type PluginSetProjectEnabledInput = typeof PluginSetProjectEnabledInput.Type;
 
 export const PluginDeleteInput = Schema.Struct({ pluginId: Schema.String });
 export type PluginDeleteInput = typeof PluginDeleteInput.Type;

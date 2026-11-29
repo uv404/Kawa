@@ -1,10 +1,9 @@
-import { useAtomValue } from "@effect/atom-react";
 import { Link, useMatch } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
 import { PluginPageIcon } from "../plugins/PluginPageIcon";
-import { pluginPageLink } from "../plugins/pluginPages";
-import { primaryPluginPagesAtom } from "../plugins/pluginPageState";
+import { getPluginPages, pluginPageLink } from "../plugins/pluginPages";
+import { usePluginPageCatalog } from "../plugins/pluginPageState";
 import {
   SidebarGroup,
   SidebarMenu,
@@ -13,7 +12,11 @@ import {
   useSidebar,
 } from "../ui/sidebar";
 
-export function SidebarPluginPages() {
+export function SidebarPluginPages({
+  context,
+}: {
+  context: Parameters<typeof usePluginPageCatalog>[0];
+}) {
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebar();
   const activePage = useMatch({
@@ -21,8 +24,10 @@ export function SidebarPluginPages() {
     shouldThrow: false,
     select: (match) => match.params,
   });
-  const pages = useAtomValue(primaryPluginPagesAtom)?.pages;
-  if (!pages?.length) return null;
+  const catalog = usePluginPageCatalog(context);
+  if (!catalog?.plugins) return null;
+  const pages = getPluginPages(catalog.plugins, catalog.projectId);
+  if (pages.length === 0) return null;
 
   return (
     <SidebarGroup>
@@ -33,7 +38,7 @@ export function SidebarPluginPages() {
               isActive={activePage?.pluginId === page.pluginId && activePage.viewId === page.viewId}
               render={
                 <Link
-                  {...pluginPageLink(page)}
+                  {...pluginPageLink(page, catalog.projectId)}
                   onClick={() => {
                     if (isMobile) setOpenMobile(false);
                   }}

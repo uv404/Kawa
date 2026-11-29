@@ -1,4 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { isPluginEnabledForProject, ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -317,6 +318,74 @@ describe("PluginHost", () => {
         }),
       ),
     ),
+  );
+
+  it.live("publishes project overrides without restarting the shared worker", () =>
+    Effect.gen(function* () {
+      const host = yield* PluginHost.PluginHost;
+      const settings = yield* ServerSettings.ServerSettingsService;
+      const pluginId = "counter";
+      const firstProject = ProjectId.make("first");
+      const secondProject = ProjectId.make("second");
+      const thirdProject = ProjectId.make("third");
+      const counter = { pluginId, method: "increment" };
+      yield* writePlugin(pluginId, {
+        "plugin.json": manifest(pluginId, {
+          server: "server.ts",
+          views: [
+            {
+              id: "main",
+              title: "Counter",
+              icon: "puzzle",
+              entry: "View.tsx",
+              placements: ["side-panel"],
+            },
+          ],
+        }),
+        "server.ts":
+          "export default () => { let count = 0; return { increment: () => ++count }; };",
+        "View.tsx": "export default function View() { return null; }",
+      });
+      const updates = yield* host.changes.pipe(Stream.toQueue({ capacity: "unbounded" }));
+      const [initial] = yield* Queue.take(updates);
+      expect(initial?.disabledIn).toBeUndefined();
+      expect(yield* host.call({ ...counter, projectId: firstProject })).toBe(1);
+
+      yield* Effect.forEach(
+        [firstProject, secondProject],
+        (projectId) => host.setProjectEnabled({ pluginId, projectId, enabled: false }),
+        { concurrency: "unbounded" },
+      );
+      let [changed] = yield* Queue.take(updates);
+      while (changed?.disabledIn?.length !== 2) [changed] = yield* Queue.take(updates);
+      expect(changed?.disabledIn).toEqual(expect.arrayContaining([firstProject, secondProject]));
+      expect((yield* settings.getSettings).plugins.installed[pluginId]).toMatchObject({
+        enabled: true,
+        disabledIn: expect.arrayContaining([firstProject, secondProject]),
+      });
+      expect((yield* host.buildView(pluginId, "main", firstProject).pipe(Effect.flip)).reason).toBe(
+        "disabled",
+      );
+      const blockedCall = yield* host
+        .call({ ...counter, projectId: firstProject })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(blockedCall.reason).toBe("disabled");
+      expect(yield* host.call({ ...counter, projectId: thirdProject })).toBe(2);
+      expect(yield* host.call(counter)).toBe(3);
+
+      yield* host.setEnabled({ pluginId, enabled: false });
+      const [machineDisabled] = yield* host.list();
+      expect(machineDisabled && isPluginEnabledForProject(machineDisabled, thirdProject)).toBe(
+        false,
+      );
+      yield* host.setEnabled({ pluginId, enabled: true });
+      const [machineEnabled] = yield* host.list();
+      expect(machineEnabled && isPluginEnabledForProject(machineEnabled, firstProject)).toBe(false);
+      yield* host.setProjectEnabled({ pluginId, projectId: firstProject, enabled: true });
+      const [reenabled] = yield* host.list();
+      expect(reenabled?.disabledIn).toEqual([secondProject]);
+      expect(yield* host.buildView(pluginId, "main", firstProject)).toContain("function View");
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
   it.live("deletes a plugin's folder, cache and record, and never a path outside it", () =>

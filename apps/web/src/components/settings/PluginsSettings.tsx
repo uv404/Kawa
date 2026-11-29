@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, PluginInfo } from "@t3tools/contracts";
+import {
+  isPluginEnabledForProject,
+  type EnvironmentId,
+  type PluginInfo,
+  type ProjectId,
+} from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react";
 import { Trash2Icon } from "lucide-react";
@@ -7,11 +12,13 @@ import { useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { formatBytes } from "../../lib/formatBytes";
+import { useProjects } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { pluginEnvironment } from "../../state/plugins";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Skeleton } from "../ui/skeleton";
 import { Switch } from "../ui/switch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -22,9 +29,14 @@ import { useSettingsScope } from "./SettingsScopeContext";
 export function PluginsSettingsPanel() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
-  const { environment } = useSettingsScope();
+  const { environment, scope } = useSettingsScope();
   const environmentId =
     environment?.connection.phase === "connected" ? environment.environmentId : null;
+  // A project picked in the settings scope bar turns plugins on or off for that project only.
+  const projectId =
+    scope.kind === "project" || scope.kind === "checkout"
+      ? scope.members.find((member) => member.environmentId === environmentId)?.id
+      : undefined;
   return (
     <SettingsPageContainer>
       {environmentId === null ? (
@@ -32,17 +44,24 @@ export function PluginsSettingsPanel() {
           <SettingsRow title={gt("Connect an environment to see its plugins.")} />
         </SettingsSection>
       ) : (
-        <PluginsSection key={environmentId} environmentId={environmentId} />
+        <PluginsSection key={environmentId} environmentId={environmentId} projectId={projectId} />
       )}
     </SettingsPageContainer>
   );
 }
 
-function PluginsSection({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function PluginsSection({
+  environmentId,
+  projectId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | undefined;
+}) {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const result = useAtomValue(pluginEnvironment.list({ environmentId, input: {} }));
   const plugins = AsyncResult.getOrElse(result, () => null);
+  const projects = useProjects().filter((project) => project.environmentId === environmentId);
   // Walks every plugin folder, so it runs when this page opens rather than on each reload.
   const diskUse = useEnvironmentQuery(pluginEnvironment.diskUse({ environmentId, input: {} }));
   return (
@@ -70,6 +89,8 @@ function PluginsSection({ environmentId }: { readonly environmentId: Environment
               key={plugin.id}
               environmentId={environmentId}
               plugin={plugin}
+              projects={projects}
+              projectId={projectId}
               size={bytes !== undefined ? formatBytes(bytes) : diskUse.error === null ? "…" : null}
             />
           );
@@ -82,22 +103,37 @@ function PluginsSection({ environmentId }: { readonly environmentId: Environment
 function PluginRow({
   environmentId,
   plugin,
+  projects,
+  projectId,
   size,
 }: {
   readonly environmentId: EnvironmentId;
   readonly plugin: PluginInfo;
+  readonly projects: ReadonlyArray<{
+    readonly id: ProjectId;
+    readonly title: string;
+    readonly workspaceRoot: string;
+  }>;
+  readonly projectId: ProjectId | undefined;
   readonly size: string | null;
 }) {
   const gt = useGT();
   const failed = plugin.error !== undefined;
   const name = plugin.manifest?.name ?? plugin.id;
   const canManage = useAtomValue(pluginEnvironment.setEnabled.permissionAtom(environmentId));
+  const canManageProjects = useAtomValue(
+    pluginEnvironment.setProjectEnabled.permissionAtom(environmentId),
+  );
   const setEnabled = useAtomCommand(pluginEnvironment.setEnabled, {
     label: "turn plugin on or off",
   });
   const remove = useAtomCommand(pluginEnvironment.delete, { label: "delete plugin" });
+  const setProjectEnabled = useAtomCommand(pluginEnvironment.setProjectEnabled, {
+    label: "turn plugin on or off for project",
+  });
   // Turning a plugin on rebuilds it first, so show the requested state until the server answers.
   const [requested, setRequested] = useState<boolean | null>(null);
+  const [updatingProject, setUpdatingProject] = useState(false);
   const toggle = async (enabled: boolean) => {
     setRequested(enabled);
     await setEnabled({ environmentId, input: { pluginId: plugin.id, enabled } });
@@ -111,69 +147,124 @@ function PluginRow({
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (confirmed) await remove({ environmentId, input: { pluginId: plugin.id } });
   };
+  const toggleForProject = async (projectId: ProjectId, enabled: boolean) => {
+    setUpdatingProject(true);
+    await setProjectEnabled({ environmentId, input: { pluginId: plugin.id, projectId, enabled } });
+    setUpdatingProject(false);
+  };
   return (
-    <SettingsRow
-      data-plugin-id={plugin.id}
-      title={
-        <span className="flex items-center gap-2">
-          {name}
-          {plugin.manifest ? (
-            <span className="text-xs font-normal text-muted-foreground">
-              {plugin.manifest.version}
-            </span>
-          ) : null}
-        </span>
-      }
-      description={
-        failed ? (
-          <span className="whitespace-pre-wrap break-words font-mono text-destructive-foreground">
-            {plugin.error}
+    <Collapsible>
+      <SettingsRow
+        data-plugin-id={plugin.id}
+        title={
+          <span className="flex items-center gap-2">
+            {name}
+            {plugin.manifest ? (
+              <span className="text-xs font-normal text-muted-foreground">
+                {plugin.manifest.version}
+              </span>
+            ) : null}
           </span>
-        ) : (
-          plugin.manifest?.description || plugin.id
-        )
-      }
-      control={
-        <span className="flex items-center gap-3">
-          {size === null ? null : (
-            <Tooltip>
-              <TooltipTrigger
-                render={<span className="text-xs tabular-nums text-muted-foreground">{size}</span>}
-              />
-              <TooltipPopup>{gt("Disk use")}</TooltipPopup>
-            </Tooltip>
-          )}
-          {plugin.disabled ? (
-            <Badge size="sm" variant="outline">
-              {gt("Off", { $context: "plugin status" })}
-            </Badge>
+        }
+        description={
+          failed ? (
+            <span className="whitespace-pre-wrap break-words font-mono text-destructive-foreground">
+              {plugin.error}
+            </span>
+          ) : projectId !== undefined && plugin.disabled ? (
+            gt("Off on this machine")
           ) : (
-            <Badge size="sm" variant={failed ? "error" : "success"}>
-              {failed
-                ? gt("Failed", { $context: "plugin status" })
-                : gt("Loaded", { $context: "plugin status" })}
-            </Badge>
-          )}
-          {canManage ? (
-            <>
-              <Button
-                size="icon-xs"
-                variant="ghost-destructive"
-                onClick={() => void deletePlugin()}
-                aria-label={gt("Delete {name}", { name })}
+            plugin.manifest?.description || plugin.id
+          )
+        }
+        control={
+          <span className="flex items-center gap-3">
+            {size === null ? null : (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span className="text-xs tabular-nums text-muted-foreground">{size}</span>
+                  }
+                />
+                <TooltipPopup>{gt("Disk use")}</TooltipPopup>
+              </Tooltip>
+            )}
+            {plugin.disabled ? (
+              <Badge size="sm" variant="outline">
+                {gt("Off", { $context: "plugin status" })}
+              </Badge>
+            ) : (
+              <Badge size="sm" variant={failed ? "error" : "success"}>
+                {failed
+                  ? gt("Failed", { $context: "plugin status" })
+                  : gt("Loaded", { $context: "plugin status" })}
+              </Badge>
+            )}
+            {projectId === undefined && projects.length > 0 ? (
+              <CollapsibleTrigger
+                render={
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    aria-label={gt("Projects for {name}", { name })}
+                  />
+                }
               >
-                <Trash2Icon className="size-3.5" />
-              </Button>
+                {gt("Projects")}
+              </CollapsibleTrigger>
+            ) : null}
+            {canManage ? (
+              <>
+                <Button
+                  size="icon-xs"
+                  variant="ghost-destructive"
+                  onClick={() => void deletePlugin()}
+                  aria-label={gt("Delete {name}", { name })}
+                >
+                  <Trash2Icon className="size-3.5" />
+                </Button>
+                {projectId === undefined ? (
+                  <Switch
+                    checked={requested ?? !plugin.disabled}
+                    disabled={requested !== null}
+                    onCheckedChange={(enabled) => void toggle(enabled)}
+                    aria-label={gt("Turn {name} on", { name })}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            {projectId !== undefined && canManageProjects ? (
               <Switch
-                checked={requested ?? !plugin.disabled}
-                disabled={requested !== null}
-                onCheckedChange={(enabled) => void toggle(enabled)}
-                aria-label={gt("Turn {name} on", { name })}
+                checked={isPluginEnabledForProject(plugin, projectId)}
+                disabled={plugin.disabled || updatingProject}
+                onCheckedChange={(enabled) => void toggleForProject(projectId, enabled)}
+                aria-label={gt("Turn {name} on for this project", { name })}
               />
-            </>
-          ) : null}
-        </span>
-      }
-    />
+            ) : null}
+          </span>
+        }
+      />
+      {projectId === undefined && projects.length > 0 ? (
+        <CollapsiblePanel animate={false} className="ms-4">
+          {projects.map((project) => (
+            <SettingsRow
+              key={project.id}
+              title={project.title}
+              description={project.workspaceRoot}
+              control={
+                <Switch
+                  checked={!plugin.disabledIn?.includes(project.id)}
+                  disabled={
+                    !canManageProjects || plugin.disabled || requested !== null || updatingProject
+                  }
+                  onCheckedChange={(enabled) => void toggleForProject(project.id, enabled)}
+                  aria-label={gt("Turn {name} on for {project}", { name, project: project.title })}
+                />
+              }
+            />
+          ))}
+        </CollapsiblePanel>
+      ) : null}
+    </Collapsible>
   );
 }

@@ -71,6 +71,7 @@ export function RightPanelSurfaceContent(props: {
   readonly activeSurfaceId: string | null;
   readonly threadRef: ScopedThreadRef;
   readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
   readonly visible: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly keybindings: ResolvedKeybindingsConfig;
@@ -243,6 +244,7 @@ export function RightPanelSurfaceContent(props: {
             environmentId={props.environmentId}
             pluginId={surface.pluginId}
             viewId={surface.viewId}
+            projectId={props.projectId}
           />
         </Suspense>
       );

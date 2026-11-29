@@ -27,6 +27,7 @@ import type {
   ResolvedKeybindingsConfig,
   ThreadId,
 } from "@t3tools/contracts";
+import { isPluginEnabledForProject } from "@t3tools/contracts";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import {
@@ -133,6 +134,7 @@ export interface RightPanelTabsProps {
   layoutControls?: ReactNode;
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
+  projectId?: ProjectId;
   activeSurfaceId: string | null;
   pendingSurfaceIds: ReadonlySet<string>;
   previewSessions: Readonly<Record<string, PreviewSessionSnapshot>>;
@@ -359,10 +361,13 @@ interface PluginSideView {
 }
 
 /** Side panel views of the environment's plugins; a plugin that cannot load says why. */
-function usePluginSideViews(environmentId: EnvironmentId): ReadonlyArray<PluginSideView> {
+function usePluginSideViews(
+  environmentId: EnvironmentId,
+  projectId: ProjectId | undefined,
+): ReadonlyArray<PluginSideView> {
   const plugins = usePlugins(environmentId);
   return plugins.flatMap((plugin): PluginSideView[] => {
-    if (plugin.disabled) return [];
+    if (!isPluginEnabledForProject(plugin, projectId)) return [];
     if (!plugin.manifest) {
       return [{ key: plugin.id, title: plugin.id, target: null, error: plugin.error }];
     }
@@ -379,9 +384,10 @@ function usePluginSideViews(environmentId: EnvironmentId): ReadonlyArray<PluginS
 
 function PluginViewMenuItems(props: {
   environmentId: EnvironmentId;
+  projectId?: ProjectId | undefined;
   onAdd: (view: PluginViewTarget) => void;
 }) {
-  return usePluginSideViews(props.environmentId).map((view) => {
+  return usePluginSideViews(props.environmentId, props.projectId).map((view) => {
     const target = view.target;
     return (
       <SurfaceMenuItem
@@ -400,17 +406,25 @@ function PluginViewMenuItems(props: {
 
 function PluginSideViews(props: {
   environmentId: EnvironmentId | null;
+  projectId?: ProjectId | undefined;
   children: (views: ReadonlyArray<PluginSideView>) => ReactNode;
 }) {
   if (props.environmentId === null) return props.children([]);
-  return <PluginSideViewsQuery environmentId={props.environmentId} render={props.children} />;
+  return (
+    <PluginSideViewsQuery
+      environmentId={props.environmentId}
+      projectId={props.projectId}
+      render={props.children}
+    />
+  );
 }
 
 function PluginSideViewsQuery(props: {
   environmentId: EnvironmentId;
+  projectId?: ProjectId | undefined;
   render: (views: ReadonlyArray<PluginSideView>) => ReactNode;
 }) {
-  return props.render(usePluginSideViews(props.environmentId));
+  return props.render(usePluginSideViews(props.environmentId, props.projectId));
 }
 
 function RightPanelEmptyState(props: {
@@ -1746,6 +1760,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                   {pluginEnvironmentId !== null && props.onAddPluginView ? (
                     <PluginViewMenuItems
                       environmentId={pluginEnvironmentId}
+                      projectId={props.projectId}
                       onAdd={props.onAddPluginView}
                     />
                   ) : null}
@@ -1815,7 +1830,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       </div>
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>
         {props.activeSurfaceId === null ? (
-          <PluginSideViews environmentId={pluginEnvironmentId}>
+          <PluginSideViews environmentId={pluginEnvironmentId} projectId={props.projectId}>
             {(pluginViews) => (
               <RightPanelEmptyState
                 pluginViews={pluginViews}
