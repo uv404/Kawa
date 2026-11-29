@@ -1,0 +1,61 @@
+import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
+
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as PluginHost from "../../../plugins/PluginHost.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
+
+const shared = {
+  failure: OrchestratorMcpFailure,
+  failureMode: "return" as const,
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    PluginHost.PluginHost,
+  ],
+};
+
+const PluginId = Schema.String.annotate({ description: "The plugin's folder name." });
+
+const PluginCheckTool = Tool.make("plugin_check", {
+  ...shared,
+  description:
+    "Check a Tonicode plugin after editing it, without running it: plugin.json, view and server builds, dependencies, file paths. Returns a text report, one line per error or warning naming the field or file. Fix them all.",
+  parameters: Schema.Struct({ pluginId: PluginId }),
+  success: Schema.Struct({
+    folder: Schema.String,
+    errors: Schema.Int,
+    warnings: Schema.Int,
+    report: Schema.String,
+  }),
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const PluginReloadTool = Tool.make("plugin_reload", {
+  ...shared,
+  description:
+    "Rebuild a plugin and restart its server code. Saves already reload it; use this when its server code is stuck.",
+  parameters: Schema.Struct({ pluginId: PluginId }),
+  success: Schema.Struct({ error: Schema.optional(Schema.String) }),
+})
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const PluginCallTool = Tool.make("plugin_call", {
+  ...shared,
+  description:
+    "Call a method that a plugin's server entry returns, as its views do, and get the result. Use it to test server code.",
+  parameters: Schema.Struct({
+    pluginId: PluginId,
+    method: Schema.String,
+    input: Schema.optional(Schema.Unknown),
+  }),
+  success: Schema.Struct({ result: Schema.Unknown }),
+})
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+export const PluginToolkit = Toolkit.make(PluginCheckTool, PluginReloadTool, PluginCallTool);

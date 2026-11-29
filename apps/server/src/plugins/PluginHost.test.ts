@@ -471,4 +471,42 @@ describe("PluginHost", () => {
       expect((yield* host.list()).map((plugin) => plugin.id)).not.toContain("hello");
     }).pipe(Effect.provide(layerTest)),
   );
+
+  it.live("checks a plugin as text naming each field, and reload restarts its worker", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      const host = yield* PluginHost.PluginHost;
+      expect((yield* host.check("hello")).findings).toEqual([]);
+
+      yield* writePlugin("broken", {
+        "plugin.json": manifest("broken", {
+          server: "server.ts",
+          views: [{ id: "a", title: "A", icon: "box", entry: "views/A.tsx", placements: ["page"] }],
+        }),
+        "server.ts": "export default () => ({ ok: ( => 1 })",
+        "skills/other/SKILL.md": "",
+      });
+      const { findings } = yield* host.check("broken");
+      expect(findings.map((finding) => finding.where)).toEqual([
+        "views[0].entry",
+        "server",
+        "skills/other",
+      ]);
+      yield* writePlugin("bad-manifest", { "plugin.json": manifest("other") });
+      expect((yield* host.check("bad-manifest")).findings).toMatchObject([
+        { level: "error", where: "plugin.json", message: expect.stringContaining("folder name") },
+      ]);
+      expect((yield* host.check("../hello").pipe(Effect.flip)).reason).toBe("not-found");
+
+      yield* writePlugin("counter", {
+        "plugin.json": manifest("counter", { server: "server.ts" }),
+        "server.ts": "let n = 0; export default () => ({ next: () => ++n });",
+      });
+      yield* host.list();
+      expect(yield* host.call({ pluginId: "counter", method: "next" })).toBe(1);
+      expect(yield* host.call({ pluginId: "counter", method: "next" })).toBe(2);
+      expect((yield* host.reload("counter")).error).toBeUndefined();
+      expect(yield* host.call({ pluginId: "counter", method: "next" })).toBe(1);
+    }).pipe(Effect.provide(layerTest)),
+  );
 });

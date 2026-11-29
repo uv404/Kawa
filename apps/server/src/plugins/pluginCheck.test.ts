@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { folderFindings, formatFindings } from "./pluginCheck.ts";
+
+const MB = 1024 * 1024;
+const check = (overrides: Partial<Parameters<typeof folderFindings>[0]> = {}) =>
+  folderFindings({
+    pluginId: "kanban",
+    folder: "C:\\Users\\a\\.t3\\plugins\\kanban",
+    files: [],
+    ...overrides,
+  });
+
+describe("folderFindings", () => {
+  it("reports nothing for a plain plugin", () => {
+    expect(check({ files: [{ relative: "plugin.json", size: 100 }] })).toEqual([]);
+    expect(formatFindings([])).toBe("No errors or warnings.");
+  });
+
+  it("flags native addons and dependencies without a lockfile", () => {
+    const findings = check({
+      packageJson: JSON.stringify({ dependencies: { leftpad: "1.0.0" } }),
+      files: [{ relative: "node_modules/sharp/build/sharp.node", size: 10 }],
+    });
+    expect(findings.map((finding) => [finding.level, finding.where])).toEqual([
+      ["error", "node_modules/sharp/build/sharp.node"],
+      ["error", "package-lock.json"],
+    ]);
+    expect(
+      check({
+        packageJson: JSON.stringify({ dependencies: { leftpad: "1.0.0" } }),
+        files: [{ relative: "package-lock.json", size: 1 }],
+      }),
+    ).toEqual([]);
+  });
+
+  it("warns above 5 MB of node_modules and fails above 50 MB", () => {
+    const sized = (size: number) =>
+      check({ files: [{ relative: "node_modules/a/index.js", size }] });
+    expect(sized(4 * MB)).toEqual([]);
+    expect(sized(6 * MB)).toMatchObject([{ level: "warning", where: "node_modules" }]);
+    expect(sized(51 * MB)).toMatchObject([{ level: "error", where: "node_modules" }]);
+  });
+
+  it("warns on paths near the Windows limit and fails past it", () => {
+    const deep = (length: number) =>
+      check({ files: [{ relative: `node_modules/${"x".repeat(length)}`, size: 1 }] });
+    expect(deep(100)).toEqual([]);
+    expect(deep(180)).toMatchObject([{ level: "warning" }]);
+    expect(deep(240)).toMatchObject([{ level: "error" }]);
+  });
+
+  it("requires skill names to start with the plugin id", () => {
+    const findings = check({
+      files: [
+        { relative: "skills/kanban-cards/SKILL.md", size: 1 },
+        { relative: "skills/cards/SKILL.md", size: 1 },
+      ],
+    });
+    expect(findings).toMatchObject([{ level: "error", where: "skills/cards" }]);
+    expect(formatFindings(findings)).toContain("error skills/cards: skill names must start");
+  });
+});

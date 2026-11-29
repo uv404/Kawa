@@ -36,6 +36,7 @@ import {
 } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as PluginCheck from "./pluginCheck.ts";
 
 export class PluginHost extends Context.Service<
   PluginHost,
@@ -72,6 +73,19 @@ export class PluginHost extends Context.Service<
      * then each new one, at most a few per second. Subscribing starts the server code.
      */
     readonly channel: (input: PluginChannelInput) => Stream.Stream<unknown, PluginError>;
+    /**
+     * Checks a plugin without running its code: plugin.json, every build, dependencies and paths.
+     * Each finding names the field or file it is about.
+     */
+    readonly check: (pluginId: string) => Effect.Effect<
+      {
+        readonly folder: string;
+        readonly findings: ReadonlyArray<PluginCheck.PluginCheckFinding>;
+      },
+      PluginError
+    >;
+    /** Rebuilds the plugin and stops its worker thread, so the next call runs fresh code. */
+    readonly reload: (pluginId: string) => Effect.Effect<PluginInfo, PluginError>;
   }
 >()("t3/plugins/PluginHost") {}
 
@@ -870,7 +884,103 @@ export const make = Effect.fn("PluginHost.make")(function* (
       }),
     ).pipe(Stream.scoped, Stream.withSpan("PluginHost.channel"));
 
+  /** Every file under the plugin folder, `node_modules` included; lstat so symlinks are not followed. */
+  const folderFiles: (
+    root: string,
+    relative?: string,
+  ) => Effect.Effect<ReadonlyArray<PluginCheck.PluginFolderFile>> = Effect.fn(
+    "PluginHost.folderFiles",
+  )(function* (root: string, relative = "") {
+    const names = yield* fs
+      .readDirectory(path.join(root, relative))
+      .pipe(Effect.orElseSucceed(() => []));
+    const nested = yield* Effect.forEach(
+      // Dot folders at the top are tooling (.git), not plugin content.
+      names.filter((name) => relative !== "" || !name.startsWith(".")),
+      (name) =>
+        Effect.gen(function* () {
+          const child = relative === "" ? name : `${relative}/${name}`;
+          const info = yield* fs.lstat(path.join(root, child)).pipe(Effect.option);
+          if (info._tag === "None") return [];
+          if (info.value.type === "Directory") return yield* folderFiles(root, child);
+          return info.value.type === "File"
+            ? [{ relative: child, size: Number(info.value.size) }]
+            : [];
+        }),
+      { concurrency: 8 },
+    );
+    return nested.flat();
+  });
+
+  const check = Effect.fn("PluginHost.check")(function* (pluginId: string) {
+    const folder = yield* pluginFolder(pluginId);
+    const findings: Array<PluginCheck.PluginCheckFinding> = [];
+    const manifest = yield* loadManifest(pluginId).pipe(Effect.result);
+    if (manifest._tag === "Failure") {
+      findings.push({
+        level: "error",
+        where: PLUGIN_MANIFEST_FILE_NAME,
+        message: manifest.failure.detail ?? manifest.failure.message,
+      });
+    } else {
+      const { views = [], server } = manifest.success;
+      const targets = [
+        ...views.map((view, index) => ({
+          field: `views[${index}].entry`,
+          entry: view.entry,
+          outName: `view-${view.id}.js`,
+          platform: "browser" as const,
+        })),
+        ...(server === undefined
+          ? []
+          : [{ field: "server", entry: server, outName: "server.mjs", platform: "node" as const }]),
+      ];
+      for (const target of targets) {
+        const built = yield* bundle(pluginId, target).pipe(Effect.result);
+        if (built._tag === "Failure") {
+          findings.push({
+            level: "error",
+            where: target.field,
+            message: built.failure.detail ?? built.failure.message,
+          });
+        }
+      }
+    }
+    const files = yield* folderFiles(folder);
+    const packageJson = files.some((file) => file.relative === "package.json")
+      ? yield* fs
+          .readFileString(path.join(folder, "package.json"))
+          .pipe(Effect.orElseSucceed(() => undefined))
+      : undefined;
+    findings.push(
+      ...PluginCheck.folderFindings({
+        pluginId,
+        folder,
+        files,
+        ...(packageJson === undefined ? {} : { packageJson }),
+      }),
+    );
+    return { folder, findings };
+  });
+
+  const reload = Effect.fn("PluginHost.reload")(function* (pluginId: string) {
+    yield* pluginFolder(pluginId);
+    // A stale revision makes the refresh end the worker and rebuild, restarting it for open views.
+    yield* refreshLock.withPermits(1)(
+      Effect.sync(() => {
+        const previous = loaded.get(pluginId);
+        if (previous) loaded.set(pluginId, { ...previous, revision: "" });
+      }),
+    );
+    yield* refresh(new Set([pluginId]));
+    const info = (yield* snapshot).find((plugin) => plugin.id === pluginId);
+    if (!info) return yield* new PluginError({ pluginId, reason: "not-found" });
+    return info;
+  });
+
   return PluginHost.of({
+    check,
+    reload,
     list,
     diskUse,
     changes,
