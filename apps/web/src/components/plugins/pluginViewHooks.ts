@@ -14,7 +14,7 @@ import {
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
 import { pluginEnvironment } from "~/state/plugins";
 
-export const PLUGIN_REFRESH_MIN_MS = 30_000;
+const PLUGIN_REFRESH_MIN_MS = 30_000;
 
 export interface PluginViewTarget {
   readonly environmentId: EnvironmentId;
