@@ -40,6 +40,10 @@ Per-machine plugin records (on/off, whether it came from the marketplace) are on
 
 Key-value storage is in `plugin-storage.sqlite`, not `statev2.sqlite`. Upstream migrates the main database often, so a fork migration there would conflict on merges, and a runaway plugin must not bloat or lock the database the app depends on.
 
+Storage calls run on the main side, keyed by the worker's own plugin id, so a plugin cannot name another plugin's data. File folders for project and thread scopes are named by a hash of the id: thread ids can hold `:` and differ only by case, which Windows folders cannot keep apart.
+
+Data lives as long as what owns it. Deleting a thread or project deletes every plugin's data for it; deleting a plugin deletes all of its data. Installing over a plugin keeps its data, because storage is keyed by id, not by folder.
+
 ## Live data reaches only views that are showing
 
 Server code publishes with `api.publish(channel, value)`; a view reads it with `useChannel` from the shared `tonicode` module, or polls with `useRefresh` (30 s floor). Both run only while the view is shown and the window is visible, and the channel subscription drops at once on unmount (`idleTtlMs: 0`), so hidden views cost no wire traffic. The host keeps only each channel's last value and sends it at most four times a second per viewer; a burst collapses into one send. Hooks come from a module rather than view props because React's rules reject hooks passed as values.

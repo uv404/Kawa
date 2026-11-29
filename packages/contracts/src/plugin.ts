@@ -31,6 +31,11 @@ export const PluginView = Schema.Struct({
 });
 export type PluginView = typeof PluginView.Type;
 
+const PluginCommandPaletteAction = Schema.Struct({
+  id: KebabCaseId,
+  title: TrimmedNonEmptyString,
+});
+
 export const PluginManifest = Schema.Struct({
   /** Must equal the plugin's folder name. */
   id: KebabCaseId,
@@ -44,6 +49,15 @@ export const PluginManifest = Schema.Struct({
   /** Path of the server entry, relative to the plugin folder. Default-exports `(api) => methods`. */
   server: Schema.optionalKey(TrimmedNonEmptyString),
   views: Schema.optionalKey(Schema.Array(PluginView)),
+  /** Each action calls the server method with the same id. */
+  commandPaletteActions: Schema.optionalKey(
+    Schema.Array(PluginCommandPaletteAction).check(
+      Schema.makeFilter(
+        (actions) => new Set(actions.map((action) => action.id)).size === actions.length,
+        { message: "Command palette action ids must be unique" },
+      ),
+    ),
+  ),
 });
 export type PluginManifest = typeof PluginManifest.Type;
 
@@ -86,6 +100,8 @@ export type PluginDiskUse = typeof PluginDiskUse.Type;
 export const PluginCallInput = Schema.Struct({
   pluginId: Schema.String,
   method: TrimmedNonEmptyString,
+  /** A palette action must still be declared by this loaded revision. */
+  actionRevision: Schema.optionalKey(TrimmedNonEmptyString),
   input: Schema.optional(Schema.Unknown),
   projectId: Schema.optionalKey(ProjectId),
 });
@@ -105,6 +121,7 @@ export type PluginSetProjectEnabledInput = typeof PluginSetProjectEnabledInput.T
 
 export const PluginDeleteInput = Schema.Struct({ pluginId: Schema.String });
 export type PluginDeleteInput = typeof PluginDeleteInput.Type;
+
 /** A push channel of one plugin; its server code publishes with `api.publish(channel, value)`. */
 export const PluginChannelInput = Schema.Struct({
   pluginId: Schema.String,

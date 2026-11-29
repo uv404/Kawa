@@ -16,6 +16,7 @@ import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { type CommandHandler, type CommandScopeOptions, registerCommands } from "./dispatcher";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
+import { installPluginPaletteCommands } from "./pluginPaletteCommands";
 
 function consume(event: KeyboardEvent): void {
   event.preventDefault();
@@ -63,6 +64,27 @@ export function installCommandPaletteCommands(
     },
   );
 
+  const scopeOptions: CommandScopeOptions = {
+    ...options,
+    when: isCommandPaletteMounted,
+    context: () => {
+      const threadRef = readRouteThreadRef();
+      return {
+        terminalOpen: threadRef
+          ? selectThreadTerminalUiState(
+              useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
+              threadRef,
+            ).terminalOpen
+          : false,
+        previewOpen: threadRef
+          ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) ===
+            "preview"
+          : false,
+        usagePageOpen: router.state.location.pathname === "/usage",
+      };
+    },
+  };
+
   const disposeCommands = registerCommands(
     {
       "appearance.cycle": (event) => {
@@ -107,30 +129,13 @@ export function installCommandPaletteCommands(
       "filePicker.toggle": toggleOverlay("filePicker.toggle"),
       "projectSearch.toggle": toggleOverlay("projectSearch.toggle"),
     },
-    {
-      ...options,
-      when: isCommandPaletteMounted,
-      context: () => {
-        const threadRef = readRouteThreadRef();
-        return {
-          terminalOpen: threadRef
-            ? selectThreadTerminalUiState(
-                useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
-                threadRef,
-              ).terminalOpen
-            : false,
-          previewOpen: threadRef
-            ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) ===
-              "preview"
-            : false,
-          usagePageOpen: router.state.location.pathname === "/usage",
-        };
-      },
-    },
+    scopeOptions,
   );
+  const disposePluginCommands = installPluginPaletteCommands(scopeOptions);
 
   return () => {
     disposeEscape();
     disposeCommands();
+    disposePluginCommands();
   };
 }

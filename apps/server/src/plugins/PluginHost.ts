@@ -6,6 +6,7 @@ import * as NodeWorkerThreads from "node:worker_threads";
 
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -36,6 +37,7 @@ import {
 } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as PluginStorage from "./PluginStorage.ts";
 
 export class PluginHost extends Context.Service<
   PluginHost,
@@ -109,8 +111,33 @@ const sharedRuntimeModules: Esbuild.Plugin = {
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require("node:worker_threads");
 const message = (error) => String((error && error.message) || error);
+const storageCalls = new Map();
+let nextStorageCall = 0;
+const storageCall = (operation, args) =>
+  new Promise((resolve, reject) => {
+    const id = nextStorageCall++;
+    storageCalls.set(id, { resolve, reject });
+    parentPort.postMessage({ type: "storage", id, operation, args });
+  });
+const storageScope = (scope) => ({
+  get: (key) => storageCall("get", [scope, key]),
+  set: (key, value) => storageCall("set", [scope, key, value]),
+  delete: (key) => storageCall("delete", [scope, key]),
+  keys: () => storageCall("keys", [scope]),
+  readFile: (name) => storageCall("readFile", [scope, name]),
+  writeFile: (name, data) => storageCall("writeFile", [scope, name, data]),
+  deleteFile: (name) => storageCall("deleteFile", [scope, name]),
+  listFiles: () => storageCall("listFiles", [scope]),
+  fileUrl: (name) =>
+    "/api/plugins/" + workerData.api.pluginId + "/storage/" + encodeURIComponent(scope) + "/" + encodeURIComponent(name),
+});
+const scopeOf = (kind) => (id) => {
+  if (typeof id !== "string" || id === "") throw new TypeError("storage." + kind + "(id) needs a non-empty string id");
+  return storageScope(kind + ":" + id);
+};
 const api = {
   ...workerData.api,
+  storage: { plugin: storageScope("plugin"), project: scopeOf("project"), thread: scopeOf("thread") },
   publish: (channel, value) => parentPort.postMessage({ type: "publish", channel: String(channel), value }),
 };
 const ready = import(workerData.file).then((module) => {
@@ -119,10 +146,28 @@ const ready = import(workerData.file).then((module) => {
   }
   return module.default(api);
 });
-ready.catch((error) => parentPort.postMessage({ type: "failed", error: message(error) }));
+const methodsReady = ready.then((methods) => {
+  for (const id of workerData.actionIds) {
+    if (!methods || !Object.hasOwn(methods, id) || typeof methods[id] !== "function") {
+      throw new Error("Command palette action " + JSON.stringify(id) + " has no server method.");
+    }
+  }
+  return methods;
+});
+methodsReady.then(
+  () => parentPort.postMessage({ type: "ready" }),
+  (error) => parentPort.postMessage({ type: "failed", error: message(error) }),
+);
 parentPort.on("message", async (request) => {
+  if (request.type === "storage-reply") {
+    const call = storageCalls.get(request.id);
+    storageCalls.delete(request.id);
+    if (request.ok) call?.resolve(request.value);
+    else call?.reject(new Error(request.error));
+    return;
+  }
   try {
-    const methods = await ready;
+    const methods = await methodsReady;
     if (!methods || !Object.hasOwn(methods, request.method) || typeof methods[request.method] !== "function") {
       throw new Error("The server entry has no method " + JSON.stringify(request.method) + ".");
     }
@@ -135,9 +180,16 @@ parentPort.on("message", async (request) => {
 `;
 
 type WorkerMessage =
+  | { readonly type: "ready" }
   | { readonly type: "reply"; readonly id: number; readonly ok: true; readonly value: unknown }
   | { readonly type: "reply"; readonly id: number; readonly ok: false; readonly error: string }
   | { readonly type: "failed"; readonly error: string }
+  | {
+      readonly type: "storage";
+      readonly id: number;
+      readonly operation: unknown;
+      readonly args: unknown;
+    }
   | { readonly type: "publish"; readonly channel: string; readonly value: unknown };
 
 // Batches rapid publishes: a viewer gets the latest value at most this often.
@@ -172,6 +224,7 @@ const WATCH_RESTART = Schedule.exponential(Duration.seconds(1)).pipe(
 
 interface PluginWorker {
   readonly thread: NodeWorkerThreads.Worker;
+  readonly ready: Deferred.Deferred<void, PluginError>;
   readonly pending: Map<number, (reply: Effect.Effect<unknown, PluginError>) => void>;
   nextId: number;
 }
@@ -184,6 +237,9 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const callTimeout = options.callTimeout ?? Duration.seconds(10);
+  const storage = yield* PluginStorage.PluginStorage;
+  // Storage calls arrive in worker message callbacks and finish even if the worker is stopped.
+  const runFork = Effect.runForkWith(yield* Effect.context<never>());
 
   const workers = new Map<string, PluginWorker>();
   // Why a plugin's server code was stopped; cleared by its next successful call or a reload.
@@ -324,43 +380,74 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const endWorker = (pluginId: string, worker: PluginWorker, reason: string) => {
     if (workers.get(pluginId) === worker) workers.delete(pluginId);
     void worker.thread.terminate();
-    const failure = Effect.fail(
-      new PluginError({ pluginId, reason: "server-failed", detail: reason }),
-    );
-    for (const resume of worker.pending.values()) resume(failure);
+    const error = new PluginError({ pluginId, reason: "server-failed", detail: reason });
+    Deferred.doneUnsafe(worker.ready, Effect.fail(error));
+    for (const resume of worker.pending.values()) resume(Effect.fail(error));
     worker.pending.clear();
   };
 
   const stopWorker = (pluginId: string, worker: PluginWorker, reason: string) => {
+    if (workers.get(pluginId) !== worker) return;
     endWorker(pluginId, worker, reason);
     failures.set(pluginId, reason);
     PubSub.publishUnsafe(changed, undefined);
   };
 
+  const buildServer = (pluginId: string, entry: string) =>
+    bundle(pluginId, { field: "server", entry, outName: "server.mjs", platform: "node" });
+
   const startWorker = Effect.fn("PluginHost.startWorker")(function* (
     pluginId: string,
-    serverEntry: string,
+    file: string,
+    actionIds: ReadonlyArray<string>,
   ) {
-    const { file } = yield* bundle(pluginId, {
-      field: "server",
-      entry: serverEntry,
-      outName: "server.mjs",
-      platform: "node",
-    });
-    // Another call may have started it while this one was building.
+    const ready = yield* Deferred.make<void, PluginError>();
     const existing = workers.get(pluginId);
     if (existing) return existing;
-    const thread = new NodeWorkerThreads.Worker(WORKER_SOURCE, {
-      eval: true,
-      workerData: { file: NodeURL.pathToFileURL(file).href, api: { pluginId } },
-      resourceLimits: { maxOldGenerationSizeMb: 256 },
+    const thread = yield* Effect.try({
+      try: () =>
+        new NodeWorkerThreads.Worker(WORKER_SOURCE, {
+          eval: true,
+          workerData: { file: NodeURL.pathToFileURL(file).href, api: { pluginId }, actionIds },
+          resourceLimits: { maxOldGenerationSizeMb: 256 },
+        }),
+      catch: (error) =>
+        new PluginError({ pluginId, reason: "server-failed", detail: detailOf(error) }),
     });
     thread.unref();
-    const worker: PluginWorker = { thread, pending: new Map(), nextId: 0 };
+    const worker: PluginWorker = { thread, ready, pending: new Map(), nextId: 0 };
     workers.set(pluginId, worker);
     thread.on("message", (message: WorkerMessage) => {
+      if (message.type === "ready") {
+        Deferred.doneUnsafe(ready, Effect.void);
+        return;
+      }
       if (message.type === "failed") {
         stopWorker(pluginId, worker, `Server entry failed to start: ${message.error}`);
+        return;
+      }
+      if (message.type === "storage") {
+        const { id } = message;
+        runFork(
+          storage
+            .handle(pluginId, message.operation, Array.isArray(message.args) ? message.args : [])
+            .pipe(
+              Effect.tapErrorTag("PluginStorageIoError", (error) =>
+                Effect.logWarning("plugin storage call failed", { pluginId, error }),
+              ),
+              Effect.match({
+                onSuccess: (value) => ({ type: "storage-reply", id, ok: true, value }),
+                onFailure: (error) => ({
+                  type: "storage-reply",
+                  id,
+                  ok: false,
+                  error: error.message,
+                }),
+              }),
+              Effect.flatMap((reply) => Effect.sync(() => thread.postMessage(reply))),
+              Effect.ignore,
+            ),
+        );
         return;
       }
       if (message.type === "publish") {
@@ -471,7 +558,8 @@ export const make = Effect.fn("PluginHost.make")(function* (
     if (disabled) {
       return { id: pluginId, revision, manifest: manifest.success, disabled } satisfies PluginInfo;
     }
-    const { views = [], server } = manifest.success;
+    const { views = [], server, commandPaletteActions = [] } = manifest.success;
+    const actionIds = commandPaletteActions.map((action) => action.id);
     const built = yield* Effect.forEach(
       views,
       (view, index) =>
@@ -484,14 +572,28 @@ export const make = Effect.fn("PluginHost.make")(function* (
       { discard: true },
     ).pipe(
       Effect.andThen(
-        server === undefined
-          ? Effect.void
-          : bundle(pluginId, {
-              field: "server",
-              entry: server,
-              outName: "server.mjs",
-              platform: "node",
+        Effect.gen(function* () {
+          if (server === undefined) {
+            if (actionIds.length === 0) return;
+            return yield* new PluginError({
+              pluginId,
+              reason: "no-server",
+              detail: "Command palette actions require a server entry.",
+            });
+          }
+          const { file } = yield* buildServer(pluginId, server);
+          if (actionIds.length === 0) return;
+          const worker = yield* startWorker(pluginId, file, actionIds);
+          yield* Deferred.await(worker.ready).pipe(
+            Effect.timeoutOrElse({
+              duration: callTimeout,
+              orElse: () => {
+                stopWorker(pluginId, worker, "The server entry did not finish starting");
+                return Effect.fail(new PluginError({ pluginId, reason: "timeout" }));
+              },
             }),
+          );
+        }),
       ),
       Effect.result,
     );
@@ -542,7 +644,16 @@ export const make = Effect.fn("PluginHost.make")(function* (
                     info.error === undefined &&
                     isViewed(id)
                   ) {
-                    yield* startWorker(id, server).pipe(Effect.ignore);
+                    yield* buildServer(id, server).pipe(
+                      Effect.flatMap(({ file }) =>
+                        startWorker(
+                          id,
+                          file,
+                          info.manifest?.commandPaletteActions?.map((action) => action.id) ?? [],
+                        ),
+                      ),
+                      Effect.ignore,
+                    );
                   }
                 }
                 return true;
@@ -709,13 +820,38 @@ export const make = Effect.fn("PluginHost.make")(function* (
   });
 
   const call = Effect.fn("PluginHost.call")(function* (input: PluginCallInput) {
-    const { pluginId } = input;
+    const { pluginId, actionRevision } = input;
     const manifest = yield* loadManifest(pluginId);
     yield* ensureEnabled(pluginId, input.projectId);
     if (manifest.server === undefined) {
       return yield* new PluginError({ pluginId, reason: "no-server" });
     }
-    const worker = workers.get(pluginId) ?? (yield* startWorker(pluginId, manifest.server));
+    if (actionRevision !== undefined) {
+      yield* refresh(new Set([pluginId]));
+      const info = loaded.get(pluginId);
+      if (
+        info?.revision !== actionRevision ||
+        info.disabled ||
+        !info.manifest?.commandPaletteActions?.some((action) => action.id === input.method)
+      ) {
+        return yield* new PluginError({ pluginId, reason: "not-found", detail: input.method });
+      }
+      const failure = info.error ?? failures.get(pluginId);
+      if (failure !== undefined) {
+        return yield* new PluginError({ pluginId, reason: "server-failed", detail: failure });
+      }
+    }
+    const worker =
+      workers.get(pluginId) ??
+      (yield* buildServer(pluginId, manifest.server).pipe(
+        Effect.flatMap(({ file }) =>
+          startWorker(
+            pluginId,
+            file,
+            manifest.commandPaletteActions?.map((action) => action.id) ?? [],
+          ),
+        ),
+      ));
     const id = worker.nextId++;
     const value = yield* Effect.callback<unknown, PluginError>((resume) => {
       worker.pending.set(id, resume);
@@ -815,6 +951,12 @@ export const make = Effect.fn("PluginHost.make")(function* (
         yield* fs
           .remove(path.join(config.pluginCacheDir, pluginId), { recursive: true })
           .pipe(Effect.ignore);
+        yield* storage.removePlugin(pluginId).pipe(
+          Effect.tapError((error) =>
+            Effect.logWarning("plugin storage cleanup failed", { pluginId, error }),
+          ),
+          Effect.ignore,
+        );
       }),
     );
     PubSub.publishUnsafe(changed, undefined);
@@ -831,6 +973,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     Stream.unwrap(
       Effect.gen(function* () {
         const manifest = yield* loadManifest(input.pluginId);
+        yield* ensureEnabled(input.pluginId);
         const key = `${input.pluginId}/${input.channel}`;
         // One pending signal is enough: a burst collapses into a single read of the last value.
         const entry = channels.get(key) ?? {
@@ -852,7 +995,16 @@ export const make = Effect.fn("PluginHost.make")(function* (
         );
         if (manifest.server !== undefined && !workers.has(input.pluginId)) {
           // A server that cannot start shows as failed in the plugin list; the view just gets no values.
-          yield* startWorker(input.pluginId, manifest.server).pipe(Effect.ignore);
+          yield* buildServer(input.pluginId, manifest.server).pipe(
+            Effect.flatMap(({ file }) =>
+              startWorker(
+                input.pluginId,
+                file,
+                manifest.commandPaletteActions?.map((action) => action.id) ?? [],
+              ),
+            ),
+            Effect.ignore,
+          );
         }
         return Stream.concat(Stream.make(undefined), Stream.fromSubscription(subscription)).pipe(
           Stream.throttle({

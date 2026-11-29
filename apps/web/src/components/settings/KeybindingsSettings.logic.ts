@@ -53,6 +53,7 @@ export type KeybindingSource = "Default" | "Custom" | "Project";
 export interface KeybindingRow {
   readonly id: string;
   readonly command: KeybindingCommand;
+  readonly title: string;
   readonly key: string;
   readonly when: string;
   readonly source: KeybindingSource;
@@ -303,6 +304,7 @@ export function buildKeybindingRows(
   platform = navigator.platform,
   sendShortcut: ClientSettings["sendShortcut"] = "enter",
   resolve: MessageResolver = m,
+  pluginLabels?: ReadonlyMap<KeybindingCommand, string>,
 ): ReadonlyArray<KeybindingRow> {
   // Multiline sending can use either shortcut; settings have no active composer prompt.
   const modifierModes =
@@ -333,6 +335,7 @@ export function buildKeybindingRows(
     rowsById.set(id, {
       id,
       command: binding.command,
+      title: pluginLabels?.get(binding.command) ?? commandLabel(binding.command, resolve),
       key,
       when,
       source: sourceForBinding(binding),
@@ -377,14 +380,13 @@ export function buildKeybindingRows(
 export function filterKeybindingRows(
   rows: ReadonlyArray<KeybindingRow>,
   query: string,
-  resolve: MessageResolver = m,
 ): ReadonlyArray<KeybindingRow> {
   const normalizedQuery = query.trim().toLowerCase();
   if (normalizedQuery.length === 0) return rows;
   return rows.filter((row) => {
     return (
       row.command.toLowerCase().includes(normalizedQuery) ||
-      commandLabel(row.command, resolve).toLowerCase().includes(normalizedQuery) ||
+      row.title.toLowerCase().includes(normalizedQuery) ||
       row.key.toLowerCase().includes(normalizedQuery) ||
       row.when.toLowerCase().includes(normalizedQuery) ||
       row.source.toLowerCase().includes(normalizedQuery)
@@ -441,13 +443,19 @@ export function buildWhenVariableOptions(): ReadonlyArray<WhenVariableOption> {
 export function buildKeybindingCommandOptions(
   keybindings: ResolvedKeybindingsConfig,
   resolve: MessageResolver = m,
+  pluginLabels: ReadonlyMap<KeybindingCommand, string> = new Map(),
 ): ReadonlyArray<KeybindingCommandOption> {
   const commands = new Set<KeybindingCommand>(STATIC_KEYBINDING_COMMANDS);
   for (const binding of keybindings) {
-    commands.add(binding.command);
+    if (!binding.command.startsWith("plugin.")) commands.add(binding.command);
   }
+  for (const command of pluginLabels.keys()) commands.add(command);
   return [...commands].toSorted((left, right) =>
-    compareCommands(left, right, (command) => commandLabel(command, resolve)),
+    compareCommands(
+      left,
+      right,
+      (command) => pluginLabels.get(command) ?? commandLabel(command, resolve),
+    ),
   );
 }
 

@@ -25,6 +25,7 @@ import { isConnectedWithConfig } from "../components/settings/scopedSettings";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentAtomList } from "./environmentAtomList";
+import { primaryPluginPaletteActionsAtom } from "./plugins";
 import { primaryEnvironmentIdAtom, localEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentSession } from "./session";
 import { reuseProvidersIgnoringCheckedAt } from "./serverProviders.logic";
@@ -166,10 +167,20 @@ const environmentConnectionsAtom = Atom.make((get) => {
   return environments;
 });
 
-export const primaryServerKeybindingsAtom = createShortcutKeybindingsAtom({
+const configuredShortcutKeybindingsAtom = createShortcutKeybindingsAtom({
   primaryEnvironmentIdAtom,
   primaryConfigAtom: primaryServerConfigAtom,
   environmentsAtom: environmentConnectionsAtom,
+});
+
+export const primaryServerKeybindingsAtom = Atom.make((get) => {
+  const bindings = get(configuredShortcutKeybindingsAtom);
+  if (!bindings.some(({ command }) => command.startsWith("plugin."))) return bindings;
+  const pluginActions = get(primaryPluginPaletteActionsAtom);
+  // A saved shortcut must stop taking precedence when its plugin goes away.
+  return bindings.filter(
+    ({ command }) => !command.startsWith("plugin.") || pluginActions.has(command),
+  );
 }).pipe(Atom.withLabel("web-primary-server-keybindings"));
 
 const EMPTY_ENVIRONMENT_THEMES: ReadonlyArray<EnvironmentTheme> = [];
