@@ -34,6 +34,7 @@ import {
   type PluginSetEnabledInput,
   type PluginSetProjectEnabledInput,
   type ProjectId,
+  type PluginViewPlacement,
 } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -59,6 +60,7 @@ export class PluginHost extends Context.Service<
       pluginId: string,
       viewId: string,
       projectId?: ProjectId,
+      placement?: PluginViewPlacement,
     ) => Effect.Effect<string, PluginError>;
     /** Calls a method the plugin's server entry returned, in that plugin's worker thread. */
     readonly call: (input: PluginCallInput) => Effect.Effect<unknown, PluginError>;
@@ -802,6 +804,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     pluginId: string,
     viewId: string,
     projectId?: ProjectId,
+    placement?: PluginViewPlacement,
   ) {
     const manifest = yield* loadManifest(pluginId);
     yield* ensureEnabled(pluginId, projectId);
@@ -809,6 +812,13 @@ export const make = Effect.fn("PluginHost.make")(function* (
     const view = manifest.views?.[index];
     if (!view) {
       return yield* new PluginError({ pluginId, reason: "not-found", detail: `view ${viewId}` });
+    }
+    if (placement !== undefined && !view.placements.includes(placement)) {
+      return yield* new PluginError({
+        pluginId,
+        reason: "not-found",
+        detail: `view ${viewId} is not declared for ${placement}. Available placements: ${view.placements.join(", ")}.`,
+      });
     }
     const { text } = yield* bundle(pluginId, {
       field: `views[${index}].entry`,

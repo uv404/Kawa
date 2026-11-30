@@ -85,6 +85,8 @@ import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
 import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
+import * as PluginHandlers from "./toolkits/plugin/handlers.ts";
+import { PluginToolkit } from "./toolkits/plugin/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
 import {
   PreviewSnapshotTool,
@@ -1455,6 +1457,7 @@ export const layerThreadToolkit = toolkitRegistration(ThreadToolkit, ThreadHandl
 const layerWorkflowToolkit = toolkitRegistration(WorkflowToolkit, WorkflowHandlers.layer);
 
 export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
+export const layerPluginToolkit = toolkitRegistration(PluginToolkit, PluginHandlers.layer);
 
 export const layerPluginShowToolkit = toolkitRegistration(
   PluginShowToolkit,
@@ -1568,6 +1571,7 @@ export const layerTools = Layer.mergeAll(
   layerHtmlToolkit,
   layerMessageToolkit,
   layerPluginShowToolkit,
+  layerPluginToolkit,
 );
 
 const layerToolExposure = Layer.effect(
