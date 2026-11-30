@@ -120,6 +120,7 @@ import * as PreviewAgentActivity from "./preview/PreviewAgentActivity.ts";
 import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
 import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
+import * as PluginData from "./plugins/PluginData.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
 import * as PluginStorage from "./plugins/PluginStorage.ts";
 import * as PluginPreview from "./plugins/PluginPreview.ts";
@@ -940,6 +941,8 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerStaticAndDevRoute,
     Ws.layer,
     speechStreamRouteLayer,
+    // Read-only Tonicode data for plugin server code; needs the issue and pull request services.
+    PluginData.layer,
   ),
   McpHttpServer.layer.pipe(
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),

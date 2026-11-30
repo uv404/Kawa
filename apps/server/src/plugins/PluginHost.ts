@@ -79,6 +79,14 @@ export class PluginHost extends Context.Service<
      * then each new one, at most a few per second. Subscribing starts the server code.
      */
     readonly channel: (input: PluginChannelInput) => Stream.Stream<unknown, PluginError>;
+    /**
+     * Answers `api.<namespace>.<op>(args)` from plugin server code with `handler(op, args)`, for
+     * services the host cannot depend on directly. The error is text shown to the plugin.
+     */
+    readonly provideApi: (
+      namespace: string,
+      handler: (op: string, args: unknown) => Effect.Effect<unknown, string>,
+    ) => Effect.Effect<void>;
     /** Saves or (with `null`) deletes a connector's credential; plugins see the new status. */
     readonly setConnectorCredential: (
       input: ConnectorSetInput,
@@ -157,6 +165,12 @@ const api = {
   ...workerData.api,
   storage: { plugin: storageScope("plugin"), project: scopeOf("project"), thread: scopeOf("thread") },
   publish: (channel, value) => parentPort.postMessage({ type: "publish", channel: String(channel), value }),
+  tonicode: {
+    projects: () => request("tonicode.projects", {}),
+    threads: (input = {}) => request("tonicode.threads", input),
+    issues: (input = {}) => request("tonicode.issues", input),
+    pullRequests: (input = {}) => request("tonicode.pullRequests", input),
+  },
   connectors: {
     fetch: async (connectorId, path, init = {}) => {
       const response = await request("connectors.fetch", {
@@ -292,6 +306,10 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const storage = yield* PluginStorage.PluginStorage;
   // Storage calls arrive in worker message callbacks and finish even if the worker is stopped.
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
+  const apiProviders = new Map<
+    string,
+    (op: string, args: unknown) => Effect.Effect<unknown, string>
+  >();
 
   const workers = new Map<string, PluginWorker>();
   // Why a plugin's server code was stopped; cleared by its next successful call or a reload.
@@ -465,8 +483,12 @@ export const make = Effect.fn("PluginHost.make")(function* (
         }
         return yield* connectors.fetch(connectorId, request);
       }
-      default:
-        return yield* Effect.fail(`Unknown plugin API "${op}"`);
+      default: {
+        const dot = op.indexOf(".");
+        const provider = dot > 0 ? apiProviders.get(op.slice(0, dot)) : undefined;
+        if (!provider) return yield* Effect.fail(`Unknown plugin API "${op}"`);
+        return yield* provider(op.slice(dot + 1), args);
+      }
     }
   });
   const buildServer = (pluginId: string, entry: string) =>
@@ -1153,6 +1175,13 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return yield* connectors.connect({ connectorId, credential });
   });
 
+  const provideApi = Effect.fn("PluginHost.provideApi")(function* (
+    namespace: string,
+    handler: (op: string, args: unknown) => Effect.Effect<unknown, string>,
+  ) {
+    apiProviders.set(namespace, handler);
+  });
+
   return PluginHost.of({
     list,
     diskUse,
@@ -1164,6 +1193,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     remove,
     channel,
     setConnectorCredential,
+    provideApi,
   });
 });
 

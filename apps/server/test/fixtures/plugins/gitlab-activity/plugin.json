@@ -1,0 +1,16 @@
+{
+  "id": "gitlab-activity",
+  "name": "GitLab activity",
+  "description": "Open merge requests and issues from the built-in GitLab integration.",
+  "version": "1.0.0",
+  "server": "server/index.ts",
+  "views": [
+    {
+      "id": "activity",
+      "title": "GitLab activity",
+      "icon": "git-merge",
+      "entry": "views/Activity.tsx",
+      "placements": ["side-panel", "page"]
+    }
+  ]
+}
