@@ -501,6 +501,15 @@ function parseT3McpToolName(value: string): string | null {
   return longest;
 }
 
+/** A plugin agent tool, which T3's MCP server exposes as `<pluginId>__<name>`. */
+export function resolvePluginAgentTool(
+  toolName: string | null | undefined,
+): { readonly pluginId: string; readonly tool: string } | undefined {
+  const name = toolName == null ? null : resolveT3McpToolName(toolName);
+  const match = name === null ? null : /^([a-z0-9]+(?:-[a-z0-9]+)*)__([a-z][a-z0-9_]*)$/.exec(name);
+  return match ? { pluginId: match[1]!, tool: match[2]! } : undefined;
+}
+
 export function resolveT3McpToolId(toolName: string | null | undefined): string | null {
   const name = toolName == null ? null : resolveT3McpToolName(toolName);
   return name !== null && Object.hasOwn(T3_MCP_TOOLS, name) ? name : null;

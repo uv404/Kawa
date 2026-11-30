@@ -36,6 +36,8 @@ Views, slots, agent tools, connectors, skills and workflows are listed in the ma
 
 The agent places a view in its thread with `plugin_show`, whose small result (plugin, view, and up to 4 KB of JSON `input`) is stored on the thread's tool call like `html_render`'s. The thread needs no new record and the websocket carries nothing new per message; clients turn the stored result into a row, and the view loads like any other placement. The input is capped because every stored tool result shares one metadata budget, so a view that needs more data loads it through its own server code.
 
+A plugin can also show calls of its own agent tools with one of its views (`toolCallDisplays`). Only its own: restyling MCP or built-in tools by name would need conflict rules between plugins. The default row is the fallback whenever the view is off, loading, missing or throws, so a broken display never hides what the agent did.
+
 ## Plugin server code runs in a worker thread
 
 Each plugin's server code runs in its own worker thread, not in the server's event loop. In the server, a loop in plugin code would freeze every thread and agent, cancel and time limits could not stop it, and reloading would leak modules. A child process per plugin was rejected because every plugin would start its own `node.exe`, which antivirus software on locked-down Windows machines handles badly. Ending a worker does not end processes the plugin started itself, so the plugin API offers a tracked `spawn`. Credentials and storage stay on the main side.

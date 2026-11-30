@@ -4,7 +4,7 @@ import { isPluginEnabledForProject, type EnvironmentId, type ProjectId } from "@
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { PuzzleIcon } from "lucide-react";
-import { Suspense, use, useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState, type ReactNode } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { keptPluginId, pluginEnvironment, usePlugins } from "~/state/plugins";
@@ -79,18 +79,26 @@ function LoadedPluginView(props: {
   fetchFile: PluginFetchFile;
   input: unknown;
   onRetry: () => void;
+  fallback: ReactNode | undefined;
 }) {
   const gt = useGT();
   const load = use(pluginViewLoad(props.pluginId, props.viewId, props.version, props.projectId));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks localStorage so a freeze is seen on the next start
   useEffect(markPluginViewsOpen, []);
-  if (!load.ok) return <PluginViewProblem error={load.error} onRetry={props.onRetry} />;
+  if (!load.ok) {
+    return props.fallback ?? <PluginViewProblem error={load.error} onRetry={props.onRetry} />;
+  }
   const View = load.View;
   return (
     <RenderErrorBoundary
       resetKeys={[props.version]}
       fallback={
-        <PluginViewProblem error={gt("The view stopped with an error.")} onRetry={props.onRetry} />
+        props.fallback ?? (
+          <PluginViewProblem
+            error={gt("The view stopped with an error.")}
+            onRetry={props.onRetry}
+          />
+        )
       }
     >
       <View call={props.call} fetchFile={props.fetchFile} input={props.input} />
@@ -107,6 +115,8 @@ export function PluginViewPanel(props: {
   /** False while the placement is mounted but not shown; push and timers pause. */
   shown: boolean;
   input?: unknown;
+  /** Shown instead of the view whenever it cannot show, as in a tool call's custom display. */
+  fallback?: ReactNode;
 }) {
   const gt = useGT();
   const [attempt, setAttempt] = useState(0);
@@ -138,22 +148,24 @@ export function PluginViewPanel(props: {
   const missingMcpServers = useMissingMcpServers(props.environmentId, plugin?.manifest?.mcpServers);
   const fetchFile = useStableCallback((url: string) => fetchPluginFile(pluginId, url));
   const waitingForCrashOffer = useAtomValue(pluginCrashOfferAtom);
-  if (waitingForCrashOffer) return null;
+  if (waitingForCrashOffer) return props.fallback ?? null;
   if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) {
-    return <PluginTurnedOff forProject={!plugin.disabled && !plugin.safeMode} />;
+    return props.fallback ?? <PluginTurnedOff forProject={!plugin.disabled && !plugin.safeMode} />;
   }
   if (unconnected.length > 0 || missingMcpServers.length > 0) {
     return (
-      <ConnectorsNeeded
-        environmentId={props.environmentId}
-        missing={unconnected}
-        missingMcpServers={missingMcpServers}
-      />
+      props.fallback ?? (
+        <ConnectorsNeeded
+          environmentId={props.environmentId}
+          missing={unconnected}
+          missingMcpServers={missingMcpServers}
+        />
+      )
     );
   }
   return (
     <div data-tonicode-plugin={pluginId} className="flex min-h-0 flex-1 flex-col overflow-auto">
-      {plugin?.draftThreadId !== undefined ? (
+      {plugin?.draftThreadId !== undefined && props.fallback === undefined ? (
         <div className="sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b bg-card px-3 py-1 text-muted-foreground text-xs">
           <span className="min-w-0 truncate">
             {gt("Draft · shows only in this thread", { $context: "draft plugin" })}
@@ -172,9 +184,11 @@ export function PluginViewPanel(props: {
       >
         <Suspense
           fallback={
-            <div className="flex flex-1 items-center justify-center">
-              <Spinner />
-            </div>
+            props.fallback ?? (
+              <div className="flex flex-1 items-center justify-center">
+                <Spinner />
+              </div>
+            )
           }
         >
           <LoadedPluginView
@@ -186,6 +200,7 @@ export function PluginViewPanel(props: {
             fetchFile={fetchFile}
             input={props.input}
             onRetry={() => setAttempt((value) => value + 1)}
+            fallback={props.fallback}
           />
         </Suspense>
       </PluginViewContext>

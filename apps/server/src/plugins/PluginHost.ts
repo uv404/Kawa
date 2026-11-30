@@ -1648,6 +1648,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
         } else if (target.field === "server") builtServer = built.success.file;
       }
       findings.push(...PluginCheck.agentToolFindings(pluginId, manifest.success.agentTools ?? []));
+      findings.push(...PluginCheck.toolCallDisplayFindings(manifest.success));
       const methods = requiredMethods(manifest.success);
       if (methods.length > 0 && server === undefined) {
         findings.push({

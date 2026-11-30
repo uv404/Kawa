@@ -2,10 +2,22 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   T3_MCP_TOOL_NAMES,
+  resolvePluginAgentTool,
   resolveT3McpSummaryAction,
   resolveT3McpToolDefinition,
   resolveT3McpToolPresentation,
 } from "./t3McpToolPresentation.ts";
+
+describe("resolvePluginAgentTool", () => {
+  it("finds the plugin and tool behind a plugin agent tool's MCP name", () => {
+    for (const name of ["mcp__t3-code__kanban-board__add_card", "t3-code.kanban-board__add_card"]) {
+      expect(resolvePluginAgentTool(name)).toEqual({ pluginId: "kanban-board", tool: "add_card" });
+    }
+    expect(resolvePluginAgentTool("mcp__t3-code__html_render")).toBeUndefined();
+    expect(resolvePluginAgentTool("mcp__other__kanban__add_card")).toBeUndefined();
+    expect(resolvePluginAgentTool(null)).toBeUndefined();
+  });
+});
 
 describe("resolveT3McpToolPresentation", () => {
   it("recognizes every T3 tool across provider prefixes and completion suffixes", () => {

@@ -661,6 +661,29 @@ describe("PluginHost", () => {
       ),
   );
 
+  it.live("the tool display fixture checks clean and builds its display views", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { pluginsDir } = yield* ServerConfig.ServerConfig;
+      const host = yield* PluginHost.PluginHost;
+      yield* fs.makeDirectory(pluginsDir, { recursive: true });
+      yield* fs.copy(
+        path.join(import.meta.dirname, "../../test/fixtures/plugins/tool-display"),
+        path.join(pluginsDir, "tool-display"),
+      );
+      expect((yield* host.check("tool-display")).findings).toEqual([]);
+      expect(yield* host.buildView("tool-display", "card-row")).toContain("Card added");
+      expect(
+        yield* host.callAgentTool({
+          pluginId: "tool-display",
+          tool: "add_card",
+          input: { title: "Ship it" },
+        }),
+      ).toEqual({ id: 1, title: "Ship it" });
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("a plugin turned off in saved settings starts off", () =>
     Effect.gen(function* () {
       yield* installFixture();

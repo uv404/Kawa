@@ -72,6 +72,14 @@ export const PluginAgentTool = Schema.Struct({
 });
 export type PluginAgentTool = typeof PluginAgentTool.Type;
 
+/** Renders the plugin's own agent tool's calls in chat with one of its views. */
+const PluginToolCallDisplay = Schema.Struct({
+  /** An `agentTools` name. */
+  tool: TrimmedNonEmptyString,
+  /** A `views` id; the view gets `input` = `{ input, output, status }` of the call. */
+  view: KebabCaseId,
+});
+
 export const PluginManifest = Schema.Struct({
   /** Must equal the plugin's folder name. */
   id: KebabCaseId,
@@ -89,6 +97,7 @@ export const PluginManifest = Schema.Struct({
   connectors: Schema.optionalKey(Schema.Array(KebabCaseId)),
   /** Names of servers in the shared MCP server list whose tools this plugin's server code calls. */
   mcpServers: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  toolCallDisplays: Schema.optionalKey(Schema.Array(PluginToolCallDisplay)),
   /**
    * Claude Code skills the plugin needs: its own, shipped in `skills/<name>/SKILL.md` and named
    * `<id>-…`, or a connector's as `connector-<id>`. The Plugins tab offers to install a missing one.

@@ -26,6 +26,7 @@ import {
   turnItemNeedsDetailFetch,
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { claudeSkillInvocation } from "@t3tools/shared/toolActivity";
+import { resolvePluginAgentTool } from "@t3tools/shared/t3McpToolPresentation";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -50,6 +51,9 @@ import { Button, InlineButton } from "../ui/button";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
 import { useThreadShell } from "../../state/entities";
+import { usePlugins } from "../../state/plugins";
+import { PluginViewPanel } from "../plugins/PluginViewPanel";
+import { pluginToolCallDisplay } from "../plugins/pluginToolCallDisplay";
 import {
   threadReadTargetId,
   threadReadTargetTitle,
@@ -239,6 +243,9 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
   const item = props.workEntry.projectedItem?.item;
   const childThreadId =
     item?.type === "notification" ? notificationChildThreadId(item.source) : undefined;
+  if (item?.type === "dynamic_tool" && resolvePluginAgentTool(item.toolName) !== undefined) {
+    return <PluginToolCallRow {...props} item={item} />;
+  }
   if (item?.type !== "notification" || childThreadId === undefined) {
     return <WorkEntryLogRow {...props} />;
   }
@@ -255,6 +262,37 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
     />
   );
 });
+
+/** A plugin's own agent tool call, in the view its plugin declared; the default row if it cannot show. */
+function PluginToolCallRow(
+  props: WorkEntryRowProps & {
+    item: Extract<
+      NonNullable<TimelineWorkEntry["projectedItem"]>["item"],
+      { type: "dynamic_tool" }
+    >;
+  },
+) {
+  const { item, ...rowProps } = props;
+  const ctx = use(TimelineRowCtx);
+  const thread = useThreadShell(ctx.threadRef);
+  const plugins = usePlugins(ctx.activeThreadEnvironmentId);
+  const display = pluginToolCallDisplay(plugins, item.toolName, ctx.threadRef?.threadId);
+  const defaultRow = <WorkEntryLogRow {...rowProps} />;
+  if (display === undefined) return defaultRow;
+  return (
+    <div className="min-w-0 px-1">
+      <PluginViewPanel
+        environmentId={ctx.activeThreadEnvironmentId}
+        pluginId={display.pluginId}
+        viewId={display.viewId}
+        projectId={thread?.projectId}
+        input={{ input: item.input, output: item.output, status: item.status }}
+        shown
+        fallback={defaultRow}
+      />
+    </div>
+  );
+}
 
 export function ViewedImagesTimelineRow({
   row,

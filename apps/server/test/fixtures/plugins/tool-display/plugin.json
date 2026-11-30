@@ -1,0 +1,39 @@
+{
+  "id": "tool-display",
+  "name": "Tool display",
+  "description": "Shows its own agent tool's calls as a card, and one display that crashes.",
+  "version": "1.0.0",
+  "server": "server/index.ts",
+  "agentTools": [
+    {
+      "name": "add_card",
+      "description": "Adds a card to the board.",
+      "input": {
+        "type": "object",
+        "properties": { "title": { "type": "string" } },
+        "required": ["title"]
+      }
+    },
+    { "name": "break_card", "description": "Has a display that always throws." }
+  ],
+  "views": [
+    {
+      "id": "card-row",
+      "title": "Card",
+      "icon": "square",
+      "entry": "views/CardRow.tsx",
+      "placements": ["chat"]
+    },
+    {
+      "id": "broken-row",
+      "title": "Broken",
+      "icon": "square",
+      "entry": "views/BrokenRow.tsx",
+      "placements": ["chat"]
+    }
+  ],
+  "toolCallDisplays": [
+    { "tool": "add_card", "view": "card-row" },
+    { "tool": "break_card", "view": "broken-row" }
+  ]
+}

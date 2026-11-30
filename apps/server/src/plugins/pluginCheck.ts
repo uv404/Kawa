@@ -152,6 +152,34 @@ const TOOL_NAME_MAX_LENGTH = 64;
 const TOOL_DESCRIPTION_WARN_LENGTH = 200;
 const TOOL_INPUT_WARN_LENGTH = 1_000;
 
+/** Displays for tools or views the plugin does not have; v1 restyles only its own agent tools. */
+export function toolCallDisplayFindings(manifest: {
+  readonly agentTools?: ReadonlyArray<{ readonly name: string }>;
+  readonly views?: ReadonlyArray<{ readonly id: string }>;
+  readonly toolCallDisplays?: ReadonlyArray<{ readonly tool: string; readonly view: string }>;
+}): ReadonlyArray<PluginCheckFinding> {
+  return (manifest.toolCallDisplays ?? []).flatMap((display, index) => [
+    ...(manifest.agentTools?.some((tool) => tool.name === display.tool)
+      ? []
+      : [
+          {
+            level: "error" as const,
+            where: `toolCallDisplays[${index}].tool`,
+            message: `"${display.tool}" is not in "agentTools"; a plugin can only restyle its own tools.`,
+          },
+        ]),
+    ...(manifest.views?.some((view) => view.id === display.view)
+      ? []
+      : [
+          {
+            level: "error" as const,
+            where: `toolCallDisplays[${index}].view`,
+            message: `"${display.view}" is not in "views".`,
+          },
+        ]),
+  ]);
+}
+
 /** Agent tools whose names will not fit, or whose text would bloat every thread's context. */
 export function agentToolFindings(
   pluginId: string,

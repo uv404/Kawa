@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentToolFindings, folderFindings, formatFindings } from "./pluginCheck.ts";
+import {
+  agentToolFindings,
+  folderFindings,
+  formatFindings,
+  toolCallDisplayFindings,
+} from "./pluginCheck.ts";
 
 const MB = 1024 * 1024;
 const check = (overrides: Partial<Parameters<typeof folderFindings>[0]> = {}) =>
@@ -96,5 +101,26 @@ describe("agentToolFindings", () => {
       ["warning", "agentTools[0].description"],
       ["warning", "agentTools[0].input"],
     ]);
+  });
+});
+
+describe("toolCallDisplayFindings", () => {
+  it("accepts displays of the plugin's own tools and views only", () => {
+    const manifest = {
+      agentTools: [{ name: "add_card" }],
+      views: [{ id: "card-row" }],
+    };
+    expect(
+      toolCallDisplayFindings({
+        ...manifest,
+        toolCallDisplays: [{ tool: "add_card", view: "card-row" }],
+      }),
+    ).toEqual([]);
+    expect(
+      toolCallDisplayFindings({
+        ...manifest,
+        toolCallDisplays: [{ tool: "Bash", view: "missing" }],
+      }).map((finding) => finding.where),
+    ).toEqual(["toolCallDisplays[0].tool", "toolCallDisplays[0].view"]);
   });
 });
