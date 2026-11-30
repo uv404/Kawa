@@ -1498,7 +1498,8 @@ export const layerPluginAgentTools = Layer.effectDiscard(
     const server = yield* McpServer.McpServer;
     const host = yield* PluginHost.PluginHost;
     const services = yield* Effect.context<PluginHost.PluginHost>();
-    let active = new Map<string, string>();
+    let active: ReadonlyMap<string, ReadonlyArray<PluginAgentTools.AgentToolEntry>> = new Map();
+    let registered = new Map<string, string>();
     const notifyProgress = (progressToken: string | number, progress: number, message: string) =>
       server.notifications["notifications/progress"]({ progressToken, progress, message }).pipe(
         Effect.ignore,
@@ -1506,33 +1507,35 @@ export const layerPluginAgentTools = Layer.effectDiscard(
     const sync = Effect.fn("McpHttpServer.syncPluginAgentTools")(function* (
       plugins: ReadonlyArray<PluginInfo>,
     ) {
-      const tools = PluginAgentTools.activeAgentTools(plugins);
-      const next = new Map(
-        [...tools].map(([name, { pluginId, tool }]) => [name, JSON.stringify([pluginId, tool])]),
-      );
-      const removed = [...active.keys()].some((name) => !next.has(name));
-      const changed = [...next.keys()].filter((name) => active.get(name) !== next.get(name));
-      active = next;
+      active = PluginAgentTools.activeAgentTools(plugins);
+      const next = new Map([...active].map(([name, entries]) => [name, JSON.stringify(entries)]));
+      const removed = [...registered.keys()].some((name) => !next.has(name));
+      const changed = [...next.keys()].filter((name) => registered.get(name) !== next.get(name));
+      registered = next;
       for (const name of changed) {
-        const entry = tools.get(name);
-        if (entry === undefined) continue;
+        const entries = active.get(name);
+        // The kept plugin's text when there is one: every thread but the draft's sees that tool.
+        const shown = PluginAgentTools.entryForThread(entries, undefined) ?? entries?.[0];
+        if (shown === undefined) continue;
         yield* server.addTool({
           tool: new McpSchema.Tool({
             name,
-            description: entry.tool.description,
-            inputSchema: { ...PLUGIN_TOOL_EMPTY_INPUT, ...entry.tool.input, type: "object" },
+            description: shown.tool.description,
+            inputSchema: { ...PLUGIN_TOOL_EMPTY_INPUT, ...shown.tool.input, type: "object" },
           }),
           annotations: Context.make(
             McpSchema.EnabledWhen,
-            () => active.has(name) && McpInvocationContext.hiddenFromOutsideClients(),
+            () =>
+              McpInvocationContext.hiddenFromOutsideClients() &&
+              PluginAgentTools.entryForThread(
+                active.get(name),
+                PluginAgentTools.callerThreadId(),
+              ) !== undefined,
           ),
           handle: (payload) =>
-            PluginAgentTools.callAgentTool(
-              entry.pluginId,
-              entry.tool.name,
-              payload,
-              notifyProgress,
-            ).pipe(Effect.provide(services)),
+            PluginAgentTools.callAgentTool(() => active.get(name), payload, notifyProgress).pipe(
+              Effect.provide(services),
+            ),
         });
       }
       if (removed && changed.length === 0) {

@@ -21,9 +21,12 @@ const primaryPluginCatalogAtom = Atom.make((get) => {
   const environmentId = get(primaryEnvironmentIdAtom);
   if (environmentId === null) return null;
   const result = get(pluginEnvironment.list({ environmentId, input: {} }));
+  const plugins = AsyncResult.getOrElse(result, () => (AsyncResult.isFailure(result) ? [] : null));
   return {
     environmentId,
-    plugins: AsyncResult.getOrElse(result, () => (AsyncResult.isFailure(result) ? [] : null)),
+    // Pages are not tied to a thread, so drafts never show there.
+    plugins:
+      plugins === null ? null : plugins.filter((plugin) => plugin.draftThreadId === undefined),
   };
 });
 

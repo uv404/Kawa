@@ -120,6 +120,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.pluginsSetEnabled]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsSetProjectEnabled]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsDelete]: AuthTerminalOperateScope,
+  // Keep makes a draft run outside its thread; discard deletes its folder.
+  [WS_METHODS.pluginsKeepDraft]: AuthTerminalOperateScope,
+  [WS_METHODS.pluginsDiscardDraft]: AuthTerminalOperateScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 

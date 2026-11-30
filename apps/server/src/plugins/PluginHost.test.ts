@@ -119,10 +119,14 @@ describe("PluginHost", () => {
 
         expect(plugins.map((plugin) => plugin.id)).toEqual([
           "bad-version",
+          "draft@thread-1",
           "folder-name",
           "hello",
           "no-manifest",
         ]);
+        expect(plugins.find((plugin) => plugin.id === "draft@thread-1")?.draftThreadId).toBe(
+          "thread-1",
+        );
         const errorOf = (id: string) => plugins.find((plugin) => plugin.id === id)?.error;
         expect(errorOf("bad-version")).toContain('at ["version"]');
         expect(errorOf("folder-name")).toContain(
@@ -278,7 +282,13 @@ describe("PluginHost", () => {
     expect(PluginHost.pluginIdOfWatchPath("hello/views/Greeting.tsx")).toBe("hello");
     expect(PluginHost.pluginIdOfWatchPath("hello\\views\\Greeting.tsx")).toBe("hello");
     expect(PluginHost.pluginIdOfWatchPath("hello/node_modules/react/index.js")).toBeUndefined();
-    expect(PluginHost.pluginIdOfWatchPath(".drafts/thread-1/draft/plugin.json")).toBeUndefined();
+    expect(PluginHost.pluginIdOfWatchPath(".drafts/thread-1/draft/plugin.json")).toBe(
+      "draft@thread-1",
+    );
+    expect(PluginHost.pluginIdOfWatchPath(".drafts/thread-1")).toBeNull();
+    expect(PluginHost.pluginIdOfWatchPath(".drafts/a:b/draft/plugin.json")).toBeUndefined();
+    expect(PluginHost.pluginIdOfWatchPath(".drafts/t/draft/node_modules/x.js")).toBeUndefined();
+    expect(PluginHost.pluginIdOfWatchPath(".git/HEAD")).toBeUndefined();
   });
 
   it.live("reloads an edited plugin: a build error shows as failed and fixing it recovers", () =>
@@ -773,6 +783,74 @@ describe("PluginHost", () => {
         ["error", "server"],
       ]);
       expect(findings[1]?.message).toContain('"missing" is declared in plugin.json');
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("a draft copy of a kept plugin runs apart from it until Keep or Discard", () =>
+    Effect.gen(function* () {
+      yield* installStoragePlugin("notes");
+      const host = yield* PluginHost.PluginHost;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { pluginsDir } = yield* ServerConfig.ServerConfig;
+      const scopes = { projectId: "project-1", threadId: "thread-1" };
+      yield* host.call({ pluginId: "notes", method: "write", input: { ...scopes, text: "kept" } });
+
+      const draft = yield* host.createDraft("thread-1", "notes");
+      expect(draft).toEqual({
+        pluginId: "notes@thread-1",
+        folder: path.join(pluginsDir, ".drafts", "thread-1", "notes"),
+      });
+      expect(yield* fs.exists(path.join(draft.folder, "plugin.json"))).toBe(true);
+      expect((yield* host.check(draft.pluginId)).findings).toEqual([]);
+
+      // Acceptance (#49): a draft copy cannot change the kept plugin's storage.
+      yield* host.call({
+        pluginId: draft.pluginId,
+        method: "write",
+        input: { ...scopes, text: "draft" },
+      });
+      expect(yield* host.call({ pluginId: "notes", method: "read", input: scopes })).toMatchObject({
+        plugin: "plugin kept",
+        thread: "thread kept",
+      });
+
+      expect((yield* host.keepDraft({ pluginId: draft.pluginId }).pipe(Effect.flip)).reason).toBe(
+        "already-exists",
+      );
+      expect(yield* host.keepDraft({ pluginId: draft.pluginId, overwrite: true })).toEqual({
+        pluginId: "notes",
+      });
+      expect(yield* fs.exists(path.join(pluginsDir, ".drafts", "thread-1"))).toBe(false);
+      const plugins = yield* host.list();
+      expect(plugins.map((plugin) => plugin.id)).toEqual(["notes"]);
+      // Kept plugin storage survives Keep; the draft's scratch storage went with it.
+      expect(yield* host.call({ pluginId: "notes", method: "read", input: scopes })).toMatchObject({
+        plugin: "plugin kept",
+      });
+
+      // MCP-started threads have ids like `mcp:<uuid>`; `:` is written `~` on disk.
+      const mcp = yield* host.createDraft("mcp:abc", "board");
+      expect(mcp.pluginId).toBe("board@mcp~abc");
+      expect(mcp.folder).toBe(path.join(pluginsDir, ".drafts", "mcp~abc", "board"));
+      expect((yield* host.list()).find((plugin) => plugin.id === mcp.pluginId)?.draftThreadId).toBe(
+        "mcp:abc",
+      );
+      yield* host.removeThreadDrafts("mcp:abc");
+      expect(yield* fs.exists(path.join(pluginsDir, ".drafts", "mcp~abc"))).toBe(false);
+
+      const fresh = yield* host.createDraft("thread-2", "board");
+      expect(yield* fs.readDirectory(fresh.folder)).toEqual([]);
+      yield* host.createDraft("thread-2", "other");
+      yield* host.discardDraft("board@thread-2");
+      expect(yield* fs.exists(fresh.folder)).toBe(false);
+      yield* host.removeThreadDrafts("thread-2");
+      expect(yield* fs.exists(path.join(pluginsDir, ".drafts", "thread-2"))).toBe(false);
+
+      for (const key of ["notes", "../x@thread-1", "notes@../..", "notes@a:b"]) {
+        expect((yield* host.discardDraft(key).pipe(Effect.flip)).reason).toBe("not-found");
+      }
+      expect((yield* host.createDraft("a/b", "notes").pipe(Effect.flip)).reason).toBe("not-found");
     }).pipe(Effect.provide(layerTest)),
   );
 });

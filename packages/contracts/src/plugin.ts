@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export const PLUGIN_MANIFEST_FILE_NAME = "plugin.json";
 
@@ -24,8 +24,15 @@ export const PLUGIN_PREVIEW_PATH = "/plugin-preview";
 
 const PreviewDimension = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2048 }));
 
+/** A plugin id, or a draft's key `<id>@<threadId>` (see `draftPluginKey`). */
+const PluginKey = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*(?:@[A-Za-z0-9_~-]+)?$/, {
+    message: 'Expected a plugin id such as "quota-meter", or a draft\'s pluginId from plugin_draft',
+  }),
+);
+
 export const PluginPreviewInput = Schema.Struct({
-  pluginId: KebabCaseId,
+  pluginId: PluginKey,
   viewId: KebabCaseId,
   placement: PluginViewPlacement,
   width: PreviewDimension,
@@ -111,7 +118,10 @@ export type PluginInstallRecord = typeof PluginInstallRecord.Type;
  * failed. `revision` changes whenever the plugin's source does, so clients reload its views.
  */
 export const PluginInfo = Schema.Struct({
+  /** The plugin id, or for a draft its key `<id>@<threadId>` (see `draftPluginKey`). */
   id: Schema.String,
+  /** Set on a draft: the thread that owns it, the only one its views and agent tools show in. */
+  draftThreadId: Schema.optionalKey(ThreadId),
   revision: Schema.String,
   manifest: Schema.optional(PluginManifest),
   error: Schema.optional(Schema.String),
@@ -120,6 +130,41 @@ export const PluginInfo = Schema.Struct({
   disabledIn: Schema.optionalKey(Schema.Array(ProjectId)),
 });
 export type PluginInfo = typeof PluginInfo.Type;
+
+/**
+ * A draft lives in `plugins/.drafts/<thread>/<id>/` and is addressed as `<id>@<thread>`, so a draft
+ * copy of a kept plugin never shares the kept plugin's id, worker, build cache or storage. `<thread>`
+ * is the thread id with `:` (as in `mcp:…` ids) written `~`, which Windows folder names allow.
+ */
+export const draftPluginKey = (pluginId: string, threadId: string) =>
+  `${pluginId}@${threadId.replaceAll(":", "~")}`;
+
+export function parseDraftPluginKey(
+  key: string,
+): { readonly pluginId: string; readonly threadId: string } | undefined {
+  const at = key.indexOf("@");
+  return at === -1
+    ? undefined
+    : { pluginId: key.slice(0, at), threadId: key.slice(at + 1).replaceAll("~", ":") };
+}
+
+/** Kept plugins show everywhere; a draft only in the thread that owns it. */
+export function isPluginVisibleInThread(
+  plugin: Pick<PluginInfo, "draftThreadId">,
+  threadId: string | null | undefined,
+): boolean {
+  return plugin.draftThreadId === undefined || plugin.draftThreadId === threadId;
+}
+
+export const PluginDraftInput = Schema.Struct({ pluginId: Schema.String });
+export type PluginDraftInput = typeof PluginDraftInput.Type;
+
+export const PluginKeepDraftInput = Schema.Struct({
+  pluginId: Schema.String,
+  /** Replace a kept plugin with the same id; without it, Keep refuses with `already-exists`. */
+  overwrite: Schema.optionalKey(Schema.Boolean),
+});
+export type PluginKeepDraftInput = typeof PluginKeepDraftInput.Type;
 
 export function isPluginEnabledForProject(
   plugin: Pick<PluginInfo, "disabled" | "disabledIn">,
@@ -174,6 +219,7 @@ export const PluginErrorReason = Schema.Literals([
   "server-failed",
   "timeout",
   "invalid-input",
+  "already-exists",
 ]);
 export type PluginErrorReason = typeof PluginErrorReason.Type;
 
@@ -195,6 +241,7 @@ export class PluginError extends Schema.TaggedError<PluginError>()("PluginError"
       "server-failed": "Plugin server code failed",
       timeout: "Plugin server code did not answer in time and was stopped",
       "invalid-input": "Invalid input",
+      "already-exists": "A kept plugin with this id already exists",
     }[this.reason];
     return `${this.pluginId}: ${summary}${this.detail ? `: ${this.detail}` : ""}`;
   }

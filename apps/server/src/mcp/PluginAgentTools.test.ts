@@ -9,7 +9,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import * as PluginHost from "../plugins/PluginHost.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
-import { activeAgentTools } from "./PluginAgentTools.ts";
+import { activeAgentTools, entryForThread } from "./PluginAgentTools.ts";
 
 const plugin = (id: string, extra: Partial<PluginInfo> = {}): PluginInfo => ({
   id,
@@ -33,7 +33,20 @@ describe("activeAgentTools", () => {
       { id: "no-manifest", revision: "1", error: "plugin.json is missing" },
     ]);
     expect([...tools.keys()]).toEqual(["kanban__add_card", "broken__add_card"]);
-    expect(tools.get("kanban__add_card")?.pluginId).toBe("kanban");
+    expect(tools.get("kanban__add_card")?.[0]?.pluginId).toBe("kanban");
+  });
+
+  it("gives a draft's tool to its own thread and the kept plugin's to every other", () => {
+    const draft = plugin("kanban", {
+      id: "kanban@thread-1",
+      draftThreadId: ThreadId.make("thread-1"),
+    });
+    const tools = activeAgentTools([plugin("kanban"), draft]);
+    const entries = tools.get("kanban__add_card");
+    expect(entryForThread(entries, "thread-1")?.pluginId).toBe("kanban@thread-1");
+    expect(entryForThread(entries, "thread-2")?.pluginId).toBe("kanban");
+    const onlyDraft = activeAgentTools([draft]).get("kanban__add_card");
+    expect(entryForThread(onlyDraft, "thread-2")).toBeUndefined();
   });
 });
 

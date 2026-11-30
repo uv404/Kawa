@@ -38,7 +38,7 @@ One raw recursive `fs.watch` on the plugins folder only marks plugins dirty. Aft
 
 ## Draft state is the folder's location
 
-A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the folder. A flag in `plugin.json` or a database row could disagree with the folder after a crash or a manual copy, and would leak thread ids into exports. Editing a kept plugin works on a draft copy, which reads the plugin's storage but writes to a scratch layer.
+A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the folder. A flag in `plugin.json` or a database row could disagree with the folder after a crash or a manual copy, and would leak thread ids into exports. Everything else addresses a draft as `<id>@<threadId>`, so a draft copy of a kept plugin gets its own worker, build cache and storage while the kept one keeps running. The copy starts with empty storage rather than reading the kept plugin's; it can never change the kept plugin's data, and its storage is dropped on Keep or Discard. MCP tool names cannot hold that key, so a draft's agent tools share the kept plugin's names and resolve to the draft only in its own thread.
 
 ## On/off and origin live in server settings, not the folder
 

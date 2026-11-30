@@ -1,4 +1,8 @@
-import { isPluginEnabledForProject, OrchestratorMcpFailure } from "@t3tools/contracts";
+import {
+  isPluginEnabledForProject,
+  isPluginVisibleInThread,
+  OrchestratorMcpFailure,
+} from "@t3tools/contracts";
 import { PLUGIN_SHOW_MAX_INPUT_BYTES } from "@t3tools/shared/toolOutput";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -31,6 +35,9 @@ export const layer = McpToolAccess.toLayer(PluginShowToolkit, {
           : yield* (yield* Orchestrator.OrchestratorV2)
               .getThreadShell(scope.thread.threadId)
               .pipe(Effect.orElseSucceed(() => null));
+      if (!isPluginVisibleInThread(plugin, scope.thread?.threadId)) {
+        return yield* invalid(`Plugin "${pluginId}" is another thread's draft.`);
+      }
       if (!isPluginEnabledForProject(plugin, thread?.projectId)) {
         return yield* invalid(`Plugin "${pluginId}" is turned off for this project.`);
       }

@@ -15,6 +15,14 @@ const failure = (error: PluginError) =>
   });
 
 export const layer = McpToolAccess.toLayer(PluginToolkit, {
+  plugin_draft: McpToolAccess.actsAsCaller(({ pluginId }) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const { thread } = yield* McpInvocationContext.requireThreadScope(scope, "plugin_draft");
+      const host = yield* PluginHost.PluginHost;
+      return yield* host.createDraft(thread.threadId, pluginId).pipe(Effect.mapError(failure));
+    }),
+  ),
   plugin_check: McpToolAccess.reads(({ pluginId }) =>
     Effect.gen(function* () {
       const host = yield* PluginHost.PluginHost;

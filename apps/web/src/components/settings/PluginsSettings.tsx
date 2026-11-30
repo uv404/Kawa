@@ -1,18 +1,21 @@
 import { useAtomValue } from "@effect/atom-react";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isPluginEnabledForProject,
+  parseDraftPluginKey,
   type EnvironmentId,
   type PluginInfo,
   type ProjectId,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
+import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { formatBytes } from "../../lib/formatBytes";
-import { useProjects } from "../../state/entities";
+import { useProjects, useThreadShell } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { pluginEnvironment } from "../../state/plugins";
@@ -60,43 +63,151 @@ function PluginsSection({
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const result = useAtomValue(pluginEnvironment.list({ environmentId, input: {} }));
-  const plugins = AsyncResult.getOrElse(result, () => null);
+  const all = AsyncResult.getOrElse(result, () => null);
+  const plugins = all?.filter((plugin) => plugin.draftThreadId === undefined) ?? null;
+  const drafts = all?.filter((plugin) => plugin.draftThreadId !== undefined) ?? [];
   const projects = useProjects().filter((project) => project.environmentId === environmentId);
   // Walks every plugin folder, so it runs when this page opens rather than on each reload.
   const diskUse = useEnvironmentQuery(pluginEnvironment.diskUse({ environmentId, input: {} }));
   return (
-    <SettingsSection
-      {...searchableSetting("plugins")}
-      description={gt("Saving a plugin's files reloads it here and in open views.")}
-    >
-      {plugins === null && AsyncResult.isFailure(result) ? (
-        <SettingsRow title={gt("Could not load plugins")} />
-      ) : plugins === null ? (
-        <div className="grid gap-3 px-4 py-3">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-8 w-full" />
-        </div>
-      ) : plugins.length === 0 ? (
-        <SettingsRow
-          title={gt("No plugins yet")}
-          description={gt("Plugins the agent builds and you keep show up here.")}
-        />
-      ) : (
-        plugins.map((plugin) => {
-          const bytes = diskUse.data?.[plugin.id];
-          return (
-            <PluginRow
-              key={plugin.id}
+    <>
+      <SettingsSection
+        {...searchableSetting("plugins")}
+        description={gt("Saving a plugin's files reloads it here and in open views.")}
+      >
+        {plugins === null && AsyncResult.isFailure(result) ? (
+          <SettingsRow title={gt("Could not load plugins")} />
+        ) : plugins === null ? (
+          <div className="grid gap-3 px-4 py-3">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-8 w-full" />
+          </div>
+        ) : plugins.length === 0 ? (
+          <SettingsRow
+            title={gt("No plugins yet")}
+            description={gt("Plugins the agent builds and you keep show up here.")}
+          />
+        ) : (
+          plugins.map((plugin) => {
+            const bytes = diskUse.data?.[plugin.id];
+            return (
+              <PluginRow
+                key={plugin.id}
+                environmentId={environmentId}
+                plugin={plugin}
+                projects={projects}
+                projectId={projectId}
+                size={
+                  bytes !== undefined ? formatBytes(bytes) : diskUse.error === null ? "…" : null
+                }
+              />
+            );
+          })
+        )}
+      </SettingsSection>
+      {drafts.length > 0 ? (
+        <SettingsSection
+          title={gt("Drafts")}
+          description={gt(
+            "A draft shows only in the thread that made it. Keep it to use it everywhere.",
+          )}
+        >
+          {drafts.map((draft) => (
+            <DraftRow
+              key={draft.id}
               environmentId={environmentId}
-              plugin={plugin}
-              projects={projects}
-              projectId={projectId}
-              size={bytes !== undefined ? formatBytes(bytes) : diskUse.error === null ? "…" : null}
+              draft={draft}
+              replaces={(() => {
+                const kept = plugins?.find((plugin) => plugin.id === draftId(draft));
+                return kept && (kept.manifest?.name ?? kept.id);
+              })()}
             />
-          );
-        })
-      )}
-    </SettingsSection>
+          ))}
+        </SettingsSection>
+      ) : null}
+    </>
+  );
+}
+
+const draftId = (draft: PluginInfo) => parseDraftPluginKey(draft.id)?.pluginId ?? draft.id;
+
+function DraftRow({
+  environmentId,
+  draft,
+  replaces,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly draft: PluginInfo;
+  /** The name of the kept plugin with the same id, which keeping the draft replaces. */
+  readonly replaces: string | undefined;
+}) {
+  const gt = useGT();
+  const name = draft.manifest?.name ?? draftId(draft);
+  const threadId = draft.draftThreadId!;
+  const thread = useThreadShell(scopeThreadRef(environmentId, threadId));
+  const canManage = useAtomValue(pluginEnvironment.keepDraft.permissionAtom(environmentId));
+  const keep = useAtomCommand(pluginEnvironment.keepDraft, { label: "keep draft plugin" });
+  const discard = useAtomCommand(pluginEnvironment.discardDraft, {
+    label: "discard draft plugin",
+  });
+  const [busy, setBusy] = useState(false);
+  const confirm = async (message: string, destructive: boolean) =>
+    (await requestConfirmDialog(message, destructive ? { variant: "destructive" } : {})) ??
+    window.confirm(message);
+  const keepDraft = async () => {
+    if (
+      replaces !== undefined &&
+      !(await confirm(
+        gt("Replace the kept {name} with this draft? Its data stays.", { name: replaces }),
+        true,
+      ))
+    ) {
+      return;
+    }
+    setBusy(true);
+    await keep({ environmentId, input: { pluginId: draft.id, overwrite: replaces !== undefined } });
+    setBusy(false);
+  };
+  const discardDraft = async () => {
+    if (!(await confirm(gt("Discard the draft {name}? Its files are deleted.", { name }), true))) {
+      return;
+    }
+    setBusy(true);
+    await discard({ environmentId, input: { pluginId: draft.id } });
+    setBusy(false);
+  };
+  return (
+    <SettingsRow
+      data-plugin-id={draft.id}
+      title={name}
+      description={
+        draft.error !== undefined ? (
+          <span className="whitespace-pre-wrap break-words font-mono text-destructive-foreground">
+            {draft.error}
+          </span>
+        ) : (
+          <Link
+            to="/$environmentId/$threadId"
+            params={{ environmentId, threadId }}
+            className="underline-offset-2 hover:underline"
+          >
+            {thread?.title ?? gt("Open its thread")}
+          </Link>
+        )
+      }
+      control={
+        canManage ? (
+          <span className="flex items-center gap-2">
+            <Button size="xs" variant="ghost" disabled={busy} onClick={() => void discardDraft()}>
+              {gt("Discard", { $context: "draft plugin" })}
+            </Button>
+            <Button size="xs" variant="outline" disabled={busy} onClick={() => void keepDraft()}>
+              {gt("Keep", { $context: "draft plugin" })}
+            </Button>
+          </span>
+        ) : undefined
+      }
+    />
   );
 }
 

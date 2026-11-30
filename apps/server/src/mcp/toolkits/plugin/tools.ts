@@ -17,7 +17,22 @@ const shared = {
   ],
 };
 
-const PluginId = Schema.String.annotate({ description: "The plugin's folder name." });
+const PluginId = Schema.String.annotate({
+  description: "The plugin's folder name, or the pluginId plugin_draft returned.",
+});
+
+// Writes only a folder this thread owns, so it acts as the caller like its other tools.
+const PluginDraftTool = Tool.make("plugin_draft", {
+  ...shared,
+  description:
+    "Start or reopen this thread's draft of a Tonicode plugin. Returns the folder to write it in (a copy of the kept plugin with this id, if any) and the pluginId to pass to the other plugin tools. A draft shows only in this thread until the user keeps it.",
+  parameters: Schema.Struct({
+    pluginId: Schema.String.annotate({ description: 'Kebab-case id, such as "team-board".' }),
+  }),
+  success: Schema.Struct({ pluginId: Schema.String, folder: Schema.String }),
+})
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const PluginCheckTool = Tool.make("plugin_check", {
   ...shared,
@@ -86,6 +101,7 @@ const PluginPreviewTool = Tool.make("plugin_preview", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 export const PluginToolkit = Toolkit.make(
+  PluginDraftTool,
   PluginCheckTool,
   PluginReloadTool,
   PluginCallTool,
