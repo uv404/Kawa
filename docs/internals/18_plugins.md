@@ -16,9 +16,17 @@ A view shares the host's React through `globalThis.__tonicodePluginRuntime`, so 
 
 An error boundary catches thrown errors, not hangs: a view with an infinite loop freezes the window. Safe mode and crash detection on the next start are the way out, and the agent's text-only check loop is meant to catch problems before the user sees them.
 
+## The text preview renders in the server browser
+
+`plugin_preview` loads the built web client at an isolated origin in the server's headless browser. The page gets a binding for the selected plugin's view calls, so it can run the plugin's real server methods without an environment session. The preview reuses the app's view loader and styles, and the thread stores the screenshot separately from the model's text report.
+
 ## A plugin declares what it adds in `plugin.json`
 
 Views, slots, agent tools, connectors, skills and workflows are listed in the manifest and implemented in code under the same names. The Plugins tab, safe mode, the Pin menu and the agent's tool list all need to know what a plugin adds without running it, and `plugin_check` can then report a declaration without a handler (or the reverse) as text.
+
+## A view in chat is a tool call
+
+The agent places a view in its thread with `plugin_show`, whose small result (plugin, view, and up to 4 KB of JSON `input`) is stored on the thread's tool call like `html_render`'s. The thread needs no new record and the websocket carries nothing new per message; clients turn the stored result into a row, and the view loads like any other placement. The input is capped because every stored tool result shares one metadata budget, so a view that needs more data loads it through its own server code.
 
 ## Plugin server code runs in a worker thread
 
@@ -39,6 +47,10 @@ Per-machine plugin records (on/off, whether it came from the marketplace) are on
 ## Plugin storage has its own database
 
 Key-value storage is in `plugin-storage.sqlite`, not `statev2.sqlite`. Upstream migrates the main database often, so a fork migration there would conflict on merges, and a runaway plugin must not bloat or lock the database the app depends on.
+
+Storage calls run on the main side, keyed by the worker's own plugin id, so a plugin cannot name another plugin's data. File folders for project and thread scopes are named by a hash of the id: thread ids can hold `:` and differ only by case, which Windows folders cannot keep apart.
+
+Data lives as long as what owns it. Deleting a thread or project deletes every plugin's data for it; deleting a plugin deletes all of its data. Installing over a plugin keeps its data, because storage is keyed by id, not by folder.
 
 ## Live data reaches only views that are showing
 

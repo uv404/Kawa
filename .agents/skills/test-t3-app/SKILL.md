@@ -12,10 +12,11 @@ automation system. For native mobile testing, use
 
 ## Start the app
 
-Reuse this task's healthy dev server. Otherwise run `vp run dev` from the
-repository root and retain its terminal session. Use the worktree's ignored
-`.t3` state and read the actual ports and pairing URL from the dev-runner output.
-Never run against `~/.t3/userdata` or set `VITE_HTTP_URL` or `VITE_WS_URL`.
+Reuse this task's isolated dev server. Otherwise run
+`vp run dev --no-seed --home-dir .t3` from the repository root and retain its
+terminal session. The same command works in Windows PowerShell. Read the actual
+ports and pairing URL from the dev-runner output. Never use live user data or
+set `VITE_HTTP_URL` or `VITE_WS_URL`.
 
 Test with meaningful project and thread data. Read
 [references/sqlite-fixtures.md](references/sqlite-fixtures.md) only when
@@ -42,18 +43,35 @@ unavailable simply because no tab exists yet; opening a tab needs no user action
 Stop verification and explain the blocker only if the tools are absent or
 `preview_open` reports unavailable or fails.
 
-Navigate to the complete startup pairing URL once with
-`preview_navigate`, then use `preview_snapshot` and T3's interaction tools.
-If the token was consumed or expired, run `node apps/server/src/bin.ts pair`
-for a fresh one. Keep using the same tab.
+Navigate to the complete startup pairing URL once with `preview_navigate`.
+If the token was consumed or expired, run
+`node apps/server/src/bin.ts pair --base-dir .t3` for a fresh one. Keep using
+the same tab.
+
+## Verify from text
+
+1. Call `preview_snapshot` with `includeImage: false` and `checkLayout: true`.
+   Read `accessibilityTree` for labels, roles, and states, and `layoutWarnings`
+   for possible overflow, overlapping content, and clipped text. An empty list
+   means the check found no warnings. An absent field means the check was unavailable.
+2. Use `preview_act` with `locator: "aria-ref=<ref>"` from the latest tree.
+   Take a fresh snapshot after navigation or a state change. If the tree was
+   truncated before the control, use a read-only `preview_evaluate` to find its
+   role, label, and state, then use those attributes in a `preview_act` locator.
+   Use console and network entries to investigate unexpected behavior.
+3. For a Settings smoke check, open Settings through its locator, toggle a
+   named switch, and read its new state. Reload the current Settings URL with
+   `preview_navigate` and confirm the same state. Report the
+   setting, before and after states, and any layout warnings.
+
+When the user asks for a screenshot, take a separate snapshot with
+`save: true` and `includeImage: false`. Share the returned `screenshotPath`
+with the user.
 
 ## Verify and retain
 
-Exercise the affected flow and capture the state that proves it works. Actually
-look at the rendered result and think as a user using the feature—check layout,
-visual hierarchy, alignment, and end-to-end flow—and iterate on anything that
-feels awkward or unfinished until you are satisfied before handing back. Keep
-the server, state, and panel available while the user inspects or iterates.
+Exercise the affected flow and report the observed state and layout warnings.
+Keep the server, state, and panel available while the user inspects or iterates.
 An assistant turn ending is not teardown. Stop only processes you started,
 using retained terminal sessions or captured PIDs.
 

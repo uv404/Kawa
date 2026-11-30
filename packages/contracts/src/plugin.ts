@@ -21,6 +21,20 @@ export const PluginViewPlacement = Schema.Literals([
 ]);
 export type PluginViewPlacement = typeof PluginViewPlacement.Type;
 
+export const PLUGIN_PREVIEW_PATH = "/plugin-preview";
+
+const PreviewDimension = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2048 }));
+
+export const PluginPreviewInput = Schema.Struct({
+  pluginId: KebabCaseId,
+  viewId: KebabCaseId,
+  placement: PluginViewPlacement,
+  width: PreviewDimension,
+  height: PreviewDimension,
+  appearance: Schema.optionalKey(Schema.Literals(["light", "dark"])),
+});
+export type PluginPreviewInput = typeof PluginPreviewInput.Type;
+
 export const PluginView = Schema.Struct({
   id: KebabCaseId,
   title: TrimmedNonEmptyString,
@@ -31,6 +45,11 @@ export const PluginView = Schema.Struct({
   placements: Schema.NonEmptyArray(PluginViewPlacement),
 });
 export type PluginView = typeof PluginView.Type;
+
+const PluginCommandPaletteAction = Schema.Struct({
+  id: KebabCaseId,
+  title: TrimmedNonEmptyString,
+});
 
 export const PluginManifest = Schema.Struct({
   /** Must equal the plugin's folder name. */
@@ -47,6 +66,15 @@ export const PluginManifest = Schema.Struct({
   views: Schema.optionalKey(Schema.Array(PluginView)),
   /** Connector ids from `connectors/` this plugin's server code calls. */
   connectors: Schema.optionalKey(Schema.Array(KebabCaseId)),
+  /** Each action calls the server method with the same id. */
+  commandPaletteActions: Schema.optionalKey(
+    Schema.Array(PluginCommandPaletteAction).check(
+      Schema.makeFilter(
+        (actions) => new Set(actions.map((action) => action.id)).size === actions.length,
+        { message: "Command palette action ids must be unique" },
+      ),
+    ),
+  ),
 });
 export type PluginManifest = typeof PluginManifest.Type;
 
@@ -91,6 +119,8 @@ export type PluginDiskUse = typeof PluginDiskUse.Type;
 export const PluginCallInput = Schema.Struct({
   pluginId: Schema.String,
   method: TrimmedNonEmptyString,
+  /** A palette action must still be declared by this loaded revision. */
+  actionRevision: Schema.optionalKey(TrimmedNonEmptyString),
   input: Schema.optional(Schema.Unknown),
   projectId: Schema.optionalKey(ProjectId),
 });
@@ -110,6 +140,7 @@ export type PluginSetProjectEnabledInput = typeof PluginSetProjectEnabledInput.T
 
 export const PluginDeleteInput = Schema.Struct({ pluginId: Schema.String });
 export type PluginDeleteInput = typeof PluginDeleteInput.Type;
+
 /** A push channel of one plugin; its server code publishes with `api.publish(channel, value)`. */
 export const PluginChannelInput = Schema.Struct({
   pluginId: Schema.String,

@@ -4,13 +4,14 @@
   "description": "Shows a greeting that its own server code writes.",
   "version": "1.0.0",
   "server": "server/index.ts",
+  "commandPaletteActions": [{ "id": "say-hello", "title": "Say hello from plugin" }],
   "views": [
     {
       "id": "greeting",
       "title": "Hello",
       "icon": "hand",
       "entry": "views/Greeting.tsx",
-      "placements": ["side-panel"]
+      "placements": ["side-panel", "chat"]
     }
   ]
 }

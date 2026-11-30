@@ -15,7 +15,12 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "..
 import { Spinner } from "../ui/spinner";
 import { ConnectorsNeeded, missingConnectors } from "./ConnectorConnect";
 import { PluginViewContext } from "./pluginViewHooks";
-import { pluginViewLoad, type PluginCall } from "./pluginViews";
+import {
+  fetchPluginFile,
+  pluginViewLoad,
+  type PluginCall,
+  type PluginFetchFile,
+} from "./pluginViews";
 
 function PluginViewProblem(props: { error: string; onRetry: () => void }) {
   const gt = useGT();
@@ -68,6 +73,8 @@ function LoadedPluginView(props: {
   projectId?: ProjectId | undefined;
   version: string;
   call: PluginCall;
+  fetchFile: PluginFetchFile;
+  input: unknown;
   onRetry: () => void;
 }) {
   const gt = useGT();
@@ -81,7 +88,7 @@ function LoadedPluginView(props: {
         <PluginViewProblem error={gt("The view stopped with an error.")} onRetry={props.onRetry} />
       }
     >
-      <View call={props.call} />
+      <View call={props.call} fetchFile={props.fetchFile} input={props.input} />
     </RenderErrorBoundary>
   );
 }
@@ -94,6 +101,7 @@ export function PluginViewPanel(props: {
   projectId?: ProjectId | undefined;
   /** False while the placement is mounted but not shown; push and timers pause. */
   shown: boolean;
+  input?: unknown;
 }) {
   const [attempt, setAttempt] = useState(0);
   // A saved edit changes the revision, which loads the rebuilt view in place.
@@ -118,6 +126,7 @@ export function PluginViewPanel(props: {
     return result.value;
   });
   const unconnected = missingConnectors(plugin?.connectors);
+  const fetchFile = useStableCallback((url: string) => fetchPluginFile(props.pluginId, url));
   if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) {
     return <PluginTurnedOff forProject={!plugin.disabled} />;
   }
@@ -149,6 +158,8 @@ export function PluginViewPanel(props: {
             projectId={props.projectId}
             version={`${revision}#${attempt}`}
             call={call}
+            fetchFile={fetchFile}
+            input={props.input}
             onRetry={() => setAttempt((value) => value + 1)}
           />
         </Suspense>

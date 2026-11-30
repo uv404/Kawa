@@ -18,6 +18,7 @@ import {
   vi,
 } from "vite-plus/test";
 
+import { inspectPreviewLayout } from "./PreviewLayout.ts";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
 import { SessionControl } from "./SessionControl.ts";
 
@@ -706,6 +707,56 @@ describe("server browser snapshot screenshot", () => {
   };
   const colorOf = ([red, green, blue]: readonly [number, number, number, number]) =>
     blue - red > 100 ? "blue" : red - blue > 100 ? "red" : `rgb(${red}, ${green}, ${blue})`;
+
+  it("reports page overflow, overlapping controls, and clipped text in snapshot metadata", async () => {
+    const page = await context.newPage();
+    await page.setContent(`
+      <!doctype html>
+      <style>
+        body { margin: 0; }
+        aside { width: 1400px; }
+        button { position: absolute; width: 90px; top: 80px; left: 24px; }
+        button + button { left: 64px; }
+        p { overflow: hidden; white-space: nowrap; width: 60px; }
+      </style>
+      <aside>Wide panel</aside>
+      <button>Save</button><button>Cancel</button>
+      <p>A label wider than its container</p>
+    `);
+    const snapshot = await ServerBrowserPage.snapshotMetadata({
+      page,
+      cdp: await context.newCDPSession(page),
+      renderScale: 2,
+      checkLayout: true,
+      consoleEntries: [],
+      networkEntries: [],
+      actionTimeline: [],
+    });
+    expect(snapshot.layoutWarnings).toEqual(
+      expect.arrayContaining([
+        "Page overflows horizontally by 120 px.",
+        expect.stringContaining("Possible overlap between <button>"),
+        expect.stringContaining("Possible clipped text in <p>"),
+      ]),
+    );
+    expect(snapshot.screenshot).toEqual({ width: 1280, height: 800 });
+  });
+
+  it("scopes layout warnings and excludes intentional scrolling and ellipsis", async () => {
+    const page = await context.newPage();
+    await page.setContent(`
+      <!doctype html>
+      <div style="width: 1400px">Unrelated content outside the preview</div>
+      <main>
+        <p style="overflow: auto; width: 60px; white-space: nowrap">Scrollable label</p>
+        <p style="overflow: hidden; text-overflow: ellipsis; width: 60px; white-space: nowrap">
+          Deliberately truncated label
+        </p>
+      </main>
+    `);
+    expect(await inspectPreviewLayout(page, "main")).toEqual([]);
+    expect(await inspectPreviewLayout(page, "aside")).toBeUndefined();
+  });
 
   it("captures a blurred backdrop-filter page as rendered, not mirrored", async () => {
     const { screenshot, pixels } = await screenshotOf(halves("backdrop-filter: blur(4px);"));

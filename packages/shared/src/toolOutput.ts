@@ -18,6 +18,16 @@ import {
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
+export const PLUGIN_SHOW_TOOL_NAME = "plugin_show";
+// Keeps a reference well inside MAX_METADATA_BYTES, which every stored tool result shares.
+export const PLUGIN_SHOW_MAX_INPUT_BYTES = 4_096;
+
+/** A plugin view `plugin_show` placed in a thread; `input` is the JSON its view receives. */
+export interface PluginViewReference {
+  readonly pluginId: string;
+  readonly viewId: string;
+  readonly input?: unknown;
+}
 // 4,000 UTF-16 units stay inside MAX_PARSED_BYTES even as 3-byte characters.
 export const SEND_TO_USER_MAX_LENGTH = 4_000;
 
@@ -57,6 +67,7 @@ interface CompactToolOutput {
   linkedCount?: number;
   unlinkedCount?: number;
   sentMessage?: string;
+  pluginView?: PluginViewReference;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -153,6 +164,8 @@ export function compactDynamicToolOutput(value: unknown): CompactToolOutput | un
     ) {
       output.sentMessage = data.sentMessage;
     }
+    const pluginView = readPluginViewReference(data.pluginView);
+    if (pluginView !== undefined) output.pluginView = pluginView;
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
@@ -213,14 +226,38 @@ export function htmlRenderFromToolItem(item: {
   readonly toolName: string | null | undefined;
   readonly output?: unknown;
 }): HtmlRenderReference | undefined {
+  const tool = resolveT3McpToolId(item.toolName);
   if (
     item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME &&
-    resolveT3McpToolId(item.toolName) !== HTML_RENDER_TOOL_NAME
+    tool !== HTML_RENDER_TOOL_NAME &&
+    tool !== "plugin_preview"
   ) {
     return undefined;
   }
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.htmlRender;
+}
+
+function readPluginViewReference(value: unknown): PluginViewReference | undefined {
+  if (!Predicate.isObject(value)) return undefined;
+  const pluginId = boundedId(value.pluginId);
+  const viewId = boundedId(value.viewId);
+  if (pluginId === undefined || viewId === undefined) return undefined;
+  if (value.input === undefined) return { pluginId, viewId };
+  const json = JSON.stringify(value.input);
+  return json !== undefined && encoder.encode(json).byteLength <= PLUGIN_SHOW_MAX_INPUT_BYTES
+    ? { pluginId, viewId, input: value.input }
+    : undefined;
+}
+
+/** The plugin view `plugin_show` placed in its thread. */
+export function pluginViewFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): PluginViewReference | undefined {
+  if (resolveT3McpToolId(item.toolName) !== PLUGIN_SHOW_TOOL_NAME) return undefined;
+  const output = compactDynamicToolOutput(item.output);
+  return output?.isError ? undefined : output?.pluginView;
 }
 
 /** The text `send_to_user` showed the user, which clients render as the agent's own words. */

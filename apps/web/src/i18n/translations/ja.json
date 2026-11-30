@@ -272,6 +272,8 @@
   "3280d45703154eb4": "{count, plural, other {{count} 件の HTML ページをレンダリングしようとしました}}",
   "898770cae17df8d2": "{count, plural, other {{count} 件のメッセージを送信しました}}",
   "e63f6b002f96e1e0": "{count, plural, other {{count} 件のメッセージを送信しようとしました}}",
+  "412dc1b05cb485d8": "{count, plural, other {{count} 件のプラグインビューを表示しました}}",
+  "4ee00db8e5bc8ff8": "{count, plural, other {{count} 件のプラグインビューの表示を試みました}}",
   "fad31ec7ecac436d": "{count, plural, other {スレッドを {count} 回一覧表示しました}}",
   "42b96626eb49fc73": "{count, plural, other {スレッドを {count} 回一覧表示しようとしました}}",
   "28d3809da9e7feb9": "{count, plural, other {タスクの状態を {count} 回確認しました}}",
