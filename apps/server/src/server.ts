@@ -120,6 +120,7 @@ import * as PreviewAgentActivity from "./preview/PreviewAgentActivity.ts";
 import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
 import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
+import * as PluginDraftCleanup from "./plugins/PluginDraftCleanup.ts";
 import * as PluginData from "./plugins/PluginData.ts";
 import * as PluginEvents from "./plugins/PluginEvents.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
@@ -954,6 +955,7 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(PluginPreview.layer),
     Layer.provide(ProjectionStoreV2.layer),
   ),
+  PluginDraftCleanup.layer,
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(
     RemoteDelegation.RemoteDelegation.pipe(Effect.flatMap((remote) => remote.start())),

@@ -15,9 +15,11 @@ import * as Semaphore from "effect/Semaphore";
 import { resolveAttachmentRelativePath } from "../attachmentPaths.ts";
 import { createAttachmentId } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
+import { inspectPreviewLayout } from "../preview/PreviewLayout.ts";
 import * as ServerBrowser from "../preview/ServerBrowser.ts";
 import { consoleText, withoutDataPayload } from "../preview/ServerBrowserPage.ts";
 import * as PluginHost from "./PluginHost.ts";
+import { inspectPluginView } from "./PluginViewChecks.ts";
 
 const ORIGIN = "https://tonicode-plugin-preview.invalid";
 const PAGE_URL = `${ORIGIN}${PLUGIN_PREVIEW_PATH}`;
@@ -56,6 +58,7 @@ const textReport = (input: {
   readonly consoleErrors?: ReadonlyArray<string>;
   readonly failedCalls?: ReadonlyArray<string>;
   readonly networkErrors?: ReadonlyArray<string>;
+  readonly layoutWarnings?: ReadonlyArray<string>;
 }) =>
   [
     `Accessibility snapshot\n${input.snapshot === undefined ? "Unavailable." : shorten(input.snapshot || "Empty.", 2_000)}`,
@@ -63,6 +66,7 @@ const textReport = (input: {
     section("Console errors and warnings", input.consoleErrors ?? []),
     section("Failed data calls", input.failedCalls ?? [], 550),
     section("Failed network requests", input.networkErrors ?? []),
+    section("Layout warnings", input.layoutWarnings ?? [], 900),
   ].join("\n\n");
 
 const make = Effect.gen(function* () {
@@ -245,7 +249,14 @@ const make = Effect.gen(function* () {
           add(failedCalls, `${method}: Still pending at capture.`);
 
         let snapshot: string | undefined;
+        const layoutWarnings: Array<string> = [];
         if (await root.count()) {
+          // The same check preview_snapshot runs, plus what only plugin views get wrong.
+          const [layout, view] = await Promise.all([
+            inspectPreviewLayout(page, ROOT_SELECTOR).catch(() => undefined),
+            inspectPluginView(page, ROOT_SELECTOR).catch(() => undefined),
+          ]);
+          layoutWarnings.push(...(layout ?? []), ...(view ?? []));
           const loadError = await root
             .locator("[data-plugin-preview-load-error]")
             .allTextContents();
@@ -264,6 +275,7 @@ const make = Effect.gen(function* () {
             consoleErrors: [...consoleErrors],
             failedCalls: [...failedCalls],
             networkErrors: [...networkErrors],
+            layoutWarnings,
           }),
         };
       },

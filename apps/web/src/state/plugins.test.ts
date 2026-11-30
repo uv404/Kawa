@@ -1,4 +1,4 @@
-import { EnvironmentId, type PluginInfo } from "@t3tools/contracts";
+import { EnvironmentId, type PluginInfo, ThreadId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { pluginPaletteActions } from "./plugins";
@@ -24,6 +24,8 @@ it("only exposes ready plugin actions with an id scoped to their owning plugin",
     other,
     plugin("off", { disabled: true }),
     plugin("broken", { error: "Failed to load" }),
+    // Palette actions are not tied to a thread, so a draft adds none.
+    plugin("draft", { id: "draft@thread-1", draftThreadId: ThreadId.make("thread-1") }),
   ];
 
   expect([...pluginPaletteActions(environmentId, plugins).keys()]).toEqual([

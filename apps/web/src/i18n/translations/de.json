@@ -13059,6 +13059,16 @@
   "cbd8c04be50de551": "Plugins konnten nicht geladen werden",
   "554f6ede1dced67b": "Noch keine Plugins",
   "e6c7d3afa2be3b4f": "Plugins, die der Agent baut und du behältst, erscheinen hier.",
+  "cfe450a56ccd198b": "Live schalten",
+  "46047c2fcaf93410": "Anheften",
+  "8c68fca5b9a00cc1": "Diese Ansicht auch zeigen in",
+  "0701fbd09730561e": "Entwürfe",
+  "03d703ca2f3049c1": "Ein Entwurf erscheint nur in dem Thread, der ihn erstellt hat. Behalte ihn, um ihn überall zu verwenden.",
+  "0e81837341ba6f26": "Das behaltene {name} durch diesen Entwurf ersetzen? Seine Daten bleiben erhalten.",
+  "3a4de7de1a8441cc": "Den Entwurf {name} verwerfen? Seine Dateien werden gelöscht.",
+  "75d86fca4fea5446": "Thread öffnen",
+  "0513b061c0d0a3af": "Verwerfen",
+  "17419e3a177e144d": "Behalten",
   "35e51c21cc5fc3fc": "Fehlgeschlagen",
   "2de59cb4df603f53": "Geladen",
   "794e90085842755e": "Speicherbelegung",
@@ -13122,5 +13132,6 @@
     },
     " verbinden"
   ],
-  "5f6a8d0ecf8ff898": "Benötigt {name} · Hinzufügen"
+  "5f6a8d0ecf8ff898": "Benötigt {name} · Hinzufügen",
+  "df4dd70c835a1e48": "Entwurf · nur in diesem Thread sichtbar"
 }

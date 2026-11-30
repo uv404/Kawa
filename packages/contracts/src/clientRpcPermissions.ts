@@ -121,6 +121,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.pluginsSetProjectEnabled]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsSetViewPlacements]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsDelete]: AuthTerminalOperateScope,
+  // Keep makes a draft run outside its thread; discard deletes its folder.
+  [WS_METHODS.pluginsKeepDraft]: AuthTerminalOperateScope,
+  [WS_METHODS.pluginsDiscardDraft]: AuthTerminalOperateScope,
   // A credential lets plugin code act as the user on that API.
   [WS_METHODS.connectorsSet]: AuthTerminalOperateScope,
 } as const;

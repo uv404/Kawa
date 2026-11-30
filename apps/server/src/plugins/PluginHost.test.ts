@@ -1,9 +1,13 @@
+// @effect-diagnostics nodeBuiltinImport:off - reads /proc to see that a killed process is gone.
+import * as NodeFS from "node:fs";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { isPluginEnabledForProject, pluginViewPlacements, ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Deferred from "effect/Deferred";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -36,7 +40,10 @@ const makeLayer = (
   Layer.effect(
     PluginHost.PluginHost,
     // Real worker threads: a hung call has to be stopped by the wall clock.
-    PluginHost.make({ callTimeout: Duration.millis(500) }),
+    PluginHost.make({
+      callTimeout: Duration.millis(500),
+      agentToolTimeLimit: Duration.millis(1500),
+    }),
   ).pipe(
     Layer.provideMerge(
       Connectors.layer.pipe(
@@ -133,10 +140,14 @@ describe("PluginHost", () => {
 
         expect(plugins.map((plugin) => plugin.id)).toEqual([
           "bad-version",
+          "draft@thread-1",
           "folder-name",
           "hello",
           "no-manifest",
         ]);
+        expect(plugins.find((plugin) => plugin.id === "draft@thread-1")?.draftThreadId).toBe(
+          "thread-1",
+        );
         const errorOf = (id: string) => plugins.find((plugin) => plugin.id === id)?.error;
         expect(errorOf("bad-version")).toContain('at ["version"]');
         expect(errorOf("folder-name")).toContain(
@@ -282,7 +293,9 @@ describe("PluginHost", () => {
         "server.ts": "export default () => ({});",
       });
       const [broken] = yield* host.list();
-      expect(broken?.error).toContain('Command palette action "announce" has no server method');
+      expect(broken?.error).toContain(
+        '"announce" is declared in plugin.json but the server entry has no such method',
+      );
       expect(broken?.manifest?.commandPaletteActions).toEqual([declaration]);
 
       yield* writePlugin("actions", {
@@ -367,7 +380,13 @@ describe("PluginHost", () => {
     expect(PluginHost.pluginIdOfWatchPath("hello/views/Greeting.tsx")).toBe("hello");
     expect(PluginHost.pluginIdOfWatchPath("hello\\views\\Greeting.tsx")).toBe("hello");
     expect(PluginHost.pluginIdOfWatchPath("hello/node_modules/react/index.js")).toBeUndefined();
-    expect(PluginHost.pluginIdOfWatchPath(".drafts/thread-1/draft/plugin.json")).toBeUndefined();
+    expect(PluginHost.pluginIdOfWatchPath(".drafts/thread-1/draft/plugin.json")).toBe(
+      "draft@thread-1",
+    );
+    expect(PluginHost.pluginIdOfWatchPath(".drafts/thread-1")).toBeNull();
+    expect(PluginHost.pluginIdOfWatchPath(".drafts/a:b/draft/plugin.json")).toBeUndefined();
+    expect(PluginHost.pluginIdOfWatchPath(".drafts/t/draft/node_modules/x.js")).toBeUndefined();
+    expect(PluginHost.pluginIdOfWatchPath(".git/HEAD")).toBeUndefined();
   });
 
   it.live("reloads an edited plugin: a build error shows as failed and fixing it recovers", () =>
@@ -711,6 +730,44 @@ describe("PluginHost", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live("checks a plugin as text naming each field, and reload restarts its worker", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      const host = yield* PluginHost.PluginHost;
+      expect((yield* host.check("hello")).findings).toEqual([]);
+
+      yield* writePlugin("broken", {
+        "plugin.json": manifest("broken", {
+          server: "server.ts",
+          views: [{ id: "a", title: "A", icon: "box", entry: "views/A.tsx", placements: ["page"] }],
+        }),
+        "server.ts": "export default () => ({ ok: ( => 1 })",
+        "skills/other/SKILL.md": "",
+      });
+      const { findings } = yield* host.check("broken");
+      expect(findings.map((finding) => finding.where)).toEqual([
+        "views[0].entry",
+        "server",
+        "skills/other",
+      ]);
+      yield* writePlugin("bad-manifest", { "plugin.json": manifest("other") });
+      expect((yield* host.check("bad-manifest")).findings).toMatchObject([
+        { level: "error", where: "plugin.json", message: expect.stringContaining("folder name") },
+      ]);
+      expect((yield* host.check("../hello").pipe(Effect.flip)).reason).toBe("not-found");
+
+      yield* writePlugin("counter", {
+        "plugin.json": manifest("counter", { server: "server.ts" }),
+        "server.ts": "let n = 0; export default () => ({ next: () => ++n });",
+      });
+      yield* host.list();
+      expect(yield* host.call({ pluginId: "counter", method: "next" })).toBe(1);
+      expect(yield* host.call({ pluginId: "counter", method: "next" })).toBe(2);
+      expect((yield* host.reload("counter")).error).toBeUndefined();
+      expect(yield* host.call({ pluginId: "counter", method: "next" })).toBe(1);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("plugin server code writes and reads each scope, only its own, across a restart", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -759,5 +816,197 @@ describe("PluginHost", () => {
         });
       }).pipe(Effect.provide(layerHost(baseDir)));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  const agentToolPlugin = {
+    "plugin.json": manifest("tasks", {
+      server: "server.mjs",
+      agentTools: [
+        {
+          name: "add",
+          description: "Add a task.",
+          input: {
+            type: "object",
+            properties: { title: { type: "string" } },
+            required: ["title"],
+          },
+        },
+        { name: "spin", description: "Never answers." },
+        { name: "sleeper", description: "Starts a process and waits." },
+      ],
+    }),
+    "server.mjs": `export default (api) => ({
+  add: async (input, { progress }) => {
+    progress("adding");
+    progress("saved");
+    return { added: input.title };
+  },
+  spin: () => { for (;;) {} },
+  sleeper: (_input, { progress }) => {
+    const child = api.spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"]);
+    progress(String(child.pid));
+    return new Promise(() => {});
+  },
+});`,
+  };
+
+  it.live("runs agent tools with progress, checked input and a time limit", () =>
+    Effect.gen(function* () {
+      yield* writePlugin("tasks", agentToolPlugin);
+      const host = yield* PluginHost.PluginHost;
+      const progress: Array<string> = [];
+      const added = yield* host.callAgentTool(
+        { pluginId: "tasks", tool: "add", input: { title: "Ship" } },
+        (message) => progress.push(message),
+      );
+      expect(added).toEqual({ added: "Ship" });
+      expect(progress).toEqual(["adding", "saved"]);
+
+      const invalid = yield* host
+        .callAgentTool({ pluginId: "tasks", tool: "add", input: { title: 3 } })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(invalid.reason).toBe("invalid-input");
+      expect(invalid.message).toContain("input.title: expected string, got integer");
+
+      const late = yield* host
+        .callAgentTool({ pluginId: "tasks", tool: "spin", input: {} })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(late.reason).toBe("timeout");
+      expect(late.message).toContain("Longer work belongs in a workflow");
+      // The stuck worker was ended; the next call starts a fresh one.
+      expect(
+        yield* host.callAgentTool({ pluginId: "tasks", tool: "add", input: { title: "Again" } }),
+      ).toEqual({ added: "Again" });
+
+      expect(
+        (yield* host
+          .callAgentTool({ pluginId: "tasks", tool: "missing", input: {} })
+          .pipe(Effect.asVoid, Effect.flip)).reason,
+      ).toBe("not-found");
+      yield* host.setEnabled({ pluginId: "tasks", enabled: false });
+      expect(
+        (yield* host
+          .callAgentTool({ pluginId: "tasks", tool: "add", input: { title: "x" } })
+          .pipe(Effect.asVoid, Effect.flip)).reason,
+      ).toBe("disabled");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live.skipIf(!NodeFS.existsSync("/proc"))(
+    "cancelling an agent tool ends its worker and the processes it spawned",
+    () =>
+      Effect.gen(function* () {
+        yield* writePlugin("tasks", agentToolPlugin);
+        const host = yield* PluginHost.PluginHost;
+        const pid = yield* Deferred.make<number>();
+        const fiber = yield* host
+          .callAgentTool({ pluginId: "tasks", tool: "sleeper", input: {} }, (message) =>
+            Deferred.doneUnsafe(pid, Effect.succeed(Number(message))),
+          )
+          .pipe(Effect.forkChild);
+        const child = yield* Deferred.await(pid);
+        yield* Fiber.interrupt(fiber);
+        // Gone, or a zombie nobody reaps now that its worker ended.
+        const dead = () => {
+          try {
+            return NodeFS.readFileSync(`/proc/${child}/stat`, "utf8").split(" ")[2] === "Z";
+          } catch {
+            return true;
+          }
+        };
+        // The killed process is not this test's child, so no event marks its exit; poll briefly.
+        yield* Effect.sync(dead).pipe(
+          // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- no event marks another process's exit
+          Effect.tap(() => Effect.sleep(Duration.millis(20))),
+          Effect.repeat({ until: (isDead) => isDead, times: 100 }),
+        );
+        expect(dead()).toBe(true);
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("plugin_check reports declared tools without a handler and oversized tool text", () =>
+    Effect.gen(function* () {
+      yield* writePlugin("tools", {
+        "plugin.json": manifest("tools", {
+          server: "server.mjs",
+          agentTools: [{ name: "missing", description: "x".repeat(250) }],
+        }),
+        "server.mjs": "export default () => ({});",
+      });
+      const { findings } = yield* (yield* PluginHost.PluginHost).check("tools");
+      expect(findings.map((finding) => [finding.level, finding.where])).toEqual([
+        ["warning", "agentTools[0].description"],
+        ["error", "server"],
+      ]);
+      expect(findings[1]?.message).toContain('"missing" is declared in plugin.json');
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("a draft copy of a kept plugin runs apart from it until Keep or Discard", () =>
+    Effect.gen(function* () {
+      yield* installStoragePlugin("notes");
+      const host = yield* PluginHost.PluginHost;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { pluginsDir } = yield* ServerConfig.ServerConfig;
+      const scopes = { projectId: "project-1", threadId: "thread-1" };
+      yield* host.call({ pluginId: "notes", method: "write", input: { ...scopes, text: "kept" } });
+
+      const draft = yield* host.createDraft("thread-1", "notes");
+      expect(draft).toEqual({
+        pluginId: "notes@thread-1",
+        folder: path.join(pluginsDir, ".drafts", "thread-1", "notes"),
+      });
+      expect(yield* fs.exists(path.join(draft.folder, "plugin.json"))).toBe(true);
+      expect((yield* host.check(draft.pluginId)).findings).toEqual([]);
+
+      // Acceptance (#49): a draft copy cannot change the kept plugin's storage.
+      yield* host.call({
+        pluginId: draft.pluginId,
+        method: "write",
+        input: { ...scopes, text: "draft" },
+      });
+      expect(yield* host.call({ pluginId: "notes", method: "read", input: scopes })).toMatchObject({
+        plugin: "plugin kept",
+        thread: "thread kept",
+      });
+
+      expect((yield* host.keepDraft({ pluginId: draft.pluginId }).pipe(Effect.flip)).reason).toBe(
+        "already-exists",
+      );
+      expect(yield* host.keepDraft({ pluginId: draft.pluginId, overwrite: true })).toEqual({
+        pluginId: "notes",
+      });
+      expect(yield* fs.exists(path.join(pluginsDir, ".drafts", "thread-1"))).toBe(false);
+      const plugins = yield* host.list();
+      expect(plugins.map((plugin) => plugin.id)).toEqual(["notes"]);
+      // Kept plugin storage survives Keep; the draft's scratch storage went with it.
+      expect(yield* host.call({ pluginId: "notes", method: "read", input: scopes })).toMatchObject({
+        plugin: "plugin kept",
+      });
+
+      // MCP-started threads have ids like `mcp:<uuid>`; `:` is written `~` on disk.
+      const mcp = yield* host.createDraft("mcp:abc", "board");
+      expect(mcp.pluginId).toBe("board@mcp~abc");
+      expect(mcp.folder).toBe(path.join(pluginsDir, ".drafts", "mcp~abc", "board"));
+      expect((yield* host.list()).find((plugin) => plugin.id === mcp.pluginId)?.draftThreadId).toBe(
+        "mcp:abc",
+      );
+      yield* host.removeThreadDrafts("mcp:abc");
+      expect(yield* fs.exists(path.join(pluginsDir, ".drafts", "mcp~abc"))).toBe(false);
+
+      const fresh = yield* host.createDraft("thread-2", "board");
+      expect(yield* fs.readDirectory(fresh.folder)).toEqual([]);
+      yield* host.createDraft("thread-2", "other");
+      yield* host.discardDraft("board@thread-2");
+      expect(yield* fs.exists(fresh.folder)).toBe(false);
+      yield* host.removeThreadDrafts("thread-2");
+      expect(yield* fs.exists(path.join(pluginsDir, ".drafts", "thread-2"))).toBe(false);
+
+      for (const key of ["notes", "../x@thread-1", "notes@../..", "notes@a:b"]) {
+        expect((yield* host.discardDraft(key).pipe(Effect.flip)).reason).toBe("not-found");
+      }
+      expect((yield* host.createDraft("a/b", "notes").pipe(Effect.flip)).reason).toBe("not-found");
+    }).pipe(Effect.provide(layerTest)),
   );
 });

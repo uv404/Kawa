@@ -235,6 +235,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.pluginsSetProjectEnabled]: "workspace",
   [WS_METHODS.pluginsSetViewPlacements]: "workspace",
   [WS_METHODS.pluginsDelete]: "workspace",
+  [WS_METHODS.pluginsKeepDraft]: "workspace",
+  [WS_METHODS.pluginsDiscardDraft]: "workspace",
   [WS_METHODS.pluginsChannel]: "workspace",
   [WS_METHODS.connectorsSet]: "workspace",
   [WS_METHODS.subscribeVcsStatus]: "vcs",

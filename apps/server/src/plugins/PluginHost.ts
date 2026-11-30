@@ -23,27 +23,33 @@ import * as Stream from "effect/Stream";
 import * as Esbuild from "esbuild";
 
 import {
+  draftPluginKey,
   isPluginEnabledForProject,
+  parseDraftPluginKey,
   PLUGIN_MANIFEST_FILE_NAME,
   PluginError,
   PluginManifestFromJson,
-  type PluginManifest,
   type ConnectorError,
   type ConnectorSetInput,
   type PluginCallInput,
   type PluginChannelInput,
   type PluginDiskUse,
   type PluginInfo,
+  type PluginManifest,
   type PluginSetEnabledInput,
+  type PluginKeepDraftInput,
   type PluginSetProjectEnabledInput,
   type PluginSetViewPlacementsInput,
   type ProjectId,
+  ThreadId,
   type PluginViewPlacement,
 } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as PluginCheck from "./pluginCheck.ts";
 import * as Connectors from "./Connectors.ts";
 import * as PluginStorage from "./PluginStorage.ts";
+import * as PluginToolInput from "./pluginToolInput.ts";
 
 /** Answers one `api.<namespace>.<op>(args)` call; `manifest` is the calling plugin's. */
 export type PluginApiHandler = (
@@ -93,6 +99,48 @@ export class PluginHost extends Context.Service<
      */
     readonly channel: (input: PluginChannelInput) => Stream.Stream<unknown, PluginError>;
     /**
+     * Checks a plugin without running its code: plugin.json, every build, dependencies and paths.
+     * Each finding names the field or file it is about.
+     */
+    readonly check: (pluginId: string) => Effect.Effect<
+      {
+        readonly folder: string;
+        readonly findings: ReadonlyArray<PluginCheck.PluginCheckFinding>;
+      },
+      PluginError
+    >;
+    /**
+     * Runs a tool from plugin.json `agentTools` after checking its input against the declared
+     * schema. Time limit or interruption (a stopped turn) ends the worker and what it spawned.
+     */
+    readonly callAgentTool: (
+      input: {
+        readonly pluginId: string;
+        readonly tool: string;
+        readonly input: unknown;
+        readonly projectId?: ProjectId;
+      },
+      onProgress?: (message: string) => void,
+    ) => Effect.Effect<unknown, PluginError>;
+    /**
+     * The caller thread's draft folder for `pluginId`, created if needed: a copy of the kept plugin
+     * with that id when there is one, else empty. The returned key addresses the draft everywhere.
+     */
+    readonly createDraft: (
+      threadId: string,
+      pluginId: string,
+    ) => Effect.Effect<{ readonly pluginId: string; readonly folder: string }, PluginError>;
+    /** Moves a draft to `plugins/<id>`; replacing a kept plugin needs `overwrite`. */
+    readonly keepDraft: (
+      input: PluginKeepDraftInput,
+    ) => Effect.Effect<{ readonly pluginId: string }, PluginError>;
+    /** Deletes a draft with its build cache and scratch storage. */
+    readonly discardDraft: (key: string) => Effect.Effect<void, PluginError>;
+    /** Deletes every draft a thread owns; called when the thread is deleted, not archived. */
+    readonly removeThreadDrafts: (threadId: string) => Effect.Effect<void, PluginError>;
+    /** Rebuilds the plugin and stops its worker thread, so the next call runs fresh code. */
+    readonly reload: (pluginId: string) => Effect.Effect<PluginInfo, PluginError>;
+    /**
      * Answers `api.<namespace>.<op>(args)` from plugin server code with `handler(op, args)`, for
      * services the host cannot depend on directly. The error is text shown to the plugin.
      */
@@ -111,9 +159,33 @@ export class PluginHost extends Context.Service<
 
 const decodeManifest = Schema.decodeEffect(PluginManifestFromJson);
 
+/** Server methods plugin.json says exist; the worker fails to start when one is missing. */
+const requiredMethods = (manifest: PluginManifest | undefined) => [
+  ...(manifest?.commandPaletteActions ?? []).map((action) => action.id),
+  ...(manifest?.agentTools ?? []).map((tool) => tool.name),
+];
+
 /** Ids arrive from clients; one plain folder name, never a path, a drive or a draft. */
 const isPluginFolderName = (pluginId: string) =>
-  pluginId !== "" && !pluginId.startsWith(".") && !/[\\/:]/.test(pluginId);
+  pluginId !== "" && !pluginId.startsWith(".") && !/[\\/:@]/.test(pluginId);
+
+const DRAFTS_FOLDER = ".drafts";
+// A draft's thread folder (its id with `:` as `~`); paths and Windows-reserved characters get none.
+const DRAFT_THREAD_FOLDER = /^[A-Za-z0-9_~-]+$/;
+const threadFolder = (threadId: string) => draftPluginKey("", threadId).slice(1);
+
+/** Where a plugin key lives under the plugins folder, or undefined when it is not a key at all. */
+const pluginFolderOfKey = (key: string): ReadonlyArray<string> | undefined => {
+  const draft = parseDraftPluginKey(key);
+  if (draft === undefined) return isPluginFolderName(key) ? [key] : undefined;
+  const folder = key.slice(key.indexOf("@") + 1);
+  // Round-trips only when the thread id had no `~` of its own.
+  return isPluginFolderName(draft.pluginId) &&
+    DRAFT_THREAD_FOLDER.test(folder) &&
+    draftPluginKey(draft.pluginId, draft.threadId) === key
+    ? [DRAFTS_FOLDER, folder, draft.pluginId]
+    : undefined;
+};
 
 const DETAIL_MAX_LENGTH = 2_000;
 const detailOf = (cause: unknown) => {
@@ -179,8 +251,19 @@ const scopeOf = (kind) => (id) => {
   if (typeof id !== "string" || id === "") throw new TypeError("storage." + kind + "(id) needs a non-empty string id");
   return storageScope(kind + ":" + id);
 };
+// Processes started here are reported so the host kills them when it ends this worker.
+const spawn = (...args) => {
+  const child = require("node:child_process").spawn(...args);
+  if (child.pid !== undefined) {
+    const pid = child.pid;
+    parentPort.postMessage({ type: "spawned", pid });
+    child.once("exit", () => parentPort.postMessage({ type: "spawn-exited", pid }));
+  }
+  return child;
+};
 const api = {
   ...workerData.api,
+  spawn,
   storage: { plugin: storageScope("plugin"), project: scopeOf("project"), thread: scopeOf("thread") },
   publish: (channel, value) => parentPort.postMessage({ type: "publish", channel: String(channel), value }),
   tonicode: {
@@ -229,7 +312,7 @@ const ready = import(workerData.file).then((module) => {
 const methodsReady = ready.then((methods) => {
   for (const id of workerData.actionIds) {
     if (!methods || !Object.hasOwn(methods, id) || typeof methods[id] !== "function") {
-      throw new Error("Command palette action " + JSON.stringify(id) + " has no server method.");
+      throw new Error(JSON.stringify(id) + " is declared in plugin.json but the server entry has no such method.");
     }
   }
   return methods;
@@ -266,7 +349,9 @@ parentPort.on("message", async (request) => {
     if (!methods || !Object.hasOwn(methods, request.method) || typeof methods[request.method] !== "function") {
       throw new Error("The server entry has no method " + JSON.stringify(request.method) + ".");
     }
-    const value = await methods[request.method](request.input);
+    const progress = (text) =>
+      parentPort.postMessage({ type: "progress", id: request.id, message: String(text) });
+    const value = await methods[request.method](request.input, { progress });
     parentPort.postMessage({ type: "reply", id: request.id, ok: true, value });
   } catch (error) {
     parentPort.postMessage({ type: "reply", id: request.id, ok: false, error: message(error) });
@@ -286,6 +371,10 @@ type WorkerMessage =
       readonly operation: unknown;
       readonly args: unknown;
     }
+  | { readonly type: "publish"; readonly channel: string; readonly value: unknown }
+  | { readonly type: "progress"; readonly id: number; readonly message: string }
+  | { readonly type: "spawned"; readonly pid: number }
+  | { readonly type: "spawn-exited"; readonly pid: number }
   | { readonly type: "api"; readonly id: number; readonly op: string; readonly args: unknown }
   | { readonly type: "subscribe"; readonly name: string };
 
@@ -315,6 +404,13 @@ interface PluginChannel {
 export const pluginIdOfWatchPath = (filename: string | null): string | null | undefined => {
   if (filename === null) return null;
   const segments = filename.split(/[\\/]/);
+  if (segments[0] === DRAFTS_FOLDER) {
+    // A draft folder appearing or going away: rescan to find it.
+    if (segments.length < 4) return null;
+    if (segments.includes("node_modules")) return undefined;
+    const key = `${segments[2] ?? ""}@${segments[1] ?? ""}`;
+    return pluginFolderOfKey(key) ? key : undefined;
+  }
   const id = segments[0];
   // Dot folders hold drafts; node_modules churns on installs and is never plugin source.
   if (!id || id.startsWith(".") || segments.includes("node_modules")) return undefined;
@@ -332,13 +428,20 @@ interface PluginWorker {
   readonly thread: NodeWorkerThreads.Worker;
   readonly ready: Deferred.Deferred<void, PluginError>;
   readonly pending: Map<number, (reply: Effect.Effect<unknown, PluginError>) => void>;
+  readonly progress: Map<number, (message: string) => void>;
+  /** Processes the plugin started with `api.spawn`, killed when the worker ends. */
+  readonly children: Set<number>;
   /** Event names the server code subscribed to with `api.on`. */
   readonly events: Set<string>;
   nextId: number;
 }
 
 export const make = Effect.fn("PluginHost.make")(function* (
-  options: { readonly callTimeout?: Duration.Input } = {},
+  options: {
+    readonly callTimeout?: Duration.Input;
+    /** Agent tools run longer than view calls; past this, longer work belongs in a workflow. */
+    readonly agentToolTimeLimit?: Duration.Input;
+  } = {},
 ) {
   const config = yield* ServerConfig.ServerConfig;
   const settings = yield* ServerSettings.ServerSettingsService;
@@ -346,10 +449,16 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const path = yield* Path.Path;
   const connectors = yield* Connectors.Connectors;
   const callTimeout = options.callTimeout ?? Duration.seconds(10);
+  const agentToolTimeLimit = Duration.fromInputUnsafe(
+    options.agentToolTimeLimit ?? Duration.minutes(3),
+  );
   const storage = yield* PluginStorage.PluginStorage;
   // Storage calls arrive in worker message callbacks and finish even if the worker is stopped.
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   const apiProviders = new Map<string, PluginApiHandler>();
+
+  /** The folder of a plugin key; keys from clients are checked with `pluginFolderOfKey` first. */
+  const dirOf = (key: string) => path.join(config.pluginsDir, ...(pluginFolderOfKey(key) ?? [key]));
 
   const workers = new Map<string, PluginWorker>();
   // Why a plugin's server code was stopped; cleared by its next successful call or a reload.
@@ -373,10 +482,10 @@ export const make = Effect.fn("PluginHost.make")(function* (
   );
 
   const loadManifest = Effect.fn("PluginHost.loadManifest")(function* (pluginId: string) {
-    if (!isPluginFolderName(pluginId)) {
+    if (pluginFolderOfKey(pluginId) === undefined) {
       return yield* new PluginError({ pluginId, reason: "not-found" });
     }
-    const pluginDir = path.join(config.pluginsDir, pluginId);
+    const pluginDir = dirOf(pluginId);
     const raw = yield* fs.readFileString(path.join(pluginDir, PLUGIN_MANIFEST_FILE_NAME)).pipe(
       Effect.catchTags({
         PlatformError: (error) =>
@@ -407,11 +516,12 @@ export const make = Effect.fn("PluginHost.make")(function* (
           ),
       }),
     );
-    if (manifest.id !== pluginId) {
+    const folderName = parseDraftPluginKey(pluginId)?.pluginId ?? pluginId;
+    if (manifest.id !== folderName) {
       return yield* new PluginError({
         pluginId,
         reason: "invalid-manifest",
-        detail: `id: "${manifest.id}" must equal the folder name "${pluginId}"`,
+        detail: `id: "${manifest.id}" must equal the folder name "${folderName}"`,
       });
     }
     return manifest;
@@ -427,7 +537,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
       readonly platform: "browser" | "node";
     },
   ) {
-    const pluginDir = path.join(config.pluginsDir, pluginId);
+    const pluginDir = dirOf(pluginId);
     const entryPath = path.resolve(pluginDir, target.entry);
     const relative = path.relative(pluginDir, entryPath);
     if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
@@ -490,6 +600,15 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const endWorker = (pluginId: string, worker: PluginWorker, reason: string) => {
     if (workers.get(pluginId) === worker) workers.delete(pluginId);
     void worker.thread.terminate();
+    for (const pid of worker.children) {
+      try {
+        process.kill(pid);
+      } catch {
+        // Already gone.
+      }
+    }
+    worker.children.clear();
+    worker.progress.clear();
     const error = new PluginError({ pluginId, reason: "server-failed", detail: reason });
     Deferred.doneUnsafe(worker.ready, Effect.fail(error));
     for (const resume of worker.pending.values()) resume(Effect.fail(error));
@@ -557,6 +676,8 @@ export const make = Effect.fn("PluginHost.make")(function* (
       thread,
       ready,
       pending: new Map(),
+      progress: new Map(),
+      children: new Set(),
       events: new Set(),
       nextId: 0,
     };
@@ -610,6 +731,18 @@ export const make = Effect.fn("PluginHost.make")(function* (
         );
         return;
       }
+      if (message.type === "progress") {
+        worker.progress.get(message.id)?.(message.message);
+        return;
+      }
+      if (message.type === "spawned") {
+        worker.children.add(message.pid);
+        return;
+      }
+      if (message.type === "spawn-exited") {
+        worker.children.delete(message.pid);
+        return;
+      }
       if (message.type === "subscribe") {
         worker.events.add(message.name);
         return;
@@ -623,6 +756,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
       }
       const resume = worker.pending.get(message.id);
       worker.pending.delete(message.id);
+      worker.progress.delete(message.id);
       resume?.(
         message.ok
           ? Effect.succeed(message.value)
@@ -657,12 +791,27 @@ export const make = Effect.fn("PluginHost.make")(function* (
         ),
       { concurrency: "unbounded" },
     );
-    return folders;
+    const draftsDir = path.join(config.pluginsDir, DRAFTS_FOLDER);
+    const threads = yield* fs.readDirectory(draftsDir).pipe(Effect.orElseSucceed(() => []));
+    const drafts = yield* Effect.forEach(
+      threads.filter((folder) => DRAFT_THREAD_FOLDER.test(folder)),
+      (folder) =>
+        fs.readDirectory(path.join(draftsDir, folder)).pipe(
+          Effect.orElseSucceed((): ReadonlyArray<string> => []),
+          Effect.map((ids) =>
+            ids
+              .map((id) => `${id}@${folder}`)
+              .filter((key) => pluginFolderOfKey(key) !== undefined),
+          ),
+        ),
+      { concurrency: 4 },
+    );
+    return [...folders, ...drafts.flat().toSorted()];
   });
 
   /** mtime and size of every source file, so duplicate or lost watch events cannot cause extra or missed builds. */
   const fingerprint = Effect.fn("PluginHost.fingerprint")(function* (pluginId: string) {
-    const root = path.join(config.pluginsDir, pluginId);
+    const root = dirOf(pluginId);
     const entries: Array<string> = [];
     const walk: (relative: string) => Effect.Effect<void, PlatformError.PlatformError> = Effect.fn(
       "PluginHost.fingerprintWalk",
@@ -747,7 +896,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
           }
           const { file } = yield* buildServer(pluginId, server);
           if (actionIds.length === 0) return;
-          const worker = yield* startWorker(pluginId, file, actionIds);
+          const worker = yield* startWorker(pluginId, file, requiredMethods(manifest.success));
           yield* Deferred.await(worker.ready).pipe(
             Effect.timeoutOrElse({
               duration: callTimeout,
@@ -810,11 +959,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
                   ) {
                     yield* buildServer(id, server).pipe(
                       Effect.flatMap(({ file }) =>
-                        startWorker(
-                          id,
-                          file,
-                          info.manifest?.commandPaletteActions?.map((action) => action.id) ?? [],
-                        ),
+                        startWorker(id, file, requiredMethods(info.manifest)),
                       ),
                       Effect.ignore,
                     );
@@ -841,9 +986,11 @@ export const make = Effect.fn("PluginHost.make")(function* (
           const record = records && Object.hasOwn(records, info.id) ? records[info.id] : undefined;
           const disabledIn = record?.disabledIn;
           const viewPlacements = record?.viewPlacements;
+          const draft = parseDraftPluginKey(info.id);
           const named = info.manifest?.connectors ?? [];
           return {
             ...info,
+            ...(draft === undefined ? {} : { draftThreadId: ThreadId.make(draft.threadId) }),
             ...(failure === undefined ? {} : { error: failure }),
             ...(disabledIn?.length ? { disabledIn } : {}),
             ...(viewPlacements ? { viewPlacements } : {}),
@@ -887,11 +1034,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
 
   const diskUse = Effect.fn("PluginHost.diskUse")(function* () {
     const folders = yield* pluginFolders();
-    const sizes = yield* Effect.forEach(
-      folders,
-      (id) => folderSize(path.join(config.pluginsDir, id)),
-      { concurrency: 4 },
-    );
+    const sizes = yield* Effect.forEach(folders, (id) => folderSize(dirOf(id)), { concurrency: 4 });
     return Object.fromEntries(folders.map((id, index) => [id, sizes[index] ?? 0]));
   });
 
@@ -1016,6 +1159,95 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return text;
   });
 
+  /** Sends one method call to the plugin's worker, starting it if needed. */
+  const request = Effect.fn("PluginHost.request")(function* (
+    pluginId: string,
+    manifest: PluginManifest & { readonly server: string },
+    method: string,
+    input: unknown,
+    options: {
+      readonly timeout: Duration.Input;
+      readonly timeoutDetail?: string;
+      readonly onProgress?: (message: string) => void;
+    },
+  ) {
+    const worker =
+      workers.get(pluginId) ??
+      (yield* buildServer(pluginId, manifest.server).pipe(
+        Effect.flatMap(({ file }) => startWorker(pluginId, file, requiredMethods(manifest))),
+      ));
+    const id = worker.nextId++;
+    return yield* Effect.callback<unknown, PluginError>((resume) => {
+      worker.pending.set(id, resume);
+      if (options.onProgress) worker.progress.set(id, options.onProgress);
+      worker.thread.postMessage({ id, method, input });
+      return Effect.sync(() => {
+        worker.pending.delete(id);
+        worker.progress.delete(id);
+      });
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: options.timeout,
+        orElse: () => {
+          stopWorker(pluginId, worker, `A call to ${method} did not answer in time`);
+          return Effect.fail(
+            new PluginError({
+              pluginId,
+              reason: "timeout",
+              ...(options.timeoutDetail ? { detail: options.timeoutDetail } : {}),
+            }),
+          );
+        },
+      }),
+    );
+  });
+
+  const callAgentTool = Effect.fn("PluginHost.callAgentTool")(function* (
+    input: {
+      readonly pluginId: string;
+      readonly tool: string;
+      readonly input: unknown;
+      readonly projectId?: ProjectId;
+    },
+    onProgress?: (message: string) => void,
+  ) {
+    const { pluginId } = input;
+    const manifest = yield* loadManifest(pluginId);
+    yield* ensureEnabled(pluginId, input.projectId);
+    const tool = manifest.agentTools?.find((candidate) => candidate.name === input.tool);
+    if (!tool) {
+      return yield* new PluginError({ pluginId, reason: "not-found", detail: input.tool });
+    }
+    if (manifest.server === undefined) {
+      return yield* new PluginError({ pluginId, reason: "no-server" });
+    }
+    const invalid = PluginToolInput.toolInputError(tool.input, input.input);
+    if (invalid !== undefined) {
+      return yield* new PluginError({ pluginId, reason: "invalid-input", detail: invalid });
+    }
+    const value = yield* request(
+      pluginId,
+      { ...manifest, server: manifest.server },
+      tool.name,
+      input.input,
+      {
+        timeout: agentToolTimeLimit,
+        timeoutDetail: `${tool.name} ran past the ${Duration.format(agentToolTimeLimit)} limit and was stopped. Longer work belongs in a workflow.`,
+        ...(onProgress ? { onProgress } : {}),
+      },
+    ).pipe(
+      // A stopped turn ends the worker, which is the only way to stop code stuck in a loop.
+      Effect.onInterrupt(() =>
+        Effect.sync(() => {
+          const worker = workers.get(pluginId);
+          if (worker) endWorker(pluginId, worker, `${tool.name} was cancelled`);
+        }),
+      ),
+    );
+    if (failures.delete(pluginId)) PubSub.publishUnsafe(changed, undefined);
+    return value;
+  });
+
   const call = Effect.fn("PluginHost.call")(function* (input: PluginCallInput) {
     const { pluginId, actionRevision } = input;
     const manifest = yield* loadManifest(pluginId);
@@ -1038,30 +1270,12 @@ export const make = Effect.fn("PluginHost.make")(function* (
         return yield* new PluginError({ pluginId, reason: "server-failed", detail: failure });
       }
     }
-    const worker =
-      workers.get(pluginId) ??
-      (yield* buildServer(pluginId, manifest.server).pipe(
-        Effect.flatMap(({ file }) =>
-          startWorker(
-            pluginId,
-            file,
-            manifest.commandPaletteActions?.map((action) => action.id) ?? [],
-          ),
-        ),
-      ));
-    const id = worker.nextId++;
-    const value = yield* Effect.callback<unknown, PluginError>((resume) => {
-      worker.pending.set(id, resume);
-      worker.thread.postMessage({ id, method: input.method, input: input.input });
-      return Effect.sync(() => worker.pending.delete(id));
-    }).pipe(
-      Effect.timeoutOrElse({
-        duration: callTimeout,
-        orElse: () => {
-          stopWorker(pluginId, worker, `A call to ${input.method} did not answer in time`);
-          return Effect.fail(new PluginError({ pluginId, reason: "timeout" }));
-        },
-      }),
+    const value = yield* request(
+      pluginId,
+      { ...manifest, server: manifest.server },
+      input.method,
+      input.input,
+      { timeout: callTimeout },
     );
     if (failures.delete(pluginId)) PubSub.publishUnsafe(changed, undefined);
     return value;
@@ -1069,10 +1283,11 @@ export const make = Effect.fn("PluginHost.make")(function* (
 
   /** The kept plugin folder for a client-sent id, or not-found; never a path outside `pluginsDir`. */
   const pluginFolder = Effect.fn("PluginHost.pluginFolder")(function* (pluginId: string) {
-    const folder = path.join(config.pluginsDir, pluginId);
-    const info = isPluginFolderName(pluginId)
-      ? yield* fs.stat(folder).pipe(Effect.option)
-      : undefined;
+    const folder = dirOf(pluginId);
+    const info =
+      pluginFolderOfKey(pluginId) === undefined
+        ? undefined
+        : yield* fs.stat(folder).pipe(Effect.option);
     if (info?._tag !== "Some" || info.value.type !== "Directory") {
       return yield* new PluginError({ pluginId, reason: "not-found" });
     }
@@ -1235,11 +1450,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
           // A server that cannot start shows as failed in the plugin list; the view just gets no values.
           yield* buildServer(input.pluginId, manifest.server).pipe(
             Effect.flatMap(({ file }) =>
-              startWorker(
-                input.pluginId,
-                file,
-                manifest.commandPaletteActions?.map((action) => action.id) ?? [],
-              ),
+              startWorker(input.pluginId, file, requiredMethods(manifest)),
             ),
             Effect.ignore,
           );
@@ -1259,6 +1470,228 @@ export const make = Effect.fn("PluginHost.make")(function* (
         );
       }),
     ).pipe(Stream.scoped, Stream.withSpan("PluginHost.channel"));
+
+  /** Every file under the plugin folder, `node_modules` included; lstat so symlinks are not followed. */
+  const folderFiles: (
+    root: string,
+    relative?: string,
+  ) => Effect.Effect<ReadonlyArray<PluginCheck.PluginFolderFile>> = Effect.fn(
+    "PluginHost.folderFiles",
+  )(function* (root: string, relative = "") {
+    const names = yield* fs
+      .readDirectory(path.join(root, relative))
+      .pipe(Effect.orElseSucceed(() => []));
+    const nested = yield* Effect.forEach(
+      // Dot folders at the top are tooling (.git), not plugin content.
+      names.filter((name) => relative !== "" || !name.startsWith(".")),
+      (name) =>
+        Effect.gen(function* () {
+          const child = relative === "" ? name : `${relative}/${name}`;
+          const info = yield* fs.lstat(path.join(root, child)).pipe(Effect.option);
+          if (info._tag === "None") return [];
+          if (info.value.type === "Directory") return yield* folderFiles(root, child);
+          return info.value.type === "File"
+            ? [{ relative: child, size: Number(info.value.size) }]
+            : [];
+        }),
+      { concurrency: 8 },
+    );
+    return nested.flat();
+  });
+
+  const check = Effect.fn("PluginHost.check")(function* (pluginId: string) {
+    const folder = yield* pluginFolder(pluginId);
+    const findings: Array<PluginCheck.PluginCheckFinding> = [];
+    const manifest = yield* loadManifest(pluginId).pipe(Effect.result);
+    if (manifest._tag === "Failure") {
+      findings.push({
+        level: "error",
+        where: PLUGIN_MANIFEST_FILE_NAME,
+        message: manifest.failure.detail ?? manifest.failure.message,
+      });
+    } else {
+      const { views = [], server } = manifest.success;
+      const targets = [
+        ...views.map((view, index) => ({
+          field: `views[${index}].entry`,
+          entry: view.entry,
+          outName: `view-${view.id}.js`,
+          platform: "browser" as const,
+        })),
+        ...(server === undefined
+          ? []
+          : [{ field: "server", entry: server, outName: "server.mjs", platform: "node" as const }]),
+      ];
+      let builtServer: string | undefined;
+      for (const target of targets) {
+        const built = yield* bundle(pluginId, target).pipe(Effect.result);
+        if (built._tag === "Failure") {
+          findings.push({
+            level: "error",
+            where: target.field,
+            message: built.failure.detail ?? built.failure.message,
+          });
+        } else if (target.field === "server") builtServer = built.success.file;
+      }
+      findings.push(...PluginCheck.agentToolFindings(pluginId, manifest.success.agentTools ?? []));
+      const methods = requiredMethods(manifest.success);
+      if (methods.length > 0 && server === undefined) {
+        findings.push({
+          level: "error",
+          where: "server",
+          message: "agent tools and command palette actions need a server entry.",
+        });
+      }
+      // Loads the server entry (not a call) to find declared methods it does not return.
+      if (methods.length > 0 && builtServer !== undefined) {
+        const started = yield* startWorker(pluginId, builtServer, methods).pipe(
+          Effect.flatMap((worker) =>
+            Deferred.await(worker.ready).pipe(
+              Effect.timeoutOrElse({
+                duration: callTimeout,
+                orElse: () =>
+                  Effect.fail(
+                    new PluginError({
+                      pluginId,
+                      reason: "timeout",
+                      detail: "The server entry did not finish starting",
+                    }),
+                  ),
+              }),
+            ),
+          ),
+          Effect.result,
+        );
+        if (started._tag === "Failure") {
+          findings.push({
+            level: "error",
+            where: "server",
+            message: started.failure.detail ?? started.failure.message,
+          });
+        }
+      }
+    }
+    const files = yield* folderFiles(folder);
+    const packageJson = files.some((file) => file.relative === "package.json")
+      ? yield* fs
+          .readFileString(path.join(folder, "package.json"))
+          .pipe(Effect.orElseSucceed(() => undefined))
+      : undefined;
+    findings.push(
+      ...PluginCheck.folderFindings({
+        pluginId,
+        folder,
+        files,
+        ...(packageJson === undefined ? {} : { packageJson }),
+      }),
+    );
+    return { folder, findings };
+  });
+
+  const reload = Effect.fn("PluginHost.reload")(function* (pluginId: string) {
+    yield* pluginFolder(pluginId);
+    // A stale revision makes the refresh end the worker and rebuild, restarting it for open views.
+    yield* refreshLock.withPermits(1)(
+      Effect.sync(() => {
+        const previous = loaded.get(pluginId);
+        if (previous) loaded.set(pluginId, { ...previous, revision: "" });
+      }),
+    );
+    yield* refresh(new Set([pluginId]));
+    const info = (yield* snapshot).find((plugin) => plugin.id === pluginId);
+    if (!info) return yield* new PluginError({ pluginId, reason: "not-found" });
+    return info;
+  });
+
+  const draftParts = (key: string) => {
+    const draft = parseDraftPluginKey(key);
+    return draft !== undefined && pluginFolderOfKey(key) !== undefined
+      ? Effect.succeed(draft)
+      : Effect.fail(new PluginError({ pluginId: key, reason: "not-found", detail: "not a draft" }));
+  };
+
+  const removeEmptyThreadFolder = Effect.fn("PluginHost.removeEmptyThreadFolder")(function* (
+    threadId: string,
+  ) {
+    const folder = path.join(config.pluginsDir, DRAFTS_FOLDER, threadFolder(threadId));
+    const left = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => ["?"]));
+    if (left.length === 0) yield* fs.remove(folder, { recursive: true }).pipe(Effect.ignore);
+  });
+
+  const createDraft = Effect.fn("PluginHost.createDraft")(function* (
+    threadId: string,
+    pluginId: string,
+  ) {
+    const key = draftPluginKey(pluginId, threadId);
+    if (pluginFolderOfKey(key) === undefined) {
+      return yield* new PluginError({ pluginId: key, reason: "not-found", detail: "invalid id" });
+    }
+    const folder = dirOf(key);
+    if (!(yield* fs.exists(folder).pipe(Effect.orElseSucceed(() => false)))) {
+      const kept = dirOf(pluginId);
+      const copyKept = yield* fs
+        .exists(path.join(kept, PLUGIN_MANIFEST_FILE_NAME))
+        .pipe(Effect.orElseSucceed(() => false));
+      yield* fs.makeDirectory(path.dirname(folder), { recursive: true }).pipe(
+        // Editing a kept plugin works on a copy; the kept one keeps running until Keep.
+        Effect.andThen(copyKept ? fs.copy(kept, folder) : fs.makeDirectory(folder)),
+        Effect.mapError(writeFailed(key)),
+      );
+    }
+    yield* refresh(new Set([key]));
+    return { pluginId: key, folder };
+  });
+
+  const keepDraft = Effect.fn("PluginHost.keepDraft")(function* (input: PluginKeepDraftInput) {
+    const key = input.pluginId;
+    const draft = yield* draftParts(key);
+    const folder = yield* pluginFolder(key);
+    const target = dirOf(draft.pluginId);
+    const exists = yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false));
+    if (exists && input.overwrite !== true) {
+      return yield* new PluginError({ pluginId: draft.pluginId, reason: "already-exists" });
+    }
+    yield* refreshLock.withPermits(1)(
+      Effect.gen(function* () {
+        yield* stopPlugin(key, "The draft was kept");
+        if (exists) {
+          // The kept plugin's storage stays: a draft copy only ever wrote to its own scratch storage.
+          yield* stopPlugin(draft.pluginId, "A draft replaced the plugin");
+          yield* fs.remove(target, { recursive: true }).pipe(Effect.mapError(writeFailed(key)));
+        }
+        yield* fs.rename(folder, target).pipe(Effect.mapError(writeFailed(key)));
+        yield* fs
+          .remove(path.join(config.pluginCacheDir, key), { recursive: true })
+          .pipe(Effect.ignore);
+        yield* storage.removePlugin(key).pipe(Effect.ignore);
+        yield* removeEmptyThreadFolder(draft.threadId);
+      }),
+    );
+    yield* refresh(new Set([key, draft.pluginId]));
+    return { pluginId: draft.pluginId };
+  }, mutationLock.withPermits(1));
+
+  const discardDraft = Effect.fn("PluginHost.discardDraft")(function* (key: string) {
+    const draft = yield* draftParts(key);
+    yield* remove(key);
+    yield* removeEmptyThreadFolder(draft.threadId);
+  });
+
+  const removeThreadDrafts = Effect.fn("PluginHost.removeThreadDrafts")(function* (
+    threadId: string,
+  ) {
+    const folder = threadFolder(threadId);
+    if (!DRAFT_THREAD_FOLDER.test(folder)) return;
+    const ids = yield* fs
+      .readDirectory(path.join(config.pluginsDir, DRAFTS_FOLDER, folder))
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    yield* Effect.forEach(
+      ids.filter(isPluginFolderName),
+      (id) => discardDraft(draftPluginKey(id, threadId)).pipe(Effect.ignore),
+      { discard: true },
+    );
+    yield* removeEmptyThreadFolder(threadId);
+  });
 
   const setConnectorCredential = Effect.fn("PluginHost.setConnectorCredential")(function* ({
     connectorId,
@@ -1290,6 +1723,13 @@ export const make = Effect.fn("PluginHost.make")(function* (
     });
 
   return PluginHost.of({
+    createDraft,
+    keepDraft,
+    discardDraft,
+    removeThreadDrafts,
+    callAgentTool,
+    check,
+    reload,
     list,
     diskUse,
     changes,

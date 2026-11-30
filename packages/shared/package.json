@@ -175,6 +175,10 @@
       "types": "./src/htmlRender.ts",
       "import": "./src/htmlRender.ts"
     },
+    "./pluginAuthoring": {
+      "types": "./src/pluginAuthoring.ts",
+      "import": "./src/pluginAuthoring.ts"
+    },
     "./favicon": {
       "types": "./src/favicon.ts",
       "import": "./src/favicon.ts"

@@ -71,7 +71,8 @@ const FILE_MAX_BYTES = 50 * 1024 * 1024;
 const KEY_MAX_LENGTH = 512;
 const SCOPE_ID_MAX_LENGTH = 256;
 
-const PLUGIN_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// A kept plugin's id, or a draft's `<id>@<threadId>` key with its own scratch storage.
+const PLUGIN_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:@[A-Za-z0-9_~-]+)?$/;
 const SCOPE = /^(project|thread):([\s\S]+)$/;
 // One flat name per file: no folders, no dot files (temp files), nothing Windows would rewrite.
 const FILE_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$/;

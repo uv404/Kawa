@@ -82,12 +82,16 @@ const plugins: ReadonlyArray<PluginInfo> = [
       ],
     },
   },
+  {
+    id: "board@other-thread",
+    draftThreadId: ThreadId.make("other-thread"),
+    revision: "1",
+    manifest: { id: "board", name: "Board", description: "", version: "1.0.0" },
+  },
 ];
 
-const call = (args: Record<string, unknown>) =>
-  Effect.flatMap(McpServer.McpServer, (server) =>
-    server.callTool({ name: "plugin_show", arguments: args }),
-  ).pipe(
+const call = (args: Record<string, unknown>, name = "plugin_show") =>
+  Effect.flatMap(McpServer.McpServer, (server) => server.callTool({ name, arguments: args })).pipe(
     Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
     Effect.provideService(McpSchema.McpServerClient, client),
   );
@@ -120,10 +124,12 @@ it.effect("refuses what it cannot show, saying how to fix it", () =>
         Effect.map((result) => (result.isError ? JSON.stringify(result.content) : "shown")),
       );
     expect(yield* refusal({ pluginId: "nope", viewId: "meter" })).toContain(
-      "Plugins: quota, off, moved",
+      "Installed: quota (views: meter [chat], panel [side-panel]); off (views: meter [chat]); moved (views: meter [side-panel])",
     );
     expect(yield* refusal({ pluginId: "off", viewId: "meter" })).toContain("turned off");
-    expect(yield* refusal({ pluginId: "quota", viewId: "gone" })).toContain("Views: meter, panel");
+    expect(yield* refusal({ pluginId: "quota", viewId: "gone" })).toContain(
+      "Views: meter [chat], panel [side-panel]",
+    );
     expect(yield* refusal({ pluginId: "quota", viewId: "panel" })).toContain(
       "to its placements in plugin.json",
     );
@@ -134,4 +140,45 @@ it.effect("refuses what it cannot show, saying how to fix it", () =>
       yield* refusal({ pluginId: "quota", viewId: "meter", input: { blob: "x".repeat(5_000) } }),
     ).toContain("Pass an id");
   }).pipe(Effect.provide(layer)),
+);
+
+it.effect(
+  "lists the plugins this thread can use, with the ids and placements plugin_show takes",
+  () =>
+    Effect.gen(function* () {
+      const result = yield* call({}, "plugin_list");
+      expect(result.structuredContent).toEqual({
+        plugins: [
+          {
+            pluginId: "quota",
+            name: "Quota",
+            description: "",
+            status: "on",
+            views: [
+              { viewId: "meter", title: "Meter", placements: ["chat"] },
+              { viewId: "panel", title: "Panel", placements: ["side-panel"] },
+            ],
+            agentTools: [],
+          },
+          {
+            pluginId: "off",
+            name: "Off",
+            description: "",
+            status: "turned off",
+            views: [{ viewId: "meter", title: "Meter", placements: ["chat"] }],
+            agentTools: [],
+          },
+          {
+            pluginId: "moved",
+            name: "Moved",
+            description: "",
+            status: "on",
+            views: [{ viewId: "meter", title: "Meter", placements: ["side-panel"] }],
+            agentTools: [],
+          },
+        ],
+      });
+      const one = yield* call({ pluginId: "moved" }, "plugin_list");
+      expect(one.structuredContent).toMatchObject({ plugins: [{ pluginId: "moved" }] });
+    }).pipe(Effect.provide(layer)),
 );

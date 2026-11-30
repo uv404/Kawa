@@ -20,6 +20,7 @@ import {
   PluginCallInput,
   PluginChannelInput,
   PluginDeleteInput,
+  PluginKeepDraftInput,
   PluginDiskUse,
   PluginError,
   PluginInfo,
@@ -556,6 +557,8 @@ export const WS_METHODS = {
   pluginsSetProjectEnabled: "plugins.setProjectEnabled",
   pluginsSetViewPlacements: "plugins.setViewPlacements",
   pluginsDelete: "plugins.delete",
+  pluginsKeepDraft: "plugins.keepDraft",
+  pluginsDiscardDraft: "plugins.discardDraft",
   pluginsChannel: "plugins.channel",
   connectorsSet: "connectors.set",
   mcpAppsReadResource: "mcpApps.readResource",
@@ -1880,6 +1883,16 @@ const WsPluginsDeleteRpc = Rpc.make(WS_METHODS.pluginsDelete, {
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
 });
 
+const WsPluginsKeepDraftRpc = Rpc.make(WS_METHODS.pluginsKeepDraft, {
+  payload: PluginKeepDraftInput,
+  error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
+});
+
+const WsPluginsDiscardDraftRpc = Rpc.make(WS_METHODS.pluginsDiscardDraft, {
+  payload: PluginDeleteInput,
+  error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
+});
+
 const WsPluginsChannelRpc = Rpc.make(WS_METHODS.pluginsChannel, {
   payload: PluginChannelInput,
   success: Schema.Unknown,
@@ -2829,6 +2842,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsSetProjectEnabledRpc,
   WsPluginsSetViewPlacementsRpc,
   WsPluginsDeleteRpc,
+  WsPluginsKeepDraftRpc,
+  WsPluginsDiscardDraftRpc,
   WsPluginsChannelRpc,
   WsConnectorsSetRpc,
   WsMcpAppsUpdateModelContextRpc,

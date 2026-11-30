@@ -575,9 +575,11 @@ export const layerAssetRoute = HttpRouter.add(
   SIGNED_URL_ROUTE_OPTIONS,
 );
 
-const PLUGIN_VIEW_PATH = /^\/api\/plugins\/([a-z0-9-]+)\/views\/([a-z0-9-]+)\.js$/;
+const PLUGIN_VIEW_PATH =
+  /^\/api\/plugins\/([a-z0-9-]+(?:@[A-Za-z0-9_~-]+)?)\/views\/([a-z0-9-]+)\.js$/;
 const isProjectId = Schema.is(ProjectId);
-const PLUGIN_STORAGE_PATH = /^\/api\/plugins\/([a-z0-9-]+)\/storage\/([^/]+)\/([^/]+)$/;
+const PLUGIN_STORAGE_PATH =
+  /^\/api\/plugins\/([a-z0-9-]+(?:@[A-Za-z0-9_~-]+)?)\/storage\/([^/]+)\/([^/]+)$/;
 
 const pluginStorageFileResponse = Effect.fn("http.pluginStorageFile")(function* (
   match: RegExpExecArray,

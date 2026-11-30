@@ -40,7 +40,7 @@ One raw recursive `fs.watch` on the plugins folder only marks plugins dirty. Aft
 
 ## Draft state is the folder's location
 
-A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the folder. A flag in `plugin.json` or a database row could disagree with the folder after a crash or a manual copy, and would leak thread ids into exports. Editing a kept plugin works on a draft copy, which reads the plugin's storage but writes to a scratch layer.
+A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the folder. A flag in `plugin.json` or a database row could disagree with the folder after a crash or a manual copy, and would leak thread ids into exports. Everything else addresses a draft as `<id>@<threadId>`, so a draft copy of a kept plugin gets its own worker, build cache and storage while the kept one keeps running. The copy starts with empty storage rather than reading the kept plugin's; it can never change the kept plugin's data, and its storage is dropped on Keep or Discard. MCP tool names cannot hold that key, so a draft's agent tools share the kept plugin's names and resolve to the draft only in its own thread.
 
 ## On/off and origin live in server settings, not the folder
 
@@ -60,6 +60,10 @@ Server code publishes with `api.publish(channel, value)`; a view reads it with `
 
 `PubSub.publishUnsafe` ignores the sliding strategy and drops the new item when full, so channels publish a void signal and viewers read the last value when they send.
 
+## Agent tools are listed from the manifest and hidden, not removed
+
+Each `agentTools` entry becomes the MCP tool `<pluginId>__<name>` without starting the plugin, so listing tools costs nothing. MCP has no way to remove a tool, so a plugin that is turned off or deleted keeps its registration and fails its visibility check, which also makes calls to it fail as not found. Cancel and the time limit end the plugin's worker, the only way to stop code stuck in a loop, along with what it started through `api.spawn`.
+
 ## Connector credentials never reach plugin code
 
 `api.connectors.fetch(id, path, init)` is answered on the main side: the worker sends the request, the host adds the credential from the secret store (`connector-<id>`) and returns status, headers and body. The path is resolved under the connector's `baseUrl` and refused if it leaves that origin or base path, since any other URL would receive the user's credential. `Set-Cookie` and `WWW-Authenticate` are dropped from responses, and a plugin header with the auth header's name is replaced. A plugin may only call connectors it names in `"connectors"`. Each plugin's connector status rides on its entry in the plugin list rather than a stream of its own, so the Connect state in views and Settings follows connect and disconnect at once.
@@ -73,6 +77,10 @@ Server code publishes with `api.publish(channel, value)`; a view reads it with `
 ## MCP connectors are names in the shared MCP server list
 
 A plugin lists servers in `"mcpServers"` by their name in Claude Code's config, the same list the Settings MCP servers page edits, and calls them with `api.mcp.tools(server)` and `api.mcp.call(server, tool, args)`. The launch (with its env and header secrets) is resolved and run on the main side, so the plugin never sees it. A server missing from the list shows **Needs <name> · Add it** in the view and Settings, which opens the MCP servers page; a server that fails to connect fails that call with text, and the view decides how to show it.
+
+## The authoring guide comes with `plugin_draft`
+
+How to build a plugin is text in `packages/shared/src/pluginAuthoring.ts`, returned by `plugin_draft` rather than installed as a skill. Skills belong to each provider (Claude Code owns its own), while the tool result reaches every provider and costs context only in a thread that starts a draft. The always-loaded agent instructions carry one line: one-off pictures use `html_render`; live or kept UI is a draft plugin.
 
 ## Events notify; they never wait
 

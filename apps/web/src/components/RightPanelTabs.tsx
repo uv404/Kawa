@@ -1,3 +1,4 @@
+import { useParams } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -27,7 +28,11 @@ import type {
   ResolvedKeybindingsConfig,
   ThreadId,
 } from "@t3tools/contracts";
-import { isPluginEnabledForProject, pluginViewPlacements } from "@t3tools/contracts";
+import {
+  isPluginEnabledForProject,
+  isPluginVisibleInThread,
+  pluginViewPlacements,
+} from "@t3tools/contracts";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import {
@@ -366,8 +371,11 @@ function usePluginSideViews(
   projectId: ProjectId | undefined,
 ): ReadonlyArray<PluginSideView> {
   const plugins = usePlugins(environmentId);
+  // A draft offers its views only in the thread that owns it.
+  const { threadId } = useParams({ strict: false });
   return plugins.flatMap((plugin): PluginSideView[] => {
     if (!isPluginEnabledForProject(plugin, projectId)) return [];
+    if (!isPluginVisibleInThread(plugin, threadId)) return [];
     if (!plugin.manifest) {
       return [{ key: plugin.id, title: plugin.id, target: null, error: plugin.error }];
     }

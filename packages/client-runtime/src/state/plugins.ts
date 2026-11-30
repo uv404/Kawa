@@ -48,5 +48,13 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-command:plugins:delete",
       tag: WS_METHODS.pluginsDelete,
     }),
+    keepDraft: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:keep-draft",
+      tag: WS_METHODS.pluginsKeepDraft,
+    }),
+    discardDraft: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:discard-draft",
+      tag: WS_METHODS.pluginsDiscardDraft,
+    }),
   };
 }
