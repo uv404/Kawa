@@ -111,7 +111,9 @@ export function pluginViewPlacements(
   view: Pick<PluginView, "id" | "placements">,
 ): ReadonlyArray<PluginViewPlacement> {
   const chosen = plugin.viewPlacements?.[view.id];
-  return chosen ? view.placements.filter((placement) => chosen.includes(placement)) : view.placements;
+  return chosen
+    ? view.placements.filter((placement) => chosen.includes(placement))
+    : view.placements;
 }
 
 export function isPluginEnabledForProject(
