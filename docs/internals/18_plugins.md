@@ -18,6 +18,12 @@ The shared set (React, `tonicode`, `tonicode/ui`, `lucide-react`, `recharts`, `@
 
 An error boundary catches thrown errors, not hangs: a view with an infinite loop freezes the window. Safe mode and crash detection on the next start are the way out, and the agent's text-only check loop is meant to catch problems before the user sees them.
 
+## Safe mode is server state; the crash offer belongs to the window
+
+Safe mode turns every plugin off on the server without changing the saved on/off choices, so the Plugins tab can still turn off or delete the plugin that broke. It starts on with `T3CODE_SAFE_MODE=1`, which the desktop sets for `--safe-mode`. Help › Restart in Safe Mode relaunches with that flag, because a relaunch reaches a window a view has frozen and a renderer action would not.
+
+A looping view freezes the window, not the server, so the window detects it: a localStorage key is set while a view is open and cleared on `pagehide`, which a frozen page never runs. On the next start the key holds every view back until the user answers the safe mode offer.
+
 ## The text preview renders in the server browser
 
 `plugin_preview` loads the built web client at an isolated origin in the server's headless browser. The page gets a binding for the selected plugin's view calls, so it can run the plugin's real server methods without an environment session. The preview reuses the app's view loader and styles, and the thread stores the screenshot separately from the model's text report.

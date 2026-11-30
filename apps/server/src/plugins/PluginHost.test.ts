@@ -560,6 +560,39 @@ describe("PluginHost", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live("safe mode runs no plugin code and keeps each saved on/off choice", () =>
+    Effect.gen(function* () {
+      yield* installFixture();
+      const host = yield* PluginHost.PluginHost;
+      const hello = () =>
+        host.list().pipe(Effect.map((plugins) => plugins.find((plugin) => plugin.id === "hello")));
+      yield* host.call({ pluginId: "hello", method: "greet" });
+
+      yield* host.setSafeMode(true);
+      const plugin = yield* hello();
+      expect(plugin).toMatchObject({ safeMode: true, manifest: { name: "Hello" } });
+      expect(plugin?.disabled).toBeUndefined();
+      expect(isPluginEnabledForProject(plugin!)).toBe(false);
+      const call = yield* host
+        .call({ pluginId: "hello", method: "greet" })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(call.reason).toBe("disabled");
+      expect((yield* host.buildView("hello", "greeting").pipe(Effect.flip)).reason).toBe(
+        "disabled",
+      );
+      // The Plugins tab still works: turning the broken plugin off is saved for later.
+      yield* host.setEnabled({ pluginId: "hello", enabled: false });
+      expect(yield* hello()).toMatchObject({ safeMode: true, disabled: true });
+      yield* host.setEnabled({ pluginId: "hello", enabled: true });
+
+      yield* host.setSafeMode(false);
+      expect((yield* hello())?.safeMode).toBeUndefined();
+      expect(yield* host.call({ pluginId: "hello", method: "greet" })).toEqual({
+        message: "Hello, world, from hello's server code.",
+      });
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("a plugin turned off in saved settings starts off", () =>
     Effect.gen(function* () {
       yield* installFixture();

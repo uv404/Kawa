@@ -13128,5 +13128,12 @@
     }
   ],
   "5f6a8d0ecf8ff898": "Necesita {name} · Añadir",
-  "df4dd70c835a1e48": "Borrador · solo se muestra en este hilo"
+  "df4dd70c835a1e48": "Borrador · solo se muestra en este hilo",
+  "48e85ffacdd240de": "¿Iniciar en modo seguro?",
+  "5b30afdcbfae0b81": "La última vez la app no se cerró normalmente mientras había vistas de plugins abiertas. El modo seguro desactiva todos los plugins hasta que lo desactives en Configuración, Plugins.",
+  "07e7ddfa33756cc5": "Iniciar normalmente",
+  "661ce6b8add10440": "Usar modo seguro",
+  "4c3a72ecb46c5c77": "Modo seguro",
+  "5a4e15a88101e3da": "Todos los plugins están desactivados hasta que desactives el modo seguro. Arregla o desactiva el que falló.",
+  "5979b7060bd3377f": "Desactiva todos los plugins sin cambiar cuáles están activados."
 }

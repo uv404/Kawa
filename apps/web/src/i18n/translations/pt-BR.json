@@ -13133,5 +13133,12 @@
     }
   ],
   "5f6a8d0ecf8ff898": "Precisa de {name} · Adicionar",
-  "df4dd70c835a1e48": "Rascunho · aparece só nesta conversa"
+  "df4dd70c835a1e48": "Rascunho · aparece só nesta conversa",
+  "48e85ffacdd240de": "Iniciar no modo de segurança?",
+  "5b30afdcbfae0b81": "Da última vez, o app não fechou normalmente enquanto havia visualizações de plugins abertas. O modo de segurança desativa todos os plugins até você desativá-lo em Configurações, Plugins.",
+  "07e7ddfa33756cc5": "Iniciar normalmente",
+  "661ce6b8add10440": "Usar modo de segurança",
+  "4c3a72ecb46c5c77": "Modo de segurança",
+  "5a4e15a88101e3da": "Todos os plugins ficam desativados até você desativar o modo de segurança. Corrija ou desative o que falhou.",
+  "5979b7060bd3377f": "Desativa todos os plugins sem mudar quais estão ativados."
 }

@@ -5,6 +5,7 @@ import * as NodeURL from "node:url";
 import * as NodeWorkerThreads from "node:worker_threads";
 
 import * as Cause from "effect/Cause";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -82,6 +83,11 @@ export class PluginHost extends Context.Service<
     ) => Effect.Effect<string, PluginError>;
     /** Calls a method the plugin's server entry returned, in that plugin's worker thread. */
     readonly call: (input: PluginCallInput) => Effect.Effect<unknown, PluginError>;
+    /**
+     * Safe mode: every plugin is off until it is turned off or the server restarts. Starts on with
+     * `T3CODE_SAFE_MODE=1` (the desktop's `--safe-mode`), so a plugin that breaks Tonicode can be fixed.
+     */
+    readonly setSafeMode: (enabled: boolean) => Effect.Effect<void>;
     /** Turns a plugin off (stops its worker, builds nothing) or back on; saved in server settings. */
     readonly setEnabled: (input: PluginSetEnabledInput) => Effect.Effect<void, PluginError>;
     readonly setProjectEnabled: (
@@ -441,6 +447,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     readonly callTimeout?: Duration.Input;
     /** Agent tools run longer than view calls; past this, longer work belongs in a workflow. */
     readonly agentToolTimeLimit?: Duration.Input;
+    readonly safeMode?: boolean;
   } = {},
 ) {
   const config = yield* ServerConfig.ServerConfig;
@@ -456,6 +463,8 @@ export const make = Effect.fn("PluginHost.make")(function* (
   // Storage calls arrive in worker message callbacks and finish even if the worker is stopped.
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   const apiProviders = new Map<string, PluginApiHandler>();
+  let safeMode =
+    options.safeMode ?? (yield* Config.Boolean("T3CODE_SAFE_MODE").pipe(Config.withDefault(false)));
 
   /** The folder of a plugin key; keys from clients are checked with `pluginFolderOfKey` first. */
   const dirOf = (key: string) => path.join(config.pluginsDir, ...(pluginFolderOfKey(key) ?? [key]));
@@ -871,6 +880,8 @@ export const make = Effect.fn("PluginHost.make")(function* (
     if (disabled) {
       return { id: pluginId, revision, manifest: manifest.success, disabled } satisfies PluginInfo;
     }
+    if (safeMode)
+      return { id: pluginId, revision, manifest: manifest.success } satisfies PluginInfo;
     const { views = [], server, commandPaletteActions = [] } = manifest.success;
     const actionIds = commandPaletteActions.map((action) => action.id);
     const built = yield* Effect.forEach(
@@ -994,6 +1005,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
             ...(failure === undefined ? {} : { error: failure }),
             ...(disabledIn?.length ? { disabledIn } : {}),
             ...(viewPlacements ? { viewPlacements } : {}),
+            ...(safeMode ? { safeMode } : {}),
             ...(named.length > 0
               ? {
                   connectors: named.map(
@@ -1125,6 +1137,9 @@ export const make = Effect.fn("PluginHost.make")(function* (
     pluginId: string,
     projectId?: ProjectId,
   ) {
+    if (safeMode) {
+      return yield* new PluginError({ pluginId, reason: "disabled", detail: "Safe mode is on" });
+    }
     if (!(yield* isEnabled(pluginId, projectId))) {
       return yield* new PluginError({ pluginId, reason: "disabled" });
     }
@@ -1322,6 +1337,19 @@ export const make = Effect.fn("PluginHost.make")(function* (
     // Forget the last load so the next refresh rebuilds it (on) or skips its builds (off).
     yield* refreshLock.withPermits(1)(stopPlugin(pluginId, "The plugin was turned off"));
     yield* refresh(new Set([pluginId]));
+  }, mutationLock.withPermits(1));
+
+  const setSafeMode = Effect.fn("PluginHost.setSafeMode")(function* (enabled: boolean) {
+    if (safeMode === enabled) return;
+    safeMode = enabled;
+    // Every plugin loads again: on, nothing builds or runs; off, each builds as usual.
+    yield* refreshLock.withPermits(1)(
+      Effect.forEach([...loaded.keys()], (id) => stopPlugin(id, "Safe mode was turned on"), {
+        discard: true,
+      }),
+    );
+    yield* refresh("all");
+    PubSub.publishUnsafe(changed, undefined);
   }, mutationLock.withPermits(1));
 
   const setProjectEnabled = Effect.fn("PluginHost.setProjectEnabled")(
@@ -1736,6 +1764,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     buildView,
     call,
     setEnabled,
+    setSafeMode,
     setProjectEnabled,
     setViewPlacements,
     remove,

@@ -13140,5 +13140,12 @@
     }
   ],
   "5f6a8d0ecf8ff898": "Behöver {name} · Lägg till",
-  "df4dd70c835a1e48": "Utkast · visas bara i den här tråden"
+  "df4dd70c835a1e48": "Utkast · visas bara i den här tråden",
+  "48e85ffacdd240de": "Starta i felsäkert läge?",
+  "5b30afdcbfae0b81": "Appen stängdes inte normalt förra gången medan plugin-vyer var öppna. Felsäkert läge stänger av alla plugins tills du stänger av det under Inställningar, Plugins.",
+  "07e7ddfa33756cc5": "Starta normalt",
+  "661ce6b8add10440": "Använd felsäkert läge",
+  "4c3a72ecb46c5c77": "Felsäkert läge",
+  "5a4e15a88101e3da": "Alla plugins är avstängda tills du stänger av felsäkert läge. Åtgärda eller stäng av den som gick sönder.",
+  "5979b7060bd3377f": "Stänger av alla plugins utan att ändra vilka som är på."
 }

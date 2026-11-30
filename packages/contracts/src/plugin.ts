@@ -140,6 +140,8 @@ export const PluginInfo = Schema.Struct({
   viewPlacements: PluginInstallRecord.fields.viewPlacements,
   /** Status of each connector the manifest names, so views and Settings show Connect. */
   connectors: Schema.optionalKey(Schema.Array(ConnectorInfo)),
+  /** Safe mode is on: no plugin code runs, whatever `disabled` (the saved choice) says. */
+  safeMode: Schema.optionalKey(Schema.Boolean),
 });
 export type PluginInfo = typeof PluginInfo.Type;
 
@@ -190,10 +192,14 @@ export function pluginViewPlacements(
 }
 
 export function isPluginEnabledForProject(
-  plugin: Pick<PluginInfo, "disabled" | "disabledIn">,
+  plugin: Pick<PluginInfo, "disabled" | "disabledIn" | "safeMode">,
   projectId?: ProjectId | null,
 ): boolean {
-  return !plugin.disabled && (projectId == null || !plugin.disabledIn?.includes(projectId));
+  return (
+    !plugin.disabled &&
+    !plugin.safeMode &&
+    (projectId == null || !plugin.disabledIn?.includes(projectId))
+  );
 }
 
 /** Bytes each plugin folder takes on disk, `node_modules` included and the build cache not, keyed by id. */
@@ -215,6 +221,10 @@ export const PluginSetEnabledInput = Schema.Struct({
   enabled: Schema.Boolean,
 });
 export type PluginSetEnabledInput = typeof PluginSetEnabledInput.Type;
+
+/** Safe mode turns every plugin off on this server until it is turned off or the server restarts. */
+export const PluginSetSafeModeInput = Schema.Struct({ enabled: Schema.Boolean });
+export type PluginSetSafeModeInput = typeof PluginSetSafeModeInput.Type;
 
 export const PluginSetProjectEnabledInput = PluginSetEnabledInput.mapFields((fields) => ({
   ...fields,

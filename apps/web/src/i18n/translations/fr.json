@@ -13133,5 +13133,12 @@
     }
   ],
   "5f6a8d0ecf8ff898": "Nécessite {name} · Ajouter",
-  "df4dd70c835a1e48": "Brouillon · visible uniquement dans ce fil"
+  "df4dd70c835a1e48": "Brouillon · visible uniquement dans ce fil",
+  "48e85ffacdd240de": "Démarrer en mode sans échec ?",
+  "5b30afdcbfae0b81": "La dernière fois, l'app ne s'est pas fermée normalement alors que des vues de plugins étaient ouvertes. Le mode sans échec désactive tous les plugins jusqu'à ce que vous le désactiviez dans Paramètres, Plugins.",
+  "07e7ddfa33756cc5": "Démarrer normalement",
+  "661ce6b8add10440": "Utiliser le mode sans échec",
+  "4c3a72ecb46c5c77": "Mode sans échec",
+  "5a4e15a88101e3da": "Tous les plugins sont désactivés jusqu'à ce que vous désactiviez le mode sans échec. Corrigez ou désactivez celui qui pose problème.",
+  "5979b7060bd3377f": "Désactive tous les plugins sans changer lesquels sont activés."
 }

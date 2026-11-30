@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import type { DesktopUpdateChannel } from "@t3tools/contracts";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -41,6 +42,9 @@ type DesktopApplicationMenuRuntimeServices =
   | DesktopUpdates.DesktopUpdates
   | DesktopWindow.DesktopWindow
   | ElectronDialog.ElectronDialog;
+
+/** Starts Tonicode with every plugin off; the server reads it as `T3CODE_SAFE_MODE`. */
+const SAFE_MODE_FLAG = "--safe-mode";
 
 const { logInfo: logUpdaterInfo } = makeComponentLogger("desktop-updater");
 
@@ -229,6 +233,19 @@ export const make = Effect.gen(function* () {
         return;
       }
       runMenuEffect("paste-as-text", dispatchMenuAction("paste-as-text"));
+    };
+    // A relaunch reaches a window frozen by a plugin view, which a renderer action could not.
+    const safeModeClick = () => {
+      runMenuEffect(
+        "restart-in-safe-mode",
+        Effect.gen(function* () {
+          const args = yield* HostProcess.Arguments;
+          yield* electronApp.relaunch({
+            args: [...args.slice(1).filter((arg) => arg !== SAFE_MODE_FLAG), SAFE_MODE_FLAG],
+          });
+          yield* electronApp.quit;
+        }),
+      );
     };
     const zoomClick = (direction: DesktopWindow.MainWindowZoomDirection) => () => {
       runMenuEffect(`zoom-${direction}`, zoomMainWindow(direction));
@@ -423,6 +440,15 @@ export const make = Effect.gen(function* () {
           {
             label: m(msg("Check for Updates...")),
             click: checkForUpdatesClick,
+          },
+          { type: "separator" },
+          {
+            label: m(
+              msg("Restart in Safe Mode", {
+                $context: "Help menu item, starts with all plugins off",
+              }),
+            ),
+            click: safeModeClick,
           },
         ],
       },

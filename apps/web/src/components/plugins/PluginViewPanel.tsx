@@ -1,9 +1,10 @@
+import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { isPluginEnabledForProject, type EnvironmentId, type ProjectId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { PuzzleIcon } from "lucide-react";
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { keptPluginId, pluginEnvironment, usePlugins } from "~/state/plugins";
@@ -15,6 +16,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "..
 import { Spinner } from "../ui/spinner";
 import { ConnectorsNeeded, missingConnectors, useMissingMcpServers } from "./ConnectorConnect";
 import { DraftPluginActions } from "./DraftPluginActions";
+import { markPluginViewsOpen, pluginCrashOfferAtom } from "./pluginCrashGuard";
 import { PluginViewContext } from "./pluginViewHooks";
 import {
   fetchPluginFile,
@@ -80,6 +82,8 @@ function LoadedPluginView(props: {
 }) {
   const gt = useGT();
   const load = use(pluginViewLoad(props.pluginId, props.viewId, props.version, props.projectId));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks localStorage so a freeze is seen on the next start
+  useEffect(markPluginViewsOpen, []);
   if (!load.ok) return <PluginViewProblem error={load.error} onRetry={props.onRetry} />;
   const View = load.View;
   return (
@@ -133,8 +137,10 @@ export function PluginViewPanel(props: {
   const unconnected = missingConnectors(plugin?.connectors);
   const missingMcpServers = useMissingMcpServers(props.environmentId, plugin?.manifest?.mcpServers);
   const fetchFile = useStableCallback((url: string) => fetchPluginFile(pluginId, url));
+  const waitingForCrashOffer = useAtomValue(pluginCrashOfferAtom);
+  if (waitingForCrashOffer) return null;
   if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) {
-    return <PluginTurnedOff forProject={!plugin.disabled} />;
+    return <PluginTurnedOff forProject={!plugin.disabled && !plugin.safeMode} />;
   }
   if (unconnected.length > 0 || missingMcpServers.length > 0) {
     return (

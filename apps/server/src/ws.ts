@@ -2711,6 +2711,7 @@ export const layerWsRpc = (
         [WS_METHODS.pluginsSubscribe]: () => pluginHost.changes,
         [WS_METHODS.pluginsDiskUse]: () => pluginHost.diskUse(),
         [WS_METHODS.pluginsSetEnabled]: (input) => pluginHost.setEnabled(input),
+        [WS_METHODS.pluginsSetSafeMode]: (input) => pluginHost.setSafeMode(input.enabled),
         [WS_METHODS.pluginsSetProjectEnabled]: (input) => pluginHost.setProjectEnabled(input),
         [WS_METHODS.pluginsSetViewPlacements]: (input) => pluginHost.setViewPlacements(input),
         [WS_METHODS.pluginsDelete]: (input) => pluginHost.remove(input.pluginId),

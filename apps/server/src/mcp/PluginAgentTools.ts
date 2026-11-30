@@ -22,7 +22,7 @@ export interface AgentToolEntry {
 export const activeAgentTools = (plugins: ReadonlyArray<PluginInfo>) => {
   const tools = new Map<string, Array<AgentToolEntry>>();
   for (const plugin of plugins) {
-    if (plugin.disabled || !plugin.manifest) continue;
+    if (plugin.disabled || plugin.safeMode || !plugin.manifest) continue;
     for (const tool of plugin.manifest.agentTools ?? []) {
       const name = `${plugin.manifest.id}__${tool.name}`;
       const entry: AgentToolEntry = {

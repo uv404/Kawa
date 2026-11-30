@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isPluginEnabledForProject,
@@ -17,6 +17,7 @@ import { useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { DraftPluginActions } from "../plugins/DraftPluginActions";
+import { pluginCrashOfferAtom } from "../plugins/pluginCrashGuard";
 import { formatBytes } from "../../lib/formatBytes";
 import { useProjects, useThreadShell } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -104,21 +105,24 @@ function PluginsSection({
             description={gt("Plugins the agent builds and you keep show up here.")}
           />
         ) : (
-          plugins.map((plugin) => {
-            const bytes = diskUse.data?.[plugin.id];
-            return (
-              <PluginRow
-                key={plugin.id}
-                environmentId={environmentId}
-                plugin={plugin}
-                projects={projects}
-                projectId={projectId}
-                size={
-                  bytes !== undefined ? formatBytes(bytes) : diskUse.error === null ? "…" : null
-                }
-              />
-            );
-          })
+          <>
+            <SafeModeRow environmentId={environmentId} on={plugins.some((p) => p.safeMode)} />
+            {plugins.map((plugin) => {
+              const bytes = diskUse.data?.[plugin.id];
+              return (
+                <PluginRow
+                  key={plugin.id}
+                  environmentId={environmentId}
+                  plugin={plugin}
+                  projects={projects}
+                  projectId={projectId}
+                  size={
+                    bytes !== undefined ? formatBytes(bytes) : diskUse.error === null ? "…" : null
+                  }
+                />
+              );
+            })}
+          </>
         )}
       </SettingsSection>
       {drafts.length > 0 ? (
@@ -134,6 +138,50 @@ function PluginsSection({
         </SettingsSection>
       ) : null}
     </>
+  );
+}
+
+function SafeModeRow({
+  environmentId,
+  on,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly on: boolean;
+}) {
+  const gt = useGT();
+  const canManage = useAtomValue(pluginEnvironment.setSafeMode.permissionAtom(environmentId));
+  const setSafeMode = useAtomCommand(pluginEnvironment.setSafeMode, {
+    label: "turn plugin safe mode on or off",
+  });
+  const releaseHeldViews = useAtomSet(pluginCrashOfferAtom);
+  const [requested, setRequested] = useState<boolean | null>(null);
+  const toggle = async (enabled: boolean) => {
+    setRequested(enabled);
+    await setSafeMode({ environmentId, input: { enabled } });
+    if (!enabled) releaseHeldViews(false);
+    setRequested(null);
+  };
+  return (
+    <SettingsRow
+      title={gt("Safe mode")}
+      description={
+        on
+          ? gt(
+              "Every plugin is off until you turn safe mode off. Fix or turn off the one that broke.",
+            )
+          : gt("Turns every plugin off without changing which ones are on.")
+      }
+      control={
+        canManage ? (
+          <Switch
+            checked={requested ?? on}
+            disabled={requested !== null}
+            onCheckedChange={(enabled) => void toggle(enabled)}
+            aria-label={gt("Safe mode")}
+          />
+        ) : null
+      }
+    />
   );
 }
 
@@ -335,7 +383,7 @@ function PluginRow({
                 <TooltipPopup>{gt("Disk use")}</TooltipPopup>
               </Tooltip>
             )}
-            {plugin.disabled ? (
+            {plugin.disabled || plugin.safeMode ? (
               <Badge size="sm" variant="outline">
                 {gt("Off", { $context: "plugin status" })}
               </Badge>

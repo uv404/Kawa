@@ -55,13 +55,15 @@ export const layer = McpToolAccess.toLayer(PluginShowToolkit, {
             status:
               plugin.manifest === undefined
                 ? `failed to load: ${plugin.error ?? "unknown"}`
-                : plugin.disabled
-                  ? "turned off"
-                  : !isPluginEnabledForProject(plugin, thread?.projectId)
-                    ? "turned off for this project"
-                    : plugin.draftThreadId !== undefined
-                      ? "this thread's draft"
-                      : "on",
+                : plugin.safeMode
+                  ? "off: safe mode is on"
+                  : plugin.disabled
+                    ? "turned off"
+                    : !isPluginEnabledForProject(plugin, thread?.projectId)
+                      ? "turned off for this project"
+                      : plugin.draftThreadId !== undefined
+                        ? "this thread's draft"
+                        : "on",
             views: (plugin.manifest?.views ?? []).map((view) => ({
               viewId: view.id,
               title: view.title,
@@ -88,6 +90,9 @@ export const layer = McpToolAccess.toLayer(PluginShowToolkit, {
       }
       if (!isPluginVisibleInThread(plugin, scope.thread?.threadId)) {
         return yield* invalid(`Plugin "${pluginId}" is another thread's draft.`);
+      }
+      if (plugin.safeMode) {
+        return yield* invalid(`Safe mode is on: no plugin runs until the user turns it off.`);
       }
       if (!isPluginEnabledForProject(plugin, thread?.projectId)) {
         return yield* invalid(`Plugin "${pluginId}" is turned off for this project.`);

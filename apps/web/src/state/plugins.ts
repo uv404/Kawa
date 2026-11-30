@@ -56,7 +56,9 @@ export function pluginPaletteActions(
   const actions = new Map<KeybindingCommand, PluginPaletteAction>();
   for (const plugin of plugins) {
     // Palette actions are not tied to a thread, so drafts never add any.
-    if (plugin.error !== undefined || plugin.disabled || !plugin.manifest) continue;
+    if (plugin.error !== undefined || plugin.disabled || plugin.safeMode || !plugin.manifest) {
+      continue;
+    }
     if (plugin.draftThreadId !== undefined) continue;
     for (const action of plugin.manifest.commandPaletteActions ?? []) {
       actions.set(`plugin.${plugin.id}.${action.id}`, {

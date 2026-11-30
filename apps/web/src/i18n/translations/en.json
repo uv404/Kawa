@@ -13142,5 +13142,12 @@
     }
   ],
   "5f6a8d0ecf8ff898": "Needs {name} · Add it",
-  "df4dd70c835a1e48": "Draft · shows only in this thread"
+  "df4dd70c835a1e48": "Draft · shows only in this thread",
+  "48e85ffacdd240de": "Start in safe mode?",
+  "5b30afdcbfae0b81": "The app did not close normally last time while plugin views were open. Safe mode turns every plugin off until you turn it off in Settings, Plugins.",
+  "07e7ddfa33756cc5": "Start normally",
+  "661ce6b8add10440": "Use safe mode",
+  "4c3a72ecb46c5c77": "Safe mode",
+  "5a4e15a88101e3da": "Every plugin is off until you turn safe mode off. Fix or turn off the one that broke.",
+  "5979b7060bd3377f": "Turns every plugin off without changing which ones are on."
 }

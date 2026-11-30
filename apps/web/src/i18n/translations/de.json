@@ -13133,5 +13133,12 @@
     " verbinden"
   ],
   "5f6a8d0ecf8ff898": "Benötigt {name} · Hinzufügen",
-  "df4dd70c835a1e48": "Entwurf · nur in diesem Thread sichtbar"
+  "df4dd70c835a1e48": "Entwurf · nur in diesem Thread sichtbar",
+  "48e85ffacdd240de": "Im abgesicherten Modus starten?",
+  "5b30afdcbfae0b81": "Die App wurde beim letzten Mal nicht normal beendet, während Plugin-Ansichten geöffnet waren. Der abgesicherte Modus schaltet alle Plugins aus, bis du ihn unter Einstellungen, Plugins ausschaltest.",
+  "07e7ddfa33756cc5": "Normal starten",
+  "661ce6b8add10440": "Abgesicherten Modus verwenden",
+  "4c3a72ecb46c5c77": "Abgesicherter Modus",
+  "5a4e15a88101e3da": "Alle Plugins sind aus, bis du den abgesicherten Modus ausschaltest. Repariere das fehlerhafte Plugin oder schalte es aus.",
+  "5979b7060bd3377f": "Schaltet alle Plugins aus, ohne zu ändern, welche eingeschaltet sind."
 }
