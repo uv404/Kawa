@@ -73,5 +73,26 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-command:plugins:discard-draft",
       tag: WS_METHODS.pluginsDiscardDraft,
     }),
+    exportZip: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:export",
+      tag: WS_METHODS.pluginsExport,
+    }),
+    importZip: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:import",
+      tag: WS_METHODS.pluginsImport,
+    }),
+    /** Marketplace status, pushed after each check, install, update or publish. */
+    marketplace: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:plugins:marketplace",
+      tag: WS_METHODS.pluginsMarketplace,
+    }),
+    marketplaceAction: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:marketplace-action",
+      tag: WS_METHODS.pluginsMarketplaceAction,
+    }),
+    addConnector: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:add-connector",
+      tag: WS_METHODS.pluginsAddConnector,
+    }),
   };
 }

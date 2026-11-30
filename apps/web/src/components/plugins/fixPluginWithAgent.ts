@@ -13,7 +13,7 @@ export const fixPluginPrompt = (plugin: Pick<PluginInfo, "id" | "folder" | "erro
   [
     `The plugin "${plugin.manifest?.name ?? plugin.id}" (${plugin.id}) failed in Tonicode. Find the cause and fix it.`,
     ...(plugin.folder === undefined ? [] : [`Plugin folder: ${plugin.folder}`]),
-    `Error:\n\`\`\`\n${plugin.error ?? "unknown"}\n\`\`\``,
+    `Error:\n\`\`\`\n${(plugin.error ?? "unknown").slice(-6_000)}\n\`\`\``,
     `Saving a file reloads the plugin. Run plugin_check on "${plugin.id}" until it reports no problems.`,
   ].join("\n\n");
 

@@ -90,6 +90,8 @@ import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import * as PluginHandlers from "./toolkits/plugin/handlers.ts";
 import { PluginToolkit } from "./toolkits/plugin/tools.ts";
+import * as PluginMarketplaceHandlers from "./toolkits/pluginMarketplace/handlers.ts";
+import { PluginMarketplaceToolkit } from "./toolkits/pluginMarketplace/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
 import {
   PreviewSnapshotTool,
@@ -1461,6 +1463,10 @@ const layerWorkflowToolkit = toolkitRegistration(WorkflowToolkit, WorkflowHandle
 
 export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
 export const layerPluginToolkit = toolkitRegistration(PluginToolkit, PluginHandlers.layer);
+const layerPluginMarketplaceToolkit = toolkitRegistration(
+  PluginMarketplaceToolkit,
+  PluginMarketplaceHandlers.layer,
+);
 
 export const layerPluginShowToolkit = toolkitRegistration(
   PluginShowToolkit,
@@ -1627,6 +1633,7 @@ export const layerTools = Layer.mergeAll(
   layerEnvironmentToolkit,
   layerThemeToolkit,
   layerPluginToolkit,
+  layerPluginMarketplaceToolkit,
   layerPluginAgentTools,
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,

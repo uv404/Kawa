@@ -20,6 +20,12 @@ import { DraftPluginActions } from "../plugins/DraftPluginActions";
 import { useFixPluginWithAgent } from "../plugins/fixPluginWithAgent";
 import { PluginSettingsSection } from "./PluginSettingsSection";
 import { pluginCrashOfferAtom } from "../plugins/pluginCrashGuard";
+import { PluginMarketplaceSection, PluginPublishButton } from "../plugins/PluginMarketplace";
+import {
+  PluginAddConnectorButton,
+  PluginExportButton,
+  PluginImportButtons,
+} from "../plugins/PluginTransfer";
 import { formatBytes } from "../../lib/formatBytes";
 import { useProjects, useThreadShell } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -88,10 +94,12 @@ function PluginsSection({
   const projects = useProjects().filter((project) => project.environmentId === environmentId);
   // Walks every plugin folder, so it runs when this page opens rather than on each reload.
   const diskUse = useEnvironmentQuery(pluginEnvironment.diskUse({ environmentId, input: {} }));
+  const canImport = useAtomValue(pluginEnvironment.importZip.permissionAtom(environmentId));
   return (
     <>
       <SettingsSection
         {...searchableSetting("plugins")}
+        headerAction={canImport ? <PluginImportButtons environmentId={environmentId} /> : null}
         description={gt("Saving a plugin's files reloads it here and in open views.")}
       >
         {plugins === null && AsyncResult.isFailure(result) ? (
@@ -136,6 +144,7 @@ function PluginsSection({
             plugin={plugin}
           />
         ))}
+      <PluginMarketplaceSection environmentId={environmentId} plugins={plugins ?? []} />
       {drafts.length > 0 ? (
         <SettingsSection
           title={gt("Drafts")}
@@ -388,6 +397,13 @@ function PluginRow({
                       environmentId={environmentId}
                       connector={connector}
                     />
+                  ) : canManage ? (
+                    <PluginAddConnectorButton
+                      key={connector.id}
+                      environmentId={environmentId}
+                      pluginId={plugin.id}
+                      connectorId={connector.id}
+                    />
                   ) : (
                     <Badge key={connector.id} size="sm" variant="error">
                       {gt("Needs {name}", { name: connector.id })}
@@ -459,6 +475,8 @@ function PluginRow({
             ) : null}
             {canManage ? (
               <>
+                <PluginPublishButton environmentId={environmentId} plugin={plugin} />
+                <PluginExportButton environmentId={environmentId} plugin={plugin} />
                 <Button
                   size="icon-xs"
                   variant="ghost-destructive"

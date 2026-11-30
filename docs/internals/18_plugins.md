@@ -58,6 +58,16 @@ Per-machine plugin records (on/off, whether it came from the marketplace) are on
 
 A plugin's `settings` show as its own section of the Plugins tab and save into its own storage under a reserved key, not server settings: they live and go with the rest of its data (kept on reinstall, gone on delete), and a draft starts from the defaults. Values are checked against the declared type on the main side, and server code reads them with `api.settings()`, which fills in defaults for anything unsaved or no longer valid.
 
+## Export and import leave out every dot file
+
+A zip or folder carries the plugin's files without `node_modules`, symlinks or any name starting with `.`: a plugin's `.npmrc` or `.env` holds tokens on the way out, and an imported zip's own `.npmrc` would point `npm ci` at another registry on the way in. Import unpacks and runs `npm ci --omit=dev --ignore-scripts` in a dot folder under `plugins/`, so the watcher ignores it and moving it into place is one rename. A failed `npm ci` still installs the plugin and shows npm's output as its error, over the build error the missing modules cause.
+
+## The marketplace is a git checkout, and main is current
+
+The team marketplace is one git repo (`marketplace.json` plus `plugins/<id>/`). The server keeps a checkout of it next to the plugin build cache and runs the user's own `git`, so whatever credential helper they already use (Git Credential Manager on Windows) signs in; Tonicode stores no marketplace credential. Install and update copy a plugin folder from main through the same steps as a zip import. Update means "match main" in either direction, so reverting a merge request on main shows as a rollback. Only the URL and each plugin's `fromMarketplace` flag are stored, in the `plugins` settings key; the version comes from `plugin.json`.
+
+Publish pushes `publish/<id>-<version>` and opens the merge request through the source control provider that the checkout's remote resolves to. When that fails, the user still gets GitLab's create-merge-request link, built from the remote URL with any user or token removed. `t3 plugin` calls the `plugin_marketplace` MCP tool on the running server, so the CLI, agents and the Plugins tab share one service.
+
 ## Plugin storage has its own database
 
 Key-value storage is in `plugin-storage.sqlite`, not `statev2.sqlite`. Upstream migrates the main database often, so a fork migration there would conflict on merges, and a runaway plugin must not bloat or lock the database the app depends on.

@@ -1,4 +1,8 @@
-import { GitCommandError, OrchestrationDispatchCommandError } from "@t3tools/contracts";
+import {
+  GitCommandError,
+  OrchestrationDispatchCommandError,
+  PluginDistributionError,
+} from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
@@ -129,6 +133,7 @@ import * as ThreadManagementService from "./orchestration-v2/ThreadManagementSer
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
+import * as PluginDistribution from "./plugins/PluginDistribution.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
@@ -1489,6 +1494,7 @@ export const layerWsRpc = (
       const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
       const pluginHost = yield* PluginHost.PluginHost;
+      const pluginDistribution = yield* PluginDistribution.PluginDistribution;
       const mcpSignIn = yield* McpSignIn.McpSignIn;
       const claudeMcpServers = yield* ClaudeMcpServers.ClaudeMcpServers;
       const claudeSkillSettings = yield* ClaudeSkillSettings.ClaudeSkillSettings;
@@ -2721,6 +2727,24 @@ export const layerWsRpc = (
         [WS_METHODS.pluginsKeepDraft]: (input) => pluginHost.keepDraft(input).pipe(Effect.asVoid),
         [WS_METHODS.pluginsDiscardDraft]: (input) => pluginHost.discardDraft(input.pluginId),
         [WS_METHODS.pluginsChannel]: (input) => pluginHost.channel(input),
+        [WS_METHODS.pluginsExport]: (input) =>
+          pluginDistribution
+            .exportZip(input.pluginId)
+            .pipe(
+              Effect.map(({ fileName, bytes }) => ({ fileName, zipBase64: Base64.encode(bytes) })),
+            ),
+        [WS_METHODS.pluginsImport]: (input) =>
+          Effect.fromResult(Base64.decode(input.zipBase64)).pipe(
+            Effect.mapError(
+              () => new PluginDistributionError({ pluginId: "plugin", reason: "invalid-package" }),
+            ),
+            Effect.flatMap((bytes) =>
+              pluginDistribution.importZip(bytes, { overwrite: input.overwrite === true }),
+            ),
+          ),
+        [WS_METHODS.pluginsAddConnector]: (input) => pluginDistribution.addConnector(input),
+        [WS_METHODS.pluginsMarketplace]: () => pluginDistribution.marketplaceChanges,
+        [WS_METHODS.pluginsMarketplaceAction]: (input) => pluginDistribution.marketplace(input),
         [WS_METHODS.providerMcpSignInStart]: (input) => mcpSignIn.start(input),
         [WS_METHODS.providerMcpSignInComplete]: (input) => mcpSignIn.complete(input),
         [WS_METHODS.providerMcpServersList]: (input) => claudeMcpServers.list(input),
@@ -3849,6 +3873,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const pluginHost = yield* PluginHost.PluginHost;
+    const pluginDistribution = yield* PluginDistribution.PluginDistribution;
     const sql = yield* SqlClient.SqlClient;
     return HttpRouter.add(
       "GET",
@@ -3964,7 +3989,12 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               // Workers are per plugin, not per connection.
-              Layer.provide(Layer.succeed(PluginHost.PluginHost, pluginHost)),
+              Layer.provide(
+                Layer.mergeAll(
+                  Layer.succeed(PluginHost.PluginHost, pluginHost),
+                  Layer.succeed(PluginDistribution.PluginDistribution, pluginDistribution),
+                ),
+              ),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(
