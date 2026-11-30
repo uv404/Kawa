@@ -40,6 +40,10 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-command:plugins:set-project-enabled",
       tag: WS_METHODS.pluginsSetProjectEnabled,
     }),
+    setViewPlacements: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:set-view-placements",
+      tag: WS_METHODS.pluginsSetViewPlacements,
+    }),
     delete: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:plugins:delete",
       tag: WS_METHODS.pluginsDelete,

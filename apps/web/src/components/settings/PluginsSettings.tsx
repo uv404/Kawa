@@ -1,8 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   isPluginEnabledForProject,
+  pluginViewPlacements,
   type EnvironmentId,
   type PluginInfo,
+  type PluginViewPlacement,
   type ProjectId,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
@@ -21,6 +23,7 @@ import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Skeleton } from "../ui/skeleton";
 import { Switch } from "../ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -265,6 +268,67 @@ function PluginRow({
           ))}
         </CollapsiblePanel>
       ) : null}
+      {projectId === undefined && !plugin.disabled ? (
+        <PluginViewPlacementRows environmentId={environmentId} plugin={plugin} />
+      ) : null}
     </Collapsible>
+  );
+}
+
+/** Where each view shows, for views that allow more than one placement. Saved on this machine. */
+function PluginViewPlacementRows({
+  environmentId,
+  plugin,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly plugin: PluginInfo;
+}) {
+  const gt = useGT();
+  const canMove = useAtomValue(pluginEnvironment.setViewPlacements.permissionAtom(environmentId));
+  const setViewPlacements = useAtomCommand(pluginEnvironment.setViewPlacements, {
+    label: "move plugin view",
+  });
+  const views = (plugin.manifest?.views ?? []).filter((view) => view.placements.length > 1);
+  if (!canMove || views.length === 0) return null;
+  const labels: Record<PluginViewPlacement, string> = {
+    chat: gt("Chat", { $context: "plugin view placement" }),
+    "side-panel": gt("Side panel", { $context: "plugin view placement" }),
+    page: gt("Page", { $context: "plugin view placement" }),
+    "home-widget": gt("Home", { $context: "plugin view placement, the new-thread screen" }),
+    "status-item": gt("Status", { $context: "plugin view placement, above the sidebar footer" }),
+  };
+  return (
+    <div className="ms-4">
+      {views.map((view) => (
+        <SettingsRow
+          key={view.id}
+          title={view.title}
+          description={gt("Where this view shows")}
+          control={
+            <ToggleGroup
+              multiple
+              value={[...pluginViewPlacements(plugin, view)]}
+              onValueChange={(next) => {
+                const placements = view.placements.filter((placement) => next.includes(placement));
+                const [first, ...rest] = placements;
+                // At least one: removing a view altogether is turning its plugin off.
+                if (first === undefined) return;
+                void setViewPlacements({
+                  environmentId,
+                  input: { pluginId: plugin.id, viewId: view.id, placements: [first, ...rest] },
+                });
+              }}
+              aria-label={gt("Where {view} shows", { view: view.title })}
+            >
+              {view.placements.map((placement) => (
+                <ToggleGroupItem key={placement} value={placement}>
+                  {labels[placement]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          }
+        />
+      ))}
+    </div>
   );
 }

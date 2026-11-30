@@ -72,3 +72,18 @@ it("lists views for any placement", () => {
   expect(getPluginViews([meter], null, "page")).toEqual([]);
   expect(getPluginViews([{ ...meter, disabled: true }], null, "status-item")).toEqual([]);
 });
+
+it("shows a moved view only in the placements the user chose", () => {
+  const view: PluginView = {
+    id: "quota",
+    title: "Quota",
+    icon: "gauge",
+    entry: "Quota.tsx",
+    placements: ["page", "home-widget"],
+  };
+  const moved = { ...plugin("meter", [view]), viewPlacements: { quota: ["home-widget" as const] } };
+  expect(getPluginViews([moved], null, "page")).toEqual([]);
+  expect(getPluginViews([moved], null, "home-widget").map((entry) => entry.viewId)).toEqual([
+    "quota",
+  ]);
+});

@@ -1,4 +1,4 @@
-import { ProjectId } from "@t3tools/contracts";
+import { pluginViewPlacements, ProjectId } from "@t3tools/contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
@@ -27,7 +27,7 @@ function PluginPage() {
   const catalog = usePluginPageCatalog(useHandleNewThread());
   const plugin = catalog?.plugins?.find((item) => item.id === pluginId);
   const page = plugin?.manifest?.views?.find(
-    (view) => view.id === viewId && view.placements.includes("page"),
+    (view) => view.id === viewId && pluginViewPlacements(plugin, view).includes("page"),
   );
   const loading = catalog !== null && catalog.plugins === null;
   const title = page?.title ?? gt("Plugin pages");

@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { isPluginEnabledForProject, ProjectId } from "@t3tools/contracts";
+import { isPluginEnabledForProject, pluginViewPlacements, ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -544,6 +544,64 @@ describe("PluginHost", () => {
       expect(reenabled?.disabledIn).toEqual([secondProject]);
       expect(yield* host.buildView(pluginId, "main", firstProject)).toContain("function View");
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.live("saves where a view shows, only among the placements it allows", () =>
+    Effect.gen(function* () {
+      const host = yield* PluginHost.PluginHost;
+      const settings = yield* ServerSettings.ServerSettingsService;
+      const pluginId = "mover";
+      yield* writePlugin(pluginId, {
+        "plugin.json": manifest(pluginId, {
+          views: [
+            {
+              id: "main",
+              title: "Mover",
+              icon: "puzzle",
+              entry: "View.tsx",
+              placements: ["side-panel", "page", "home-widget"],
+            },
+          ],
+        }),
+        "View.tsx": "export default function View() { return null; }",
+      });
+      const viewOf = (info: (typeof listed)[number] | undefined) => info?.manifest?.views?.[0];
+      const listed = yield* host.list();
+
+      yield* host.setViewPlacements({
+        pluginId,
+        viewId: "main",
+        placements: ["page", "status-item"],
+      });
+      const [moved] = yield* host.list();
+      expect(moved?.viewPlacements).toEqual({ main: ["page"] });
+      expect(pluginViewPlacements(moved!, viewOf(moved)!)).toEqual(["page"]);
+      expect((yield* settings.getSettings).plugins.installed[pluginId]?.viewPlacements).toEqual({
+        main: ["page"],
+      });
+
+      const disallowed = yield* host
+        .setViewPlacements({ pluginId, viewId: "main", placements: ["status-item"] })
+        .pipe(Effect.flip);
+      expect(disallowed.reason).toBe("not-found");
+      const missing = yield* host
+        .setViewPlacements({ pluginId, viewId: "nope", placements: ["page"] })
+        .pipe(Effect.flip);
+      expect(missing.reason).toBe("not-found");
+
+      yield* host.setViewPlacements({
+        pluginId,
+        viewId: "main",
+        placements: ["side-panel", "page", "home-widget"],
+      });
+      const [reset] = yield* host.list();
+      expect(reset?.viewPlacements).toBeUndefined();
+      expect(viewOf(listed[0]) && pluginViewPlacements(reset!, viewOf(listed[0])!)).toEqual([
+        "side-panel",
+        "page",
+        "home-widget",
+      ]);
+    }).pipe(Effect.provide(layerTest)),
   );
 
   it.live("deletes a plugin's folder, cache and record, and never a path outside it", () =>

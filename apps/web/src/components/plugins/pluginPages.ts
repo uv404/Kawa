@@ -1,5 +1,6 @@
 import {
   isPluginEnabledForProject,
+  pluginViewPlacements,
   type PluginInfo,
   type PluginViewPlacement,
   type ProjectId,
@@ -15,7 +16,7 @@ export function getPluginViews(
     const { manifest } = plugin;
     if (!manifest || !isPluginEnabledForProject(plugin, projectId)) return [];
     return (manifest.views ?? [])
-      .filter((view) => view.placements.includes(placement))
+      .filter((view) => pluginViewPlacements(plugin, view).includes(placement))
       .map((view) => ({
         pluginId: plugin.id,
         pluginName: manifest.name,
