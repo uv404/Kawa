@@ -75,8 +75,6 @@ import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
-import { PluginToolkit } from "./toolkits/plugin/tools.ts";
-import * as PluginHandlers from "./toolkits/plugin/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import * as ProjectHandlers from "./toolkits/project/handlers.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
@@ -90,6 +88,8 @@ import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
 import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
+import * as PluginHandlers from "./toolkits/plugin/handlers.ts";
+import { PluginToolkit } from "./toolkits/plugin/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
 import {
   PreviewSnapshotTool,
@@ -1460,6 +1460,7 @@ export const layerThreadToolkit = toolkitRegistration(ThreadToolkit, ThreadHandl
 const layerWorkflowToolkit = toolkitRegistration(WorkflowToolkit, WorkflowHandlers.layer);
 
 export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
+export const layerPluginToolkit = toolkitRegistration(PluginToolkit, PluginHandlers.layer);
 
 export const layerPluginShowToolkit = toolkitRegistration(
   PluginShowToolkit,
@@ -1484,8 +1485,6 @@ const layerEnvironmentToolkit = toolkitRegistration(
 const layerThemeToolkit = toolkitRegistration(ThemeToolkit, ThemeHandlers.layer).pipe(
   Layer.provide(ThreadCommandExecutor.layer),
 );
-
-const layerPluginToolkit = toolkitRegistration(PluginToolkit, PluginHandlers.layer);
 
 const PLUGIN_TOOL_EMPTY_INPUT = { type: "object", properties: {} } as const;
 

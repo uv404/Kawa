@@ -403,6 +403,11 @@ export class ServerBrowser extends Context.Service<
 
     readonly clearProfile: (profileId: string) => Effect.Effect<void, PreviewClearProfileError>;
 
+    readonly scratchPage: (viewport: {
+      readonly width: number;
+      readonly height: number;
+    }) => Effect.Effect<Page, ServerBrowserLaunchError, Scope.Scope>;
+
     readonly profileReporter: Effect.Effect<ProfileReporter, never, Scope.Scope>;
   }
 >()("t3/preview/ServerBrowser") {}
@@ -3796,7 +3801,21 @@ const make = Effect.gen(function* () {
       catch: (cause) => new PreviewClearProfileError({ profileId, cause }),
     });
 
+  const scratchPage = Effect.fn("ServerBrowser.scratchPage")(function* (viewport: {
+    readonly width: number;
+    readonly height: number;
+  }) {
+    return yield* Effect.acquireRelease(
+      Effect.tryPromise({
+        try: () => contexts.scratchPage({ viewport, serviceWorkers: "block" }),
+        catch: (cause) => new ServerBrowserLaunchError({ cause }),
+      }),
+      (page) => Effect.promise(() => page.context().close().catch(constVoid)),
+    );
+  });
+
   return ServerBrowser.of({
+    scratchPage,
     attachViewer,
     clearProfile,
     profileReporter,

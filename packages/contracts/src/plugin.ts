@@ -20,6 +20,20 @@ export const PluginViewPlacement = Schema.Literals([
 ]);
 export type PluginViewPlacement = typeof PluginViewPlacement.Type;
 
+export const PLUGIN_PREVIEW_PATH = "/plugin-preview";
+
+const PreviewDimension = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2048 }));
+
+export const PluginPreviewInput = Schema.Struct({
+  pluginId: KebabCaseId,
+  viewId: KebabCaseId,
+  placement: PluginViewPlacement,
+  width: PreviewDimension,
+  height: PreviewDimension,
+  appearance: Schema.optionalKey(Schema.Literals(["light", "dark"])),
+});
+export type PluginPreviewInput = typeof PluginPreviewInput.Type;
+
 export const PluginView = Schema.Struct({
   id: KebabCaseId,
   title: TrimmedNonEmptyString,
