@@ -134,6 +134,17 @@ export class PluginHost extends Context.Service<
     readonly keepDraft: (
       input: PluginKeepDraftInput,
     ) => Effect.Effect<{ readonly pluginId: string }, PluginError>;
+    /**
+     * Moves a prepared folder to `plugins/<id>`; replacing a kept plugin needs `overwrite`, and its
+     * storage and settings record stay. `installError` (npm's output) shows as the plugin's error
+     * until it is installed again or reloaded.
+     */
+    readonly install: (input: {
+      readonly folder: string;
+      readonly pluginId: string;
+      readonly overwrite: boolean;
+      readonly installError?: string;
+    }) => Effect.Effect<void, PluginError>;
     /** Deletes a draft with its build cache and scratch storage. */
     readonly discardDraft: (key: string) => Effect.Effect<void, PluginError>;
     /** Deletes every draft a thread owns; called when the thread is deleted, not archived. */
@@ -463,6 +474,8 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const workers = new Map<string, PluginWorker>();
   // Why a plugin's server code was stopped; cleared by its next successful call or a reload.
   const failures = new Map<string, string>();
+  // Why installing a plugin's dependencies failed; shown over its build error, which it causes.
+  const installErrors = new Map<string, string>();
   // The last load of each plugin folder, keyed by id; `revision` is its source fingerprint.
   const loaded = new Map<string, PluginInfo>();
   const changed = yield* PubSub.sliding<void>(1);
@@ -982,7 +995,9 @@ export const make = Effect.fn("PluginHost.make")(function* (
       [...loaded.values()]
         .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
         .map((info): PluginInfo => {
-          const failure = info.error === undefined ? failures.get(info.id) : undefined;
+          const failure =
+            installErrors.get(info.id) ??
+            (info.error === undefined ? failures.get(info.id) : undefined);
           const record = records && Object.hasOwn(records, info.id) ? records[info.id] : undefined;
           const disabledIn = record?.disabledIn;
           const viewPlacements = record?.viewPlacements;
@@ -1302,6 +1317,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     Effect.suspend(() => {
       const worker = workers.get(pluginId);
       failures.delete(pluginId);
+      installErrors.delete(pluginId);
       loaded.delete(pluginId);
       if (!worker) return Effect.void;
       endWorker(pluginId, worker, reason);
@@ -1593,6 +1609,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     // A stale revision makes the refresh end the worker and rebuild, restarting it for open views.
     yield* refreshLock.withPermits(1)(
       Effect.sync(() => {
+        installErrors.delete(pluginId);
         const previous = loaded.get(pluginId);
         if (previous) loaded.set(pluginId, { ...previous, revision: "" });
       }),
@@ -1671,6 +1688,39 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return { pluginId: draft.pluginId };
   }, mutationLock.withPermits(1));
 
+  const install = Effect.fn("PluginHost.install")(function* (input: {
+    readonly folder: string;
+    readonly pluginId: string;
+    readonly overwrite: boolean;
+    readonly installError?: string;
+  }) {
+    const { pluginId } = input;
+    if (!isPluginFolderName(pluginId)) {
+      return yield* new PluginError({ pluginId, reason: "invalid-manifest", detail: "invalid id" });
+    }
+    const target = dirOf(pluginId);
+    const exists = yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false));
+    if (exists && !input.overwrite) {
+      return yield* new PluginError({ pluginId, reason: "already-exists" });
+    }
+    yield* refreshLock.withPermits(1)(
+      Effect.gen(function* () {
+        yield* stopPlugin(pluginId, "The plugin was replaced");
+        if (exists) {
+          yield* fs
+            .remove(target, { recursive: true })
+            .pipe(Effect.mapError(writeFailed(pluginId)));
+        }
+        yield* fs.rename(input.folder, target).pipe(Effect.mapError(writeFailed(pluginId)));
+        yield* fs
+          .remove(path.join(config.pluginCacheDir, pluginId), { recursive: true })
+          .pipe(Effect.ignore);
+        if (input.installError !== undefined) installErrors.set(pluginId, input.installError);
+      }),
+    );
+    yield* refresh(new Set([pluginId]));
+  }, mutationLock.withPermits(1));
+
   const discardDraft = Effect.fn("PluginHost.discardDraft")(function* (key: string) {
     const draft = yield* draftParts(key);
     yield* remove(key);
@@ -1725,6 +1775,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
   return PluginHost.of({
     createDraft,
     keepDraft,
+    install,
     discardDraft,
     removeThreadDrafts,
     callAgentTool,

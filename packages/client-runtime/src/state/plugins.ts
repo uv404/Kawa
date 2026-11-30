@@ -56,5 +56,17 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-command:plugins:discard-draft",
       tag: WS_METHODS.pluginsDiscardDraft,
     }),
+    exportZip: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:export",
+      tag: WS_METHODS.pluginsExport,
+    }),
+    importZip: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:import",
+      tag: WS_METHODS.pluginsImport,
+    }),
+    addConnector: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:add-connector",
+      tag: WS_METHODS.pluginsAddConnector,
+    }),
   };
 }

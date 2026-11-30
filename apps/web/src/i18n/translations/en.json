@@ -13142,5 +13142,14 @@
     }
   ],
   "5f6a8d0ecf8ff898": "Needs {name} · Add it",
-  "df4dd70c835a1e48": "Draft · shows only in this thread"
+  "df4dd70c835a1e48": "Draft · shows only in this thread",
+  "167fef104d10b0d9": "This plugin is too large to import.",
+  "748f619142041ac7": "Replace {name}? Its data stays.",
+  "7eeb88459346b3f1": "Could not import the plugin",
+  "151fd67282bb170f": "Imported {name}",
+  "a37d75d8874d2940": "Imported {name}, but installing its dependencies failed",
+  "9112a9cec82e44bf": "Import zip",
+  "69252ec97d4f139c": "Import folder",
+  "ff797442497fe1f4": "Export {name} as a zip",
+  "49ef332209118fd2": "Fix with agent"
 }

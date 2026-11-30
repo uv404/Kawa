@@ -13133,5 +13133,14 @@
     " verbinden"
   ],
   "5f6a8d0ecf8ff898": "Benötigt {name} · Hinzufügen",
-  "df4dd70c835a1e48": "Entwurf · nur in diesem Thread sichtbar"
+  "df4dd70c835a1e48": "Entwurf · nur in diesem Thread sichtbar",
+  "167fef104d10b0d9": "Dieses Plug-in ist zu groß zum Importieren.",
+  "748f619142041ac7": "{name} ersetzen? Seine Daten bleiben erhalten.",
+  "7eeb88459346b3f1": "Das Plug-in konnte nicht importiert werden",
+  "151fd67282bb170f": "{name} importiert",
+  "a37d75d8874d2940": "{name} importiert, aber die Installation seiner Abhängigkeiten ist fehlgeschlagen",
+  "9112a9cec82e44bf": "ZIP importieren",
+  "69252ec97d4f139c": "Ordner importieren",
+  "ff797442497fe1f4": "{name} als ZIP exportieren",
+  "49ef332209118fd2": "Mit Agent beheben"
 }

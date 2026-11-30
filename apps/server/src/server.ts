@@ -122,6 +122,7 @@ import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as PluginDraftCleanup from "./plugins/PluginDraftCleanup.ts";
 import * as PluginData from "./plugins/PluginData.ts";
+import * as PluginDistribution from "./plugins/PluginDistribution.ts";
 import * as PluginEvents from "./plugins/PluginEvents.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
 import * as PluginMcp from "./plugins/PluginMcp.ts";
@@ -891,6 +892,14 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   // Layers memoize by reference, so this is the same policy the settings layer reads.
   Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(ManagedPolicy.layer))),
   Layer.provideMerge(ExternalLauncher.layer),
+  // Export, import and the marketplace; needs the host below and the npm/git runner.
+  Layer.provideMerge(
+    PluginDistribution.layer.pipe(
+      Layer.provide(layerServerSettings),
+      Layer.provide(ServerSecretStore.layer),
+      Layer.provide(ProcessRunner.layer),
+    ),
+  ),
   // One worker per plugin, shared by the view route and every WebSocket connection.
   Layer.provideMerge(
     PluginHost.layer.pipe(

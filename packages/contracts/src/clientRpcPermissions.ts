@@ -124,6 +124,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Keep makes a draft run outside its thread; discard deletes its folder.
   [WS_METHODS.pluginsKeepDraft]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsDiscardDraft]: AuthTerminalOperateScope,
+  // Import runs npm and code from the zip; export hands out the plugin's source.
+  [WS_METHODS.pluginsImport]: AuthTerminalOperateScope,
+  [WS_METHODS.pluginsExport]: AuthTerminalOperateScope,
+  [WS_METHODS.pluginsAddConnector]: AuthTerminalOperateScope,
   // A credential lets plugin code act as the user on that API.
   [WS_METHODS.connectorsSet]: AuthTerminalOperateScope,
 } as const;

@@ -13140,5 +13140,14 @@
     }
   ],
   "5f6a8d0ecf8ff898": "Behöver {name} · Lägg till",
-  "df4dd70c835a1e48": "Utkast · visas bara i den här tråden"
+  "df4dd70c835a1e48": "Utkast · visas bara i den här tråden",
+  "167fef104d10b0d9": "Det här pluginet är för stort för att importeras.",
+  "748f619142041ac7": "Ersätta {name}? Dess data behålls.",
+  "7eeb88459346b3f1": "Det gick inte att importera pluginet",
+  "151fd67282bb170f": "{name} importerades",
+  "a37d75d8874d2940": "{name} importerades, men installationen av dess beroenden misslyckades",
+  "9112a9cec82e44bf": "Importera zip",
+  "69252ec97d4f139c": "Importera mapp",
+  "ff797442497fe1f4": "Exportera {name} som zip",
+  "49ef332209118fd2": "Åtgärda med agent"
 }

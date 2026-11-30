@@ -30,6 +30,14 @@ import {
 } from "./plugin.ts";
 import { ConnectorError, ConnectorSetInput } from "./connector.ts";
 import {
+  PluginAddConnectorInput,
+  PluginDistributionError,
+  PluginExportInput,
+  PluginExportResult,
+  PluginImportInput,
+  PluginInstallResult,
+} from "./pluginDistribution.ts";
+import {
   PeerLink,
   PeerLinkClientPairingInput,
   PeerLinkLinkPairingInput,
@@ -560,6 +568,9 @@ export const WS_METHODS = {
   pluginsKeepDraft: "plugins.keepDraft",
   pluginsDiscardDraft: "plugins.discardDraft",
   pluginsChannel: "plugins.channel",
+  pluginsExport: "plugins.export",
+  pluginsImport: "plugins.import",
+  pluginsAddConnector: "plugins.addConnector",
   connectorsSet: "connectors.set",
   mcpAppsReadResource: "mcpApps.readResource",
   mcpAppsUpdateModelContext: "mcpApps.updateModelContext",
@@ -1900,6 +1911,23 @@ const WsPluginsChannelRpc = Rpc.make(WS_METHODS.pluginsChannel, {
   stream: true,
 });
 
+const WsPluginsExportRpc = Rpc.make(WS_METHODS.pluginsExport, {
+  payload: PluginExportInput,
+  success: PluginExportResult,
+  error: Schema.Union([PluginDistributionError, EnvironmentAuthorizationError]),
+});
+
+const WsPluginsImportRpc = Rpc.make(WS_METHODS.pluginsImport, {
+  payload: PluginImportInput,
+  success: PluginInstallResult,
+  error: Schema.Union([PluginDistributionError, EnvironmentAuthorizationError]),
+});
+
+const WsPluginsAddConnectorRpc = Rpc.make(WS_METHODS.pluginsAddConnector, {
+  payload: PluginAddConnectorInput,
+  error: Schema.Union([PluginDistributionError, EnvironmentAuthorizationError]),
+});
+
 const WsConnectorsSetRpc = Rpc.make(WS_METHODS.connectorsSet, {
   payload: ConnectorSetInput,
   error: Schema.Union([ConnectorError, EnvironmentAuthorizationError]),
@@ -2845,6 +2873,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsKeepDraftRpc,
   WsPluginsDiscardDraftRpc,
   WsPluginsChannelRpc,
+  WsPluginsExportRpc,
+  WsPluginsImportRpc,
+  WsPluginsAddConnectorRpc,
   WsConnectorsSetRpc,
   WsMcpAppsUpdateModelContextRpc,
   WsProviderUploadFeedbackRpc,

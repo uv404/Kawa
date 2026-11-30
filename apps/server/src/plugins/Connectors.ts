@@ -49,6 +49,11 @@ export class Connectors extends Context.Service<
     readonly changes: Stream.Stream<ReadonlyArray<ConnectorInfo>>;
     readonly connect: (input: ConnectorConnectInput) => Effect.Effect<void, ConnectorError>;
     readonly disconnect: (connectorId: string) => Effect.Effect<void, ConnectorError>;
+    /** "Add it": copies a plugin's `connector.json` and `SKILL.md` in; one already here is kept. */
+    readonly add: (
+      connectorId: string,
+      sourceFolder: string,
+    ) => Effect.Effect<void, ConnectorError>;
     /**
      * Calls the connector's API with the user's credential added. Fails with text that never
      * contains the credential; the caller only ever sees the response.
@@ -313,7 +318,50 @@ const make = Effect.gen(function* () {
     } satisfies ConnectorFetchResponse;
   });
 
-  return Connectors.of({ list, changes, connect, disconnect, fetch });
+  const add = Effect.fn("Connectors.add")(function* (connectorId: string, sourceFolder: string) {
+    if (!isConnectorFolderName(connectorId)) {
+      return yield* new ConnectorError({ connectorId, reason: "not-found" });
+    }
+    const raw = yield* fs
+      .readFileString(path.join(sourceFolder, CONNECTOR_DEFINITION_FILE_NAME))
+      .pipe(Effect.mapError(() => new ConnectorError({ connectorId, reason: "not-found" })));
+    const definition = yield* decodeDefinition(raw).pipe(
+      Effect.mapError(
+        (error) =>
+          new ConnectorError({
+            connectorId,
+            reason: "invalid-definition",
+            detail: error.message.slice(0, 2_000),
+          }),
+      ),
+    );
+    if (definition.id !== connectorId) {
+      return yield* new ConnectorError({ connectorId, reason: "invalid-definition" });
+    }
+    if (yield* fs.exists(folder(connectorId)).pipe(Effect.orElseSucceed(() => false))) return;
+    const skill = path.join(sourceFolder, "SKILL.md");
+    yield* fs.makeDirectory(folder(connectorId), { recursive: true }).pipe(
+      Effect.andThen(
+        fs.writeFileString(path.join(folder(connectorId), CONNECTOR_DEFINITION_FILE_NAME), raw),
+      ),
+      Effect.andThen(
+        fs
+          .exists(skill)
+          .pipe(
+            Effect.flatMap((exists) =>
+              exists ? fs.copyFile(skill, path.join(folder(connectorId), "SKILL.md")) : Effect.void,
+            ),
+          ),
+      ),
+      Effect.mapError(
+        (cause) =>
+          new ConnectorError({ connectorId, reason: "write-failed", detail: String(cause) }),
+      ),
+    );
+    PubSub.publishUnsafe(changed, undefined);
+  });
+
+  return Connectors.of({ list, changes, connect, disconnect, add, fetch });
 });
 
 export const layer = Layer.effect(Connectors, make);

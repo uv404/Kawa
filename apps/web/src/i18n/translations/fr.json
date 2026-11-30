@@ -13133,5 +13133,14 @@
     }
   ],
   "5f6a8d0ecf8ff898": "Nécessite {name} · Ajouter",
-  "df4dd70c835a1e48": "Brouillon · visible uniquement dans ce fil"
+  "df4dd70c835a1e48": "Brouillon · visible uniquement dans ce fil",
+  "167fef104d10b0d9": "Ce plugin est trop volumineux pour être importé.",
+  "748f619142041ac7": "Remplacer {name} ? Ses données sont conservées.",
+  "7eeb88459346b3f1": "Impossible d’importer le plugin",
+  "151fd67282bb170f": "{name} importé",
+  "a37d75d8874d2940": "{name} importé, mais l’installation de ses dépendances a échoué",
+  "9112a9cec82e44bf": "Importer un zip",
+  "69252ec97d4f139c": "Importer un dossier",
+  "ff797442497fe1f4": "Exporter {name} en zip",
+  "49ef332209118fd2": "Corriger avec l’agent"
 }

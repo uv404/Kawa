@@ -13128,5 +13128,14 @@
     }
   ],
   "5f6a8d0ecf8ff898": "Necesita {name} · Añadir",
-  "df4dd70c835a1e48": "Borrador · solo se muestra en este hilo"
+  "df4dd70c835a1e48": "Borrador · solo se muestra en este hilo",
+  "167fef104d10b0d9": "Este plugin es demasiado grande para importarlo.",
+  "748f619142041ac7": "¿Reemplazar {name}? Sus datos se conservan.",
+  "7eeb88459346b3f1": "No se pudo importar el plugin",
+  "151fd67282bb170f": "{name} importado",
+  "a37d75d8874d2940": "{name} importado, pero no se pudieron instalar sus dependencias",
+  "9112a9cec82e44bf": "Importar zip",
+  "69252ec97d4f139c": "Importar carpeta",
+  "ff797442497fe1f4": "Exportar {name} como zip",
+  "49ef332209118fd2": "Arreglar con el agente"
 }

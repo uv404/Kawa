@@ -46,6 +46,10 @@ A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the fo
 
 Per-machine plugin records (on/off, whether it came from the marketplace) are one `plugins` key in server settings. `plugin.json` travels with the plugin through exports and the marketplace, so nothing local goes in it. One key, because upstream changes the settings file often. A folder with no record is local and on; deleting a plugin removes its record. A plugin that is off is still listed but builds nothing and refuses view builds and calls, so turning off a broken plugin quiets it. Clients cannot write this key through the settings patch: the plugin RPCs carry their own scope, since turning a plugin on runs its code.
 
+## Export and import leave out every dot file
+
+A zip or folder carries the plugin's files without `node_modules`, symlinks or any name starting with `.`: a plugin's `.npmrc` or `.env` holds tokens on the way out, and an imported zip's own `.npmrc` would point `npm ci` at another registry on the way in. Import unpacks and runs `npm ci --omit=dev --ignore-scripts` in a dot folder under `plugins/`, so the watcher ignores it and moving it into place is one rename. A failed `npm ci` still installs the plugin and shows npm's output as its error, over the build error the missing modules cause.
+
 ## Plugin storage has its own database
 
 Key-value storage is in `plugin-storage.sqlite`, not `statev2.sqlite`. Upstream migrates the main database often, so a fork migration there would conflict on merges, and a runaway plugin must not bloat or lock the database the app depends on.
