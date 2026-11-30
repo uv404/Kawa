@@ -14,6 +14,8 @@ Plugin views are React components rendered in the app's own window with its comp
 
 A view shares the host's React through `globalThis.__tonicodePluginRuntime`, so the server builds it with those modules left out. Bundling a second React breaks hooks in a way that only shows at runtime.
 
+The shared set (React, `tonicode`, `tonicode/ui`, `lucide-react`, `recharts`, `@dnd-kit/*`) is the plugins' contract with the app: an upstream bump of one of these libraries reaches every kept plugin. The heavy ones load the first time a view imports one; the client reads the runtime lookups in the built source before it runs the view, so the app's own bundle does not grow. Charts use the theme's `--chart-1…5` tokens, which are built on semantic colors, so they follow light, dark and custom themes.
+
 An error boundary catches thrown errors, not hangs: a view with an infinite loop freezes the window. Safe mode and crash detection on the next start are the way out, and the agent's text-only check loop is meant to catch problems before the user sees them.
 
 ## The text preview renders in the server browser

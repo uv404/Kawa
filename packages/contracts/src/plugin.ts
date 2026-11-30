@@ -87,6 +87,10 @@ export const PluginInstallRecord = Schema.Struct({
   fromMarketplace: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   enabled: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
   disabledIn: Schema.optionalKey(Schema.Array(ProjectId)),
+  /** Where the user chose to show each view, by view id; a view not listed shows everywhere it allows. */
+  viewPlacements: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Array(PluginViewPlacement)),
+  ),
 });
 export type PluginInstallRecord = typeof PluginInstallRecord.Type;
 
@@ -102,10 +106,22 @@ export const PluginInfo = Schema.Struct({
   /** Turned off in the Plugins tab: listed, but none of its views or server code run. */
   disabled: Schema.optional(Schema.Boolean),
   disabledIn: Schema.optionalKey(Schema.Array(ProjectId)),
+  viewPlacements: PluginInstallRecord.fields.viewPlacements,
   /** Status of each connector the manifest names, so views and Settings show Connect. */
   connectors: Schema.optionalKey(Schema.Array(ConnectorInfo)),
 });
 export type PluginInfo = typeof PluginInfo.Type;
+
+/** The placements a view shows in: those it allows, narrowed by the user's choice if any. */
+export function pluginViewPlacements(
+  plugin: Pick<PluginInfo, "viewPlacements">,
+  view: Pick<PluginView, "id" | "placements">,
+): ReadonlyArray<PluginViewPlacement> {
+  const chosen = plugin.viewPlacements?.[view.id];
+  return chosen
+    ? view.placements.filter((placement) => chosen.includes(placement))
+    : view.placements;
+}
 
 export function isPluginEnabledForProject(
   plugin: Pick<PluginInfo, "disabled" | "disabledIn">,
@@ -139,6 +155,13 @@ export const PluginSetProjectEnabledInput = PluginSetEnabledInput.mapFields((fie
   projectId: ProjectId,
 }));
 export type PluginSetProjectEnabledInput = typeof PluginSetProjectEnabledInput.Type;
+
+export const PluginSetViewPlacementsInput = Schema.Struct({
+  pluginId: Schema.String,
+  viewId: Schema.String,
+  placements: Schema.NonEmptyArray(PluginViewPlacement),
+});
+export type PluginSetViewPlacementsInput = typeof PluginSetViewPlacementsInput.Type;
 
 export const PluginDeleteInput = Schema.Struct({ pluginId: Schema.String });
 export type PluginDeleteInput = typeof PluginDeleteInput.Type;

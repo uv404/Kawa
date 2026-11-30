@@ -86,7 +86,6 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   ProviderInteractionMode,
-  isPluginEnabledForProject,
   resolveIdleCompaction,
   RuntimeMode,
 } from "@t3tools/contracts";
@@ -189,7 +188,7 @@ import {
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
-import { usePluginSnapshot } from "../state/plugins";
+import { useVisibleRightPanelSurfaces } from "../hooks/useVisibleRightPanelSurfaces";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import {
@@ -301,6 +300,7 @@ import {
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { PluginHomeWidgets } from "./plugins/PluginHomeWidgets";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import {
   BranchRestoreConfirmHost,
@@ -1158,20 +1158,11 @@ export default function ChatView(props: ChatViewProps) {
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),
   );
   const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
-  const hasPluginTabs = rightPanelState.surfaces.some((surface) => surface.kind === "plugin");
-  const plugins = usePluginSnapshot(
-    !embedded && rightPanelState.isOpen && hasPluginTabs
-      ? (activeThreadRef?.environmentId ?? null)
-      : null,
+  const rightPanelSurfaces = useVisibleRightPanelSurfaces(
+    activeThreadRef,
+    activeThread?.projectId,
+    !embedded,
   );
-  const rightPanelSurfaces = hasPluginTabs
-    ? rightPanelState.surfaces.filter((surface) => {
-        if (surface.kind !== "plugin") return true;
-        if (plugins === null) return false;
-        const plugin = plugins.find((entry) => entry.id === surface.pluginId);
-        return !plugin || isPluginEnabledForProject(plugin, activeThread?.projectId);
-      })
-    : rightPanelState.surfaces;
   const activeRightPanelSurface =
     rightPanelState.isOpen && rightPanelState.activeSurfaceId !== null
       ? (rightPanelSurfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
@@ -3838,6 +3829,14 @@ export default function ChatView(props: ChatViewProps) {
                           activeProjectTitle={activeProject?.title ?? null}
                         />
                       </div>
+                    </div>
+                  ) : null}
+                  {isDraftHeroState && !embedded ? (
+                    <div className="absolute inset-x-0 top-full pt-4 [@media(max-height:34rem)]:hidden">
+                      <PluginHomeWidgets
+                        environmentId={environmentId}
+                        projectId={activeProject?.id ?? null}
+                      />
                     </div>
                   ) : null}
                   <div

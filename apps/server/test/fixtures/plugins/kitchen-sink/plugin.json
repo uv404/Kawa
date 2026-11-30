@@ -1,0 +1,15 @@
+{
+  "id": "kitchen-sink",
+  "name": "Kitchen sink",
+  "description": "A view using the app's select, a sortable list and a themed chart.",
+  "version": "1.0.0",
+  "views": [
+    {
+      "id": "board",
+      "title": "Kitchen sink",
+      "icon": "layout-dashboard",
+      "entry": "views/Board.tsx",
+      "placements": ["side-panel", "page", "home-widget"]
+    }
+  ]
+}

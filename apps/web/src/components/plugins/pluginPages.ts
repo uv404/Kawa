@@ -1,11 +1,22 @@
-import { isPluginEnabledForProject, type PluginInfo, type ProjectId } from "@t3tools/contracts";
+import {
+  isPluginEnabledForProject,
+  pluginViewPlacements,
+  type PluginInfo,
+  type PluginViewPlacement,
+  type ProjectId,
+} from "@t3tools/contracts";
 
-export function getPluginPages(plugins: ReadonlyArray<PluginInfo>, projectId: ProjectId | null) {
+/** Views of the enabled plugins that show in `placement`. */
+export function getPluginViews(
+  plugins: ReadonlyArray<PluginInfo>,
+  projectId: ProjectId | null,
+  placement: PluginViewPlacement,
+) {
   return plugins.flatMap((plugin) => {
     const { manifest } = plugin;
     if (!manifest || !isPluginEnabledForProject(plugin, projectId)) return [];
     return (manifest.views ?? [])
-      .filter((view) => view.placements.includes("page"))
+      .filter((view) => pluginViewPlacements(plugin, view).includes(placement))
       .map((view) => ({
         pluginId: plugin.id,
         pluginName: manifest.name,
@@ -15,6 +26,9 @@ export function getPluginPages(plugins: ReadonlyArray<PluginInfo>, projectId: Pr
       }));
   });
 }
+
+export const getPluginPages = (plugins: ReadonlyArray<PluginInfo>, projectId: ProjectId | null) =>
+  getPluginViews(plugins, projectId, "page");
 
 export function pluginPageLink(
   { pluginId, viewId }: { pluginId: string; viewId: string },
