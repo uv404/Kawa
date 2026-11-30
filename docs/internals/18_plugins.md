@@ -81,3 +81,7 @@ A plugin lists servers in `"mcpServers"` by their name in Claude Code's config, 
 ## The authoring guide comes with `plugin_draft`
 
 How to build a plugin is text in `packages/shared/src/pluginAuthoring.ts`, returned by `plugin_draft` rather than installed as a skill. Skills belong to each provider (Claude Code owns its own), while the tool result reaches every provider and costs context only in a thread that starts a draft. The always-loaded agent instructions carry one line: one-off pictures use `html_render`; live or kept UI is a draft plugin.
+
+## Events notify; they never wait
+
+Server code subscribes with `api.on(name, handler)` (`thread.created`, `thread.deleted`, `turn.finished`). The host follows live application events and only posts a message to each subscribed worker: it never waits for a handler, and a handler's result or error stays in the worker, so a slow or broken plugin cannot delay or change Tonicode. `turn.finished` is a run reaching a terminal status; runs are updated again after they end, so recent run ids are de-duplicated. Events reach only server code that is already running.

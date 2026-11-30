@@ -145,6 +145,11 @@ export class PluginHost extends Context.Service<
      * services the host cannot depend on directly. The error is text shown to the plugin.
      */
     readonly provideApi: (namespace: string, handler: PluginApiHandler) => Effect.Effect<void>;
+    /**
+     * Sends an event to the running server code that subscribed with `api.on(name, handler)`.
+     * Never waits for a handler: plugins are notified, they cannot delay or change Tonicode.
+     */
+    readonly emit: (name: string, payload: unknown) => Effect.Effect<void>;
     /** Saves or (with `null`) deletes a connector's credential; plugins see the new status. */
     readonly setConnectorCredential: (
       input: ConnectorSetInput,
@@ -214,6 +219,7 @@ const { parentPort, workerData } = require("node:worker_threads");
 const message = (error) => String((error && error.message) || error);
 // Plugin API calls run on the main side, where credentials and storage live.
 const apiPending = new Map();
+const eventHandlers = new Map();
 let nextApiId = 0;
 const request = (op, args) =>
   new Promise((resolve, reject) => {
@@ -266,6 +272,15 @@ const api = {
     issues: (input = {}) => request("tonicode.issues", input),
     pullRequests: (input = {}) => request("tonicode.pullRequests", input),
   },
+  on: (name, handler) => {
+    if (typeof handler !== "function") throw new TypeError("api.on(name, handler) needs a function");
+    const key = String(name);
+    if (!eventHandlers.has(key)) {
+      eventHandlers.set(key, []);
+      parentPort.postMessage({ type: "subscribe", name: key });
+    }
+    eventHandlers.get(key).push(handler);
+  },
   mcp: {
     tools: (server) => request("mcp.tools", { server: String(server) }),
     call: (server, tool, args) => request("mcp.call", { server: String(server), tool: String(tool), args }),
@@ -307,6 +322,15 @@ methodsReady.then(
   (error) => parentPort.postMessage({ type: "failed", error: message(error) }),
 );
 parentPort.on("message", async (request) => {
+  if (request.type === "event") {
+    // Notification only: what a handler returns or throws never reaches Tonicode.
+    for (const handler of eventHandlers.get(request.name) ?? []) {
+      Promise.resolve()
+        .then(() => handler(request.payload))
+        .catch((error) => console.error("plugin event handler failed:", message(error)));
+    }
+    return;
+  }
   if (request.type === "api-reply") {
     const pending = apiPending.get(request.id);
     apiPending.delete(request.id);
@@ -351,7 +375,8 @@ type WorkerMessage =
   | { readonly type: "progress"; readonly id: number; readonly message: string }
   | { readonly type: "spawned"; readonly pid: number }
   | { readonly type: "spawn-exited"; readonly pid: number }
-  | { readonly type: "api"; readonly id: number; readonly op: string; readonly args: unknown };
+  | { readonly type: "api"; readonly id: number; readonly op: string; readonly args: unknown }
+  | { readonly type: "subscribe"; readonly name: string };
 
 const ConnectorFetchArgs = Schema.Struct({
   connectorId: Schema.String,
@@ -406,6 +431,8 @@ interface PluginWorker {
   readonly progress: Map<number, (message: string) => void>;
   /** Processes the plugin started with `api.spawn`, killed when the worker ends. */
   readonly children: Set<number>;
+  /** Event names the server code subscribed to with `api.on`. */
+  readonly events: Set<string>;
   nextId: number;
 }
 
@@ -651,6 +678,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
       pending: new Map(),
       progress: new Map(),
       children: new Set(),
+      events: new Set(),
       nextId: 0,
     };
     workers.set(pluginId, worker);
@@ -713,6 +741,10 @@ export const make = Effect.fn("PluginHost.make")(function* (
       }
       if (message.type === "spawn-exited") {
         worker.children.delete(message.pid);
+        return;
+      }
+      if (message.type === "subscribe") {
+        worker.events.add(message.name);
         return;
       }
       if (message.type === "publish") {
@@ -1676,6 +1708,20 @@ export const make = Effect.fn("PluginHost.make")(function* (
     apiProviders.set(namespace, handler);
   });
 
+  // shortcut: reaches only server code already running (started by a view, call or channel); start
+  // subscribed plugins on boot if plugins need events while nothing of theirs is open.
+  const emit = (name: string, payload: unknown) =>
+    Effect.sync(() => {
+      for (const worker of workers.values()) {
+        if (!worker.events.has(name)) continue;
+        try {
+          worker.thread.postMessage({ type: "event", name, payload });
+        } catch {
+          // A worker that is stopping has nobody left to notify.
+        }
+      }
+    });
+
   return PluginHost.of({
     createDraft,
     keepDraft,
@@ -1696,6 +1742,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     channel,
     setConnectorCredential,
     provideApi,
+    emit,
   });
 });
 

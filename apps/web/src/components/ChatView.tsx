@@ -86,8 +86,6 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   ProviderInteractionMode,
-  isPluginEnabledForProject,
-  pluginViewPlacements,
   resolveIdleCompaction,
   RuntimeMode,
 } from "@t3tools/contracts";
@@ -190,7 +188,7 @@ import {
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
-import { usePluginSnapshot } from "../state/plugins";
+import { useVisibleRightPanelSurfaces } from "../hooks/useVisibleRightPanelSurfaces";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import {
@@ -1160,26 +1158,11 @@ export default function ChatView(props: ChatViewProps) {
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),
   );
   const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
-  const hasPluginTabs = rightPanelState.surfaces.some((surface) => surface.kind === "plugin");
-  const plugins = usePluginSnapshot(
-    !embedded && rightPanelState.isOpen && hasPluginTabs
-      ? (activeThreadRef?.environmentId ?? null)
-      : null,
+  const rightPanelSurfaces = useVisibleRightPanelSurfaces(
+    activeThreadRef,
+    activeThread?.projectId,
+    !embedded,
   );
-  const rightPanelSurfaces = hasPluginTabs
-    ? rightPanelState.surfaces.filter((surface) => {
-        if (surface.kind !== "plugin") return true;
-        if (plugins === null) return false;
-        const plugin = plugins.find((entry) => entry.id === surface.pluginId);
-        if (!plugin) return true;
-        const view = plugin.manifest?.views?.find((entry) => entry.id === surface.viewId);
-        // A view the user moved out of the side panel closes its open tabs too.
-        return (
-          isPluginEnabledForProject(plugin, activeThread?.projectId) &&
-          (!view || pluginViewPlacements(plugin, view).includes("side-panel"))
-        );
-      })
-    : rightPanelState.surfaces;
   const activeRightPanelSurface =
     rightPanelState.isOpen && rightPanelState.activeSurfaceId !== null
       ? (rightPanelSurfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
