@@ -27,7 +27,7 @@ import type {
   ResolvedKeybindingsConfig,
   ThreadId,
 } from "@t3tools/contracts";
-import { isPluginEnabledForProject } from "@t3tools/contracts";
+import { isPluginEnabledForProject, pluginViewPlacements } from "@t3tools/contracts";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import {
@@ -372,7 +372,7 @@ function usePluginSideViews(
       return [{ key: plugin.id, title: plugin.id, target: null, error: plugin.error }];
     }
     return (plugin.manifest.views ?? [])
-      .filter((view) => view.placements.includes("side-panel"))
+      .filter((view) => pluginViewPlacements(plugin, view).includes("side-panel"))
       .map((view) => ({
         key: `${plugin.id}/${view.id}`,
         title: view.title,
