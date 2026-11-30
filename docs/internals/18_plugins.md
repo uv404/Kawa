@@ -16,6 +16,10 @@ A view shares the host's React through `globalThis.__tonicodePluginRuntime`, so 
 
 An error boundary catches thrown errors, not hangs: a view with an infinite loop freezes the window. Safe mode and crash detection on the next start are the way out, and the agent's text-only check loop is meant to catch problems before the user sees them.
 
+## The text preview renders in the server browser
+
+`plugin_preview` loads the built web client at an isolated origin in the server's headless browser. The page gets a binding for the selected plugin's view calls, so it can run the plugin's real server methods without an environment session. The preview reuses the app's view loader and styles, and the thread stores the screenshot separately from the model's text report.
+
 ## A plugin declares what it adds in `plugin.json`
 
 Views, slots, agent tools, connectors, skills and workflows are listed in the manifest and implemented in code under the same names. The Plugins tab, safe mode, the Pin menu and the agent's tool list all need to know what a plugin adds without running it, and `plugin_check` can then report a declaration without a handler (or the reverse) as text.
