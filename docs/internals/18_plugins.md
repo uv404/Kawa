@@ -54,6 +54,10 @@ A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the fo
 
 Per-machine plugin records (on/off, whether it came from the marketplace) are one `plugins` key in server settings. `plugin.json` travels with the plugin through exports and the marketplace, so nothing local goes in it. One key, because upstream changes the settings file often. A folder with no record is local and on; deleting a plugin removes its record. A plugin that is off is still listed but builds nothing and refuses view builds and calls, so turning off a broken plugin quiets it. Clients cannot write this key through the settings patch: the plugin RPCs carry their own scope, since turning a plugin on runs its code.
 
+## Plugin settings are plugin data
+
+A plugin's `settings` show as its own section of the Plugins tab and save into its own storage under a reserved key, not server settings: they live and go with the rest of its data (kept on reinstall, gone on delete), and a draft starts from the defaults. Values are checked against the declared type on the main side, and server code reads them with `api.settings()`, which fills in defaults for anything unsaved or no longer valid.
+
 ## Plugin storage has its own database
 
 Key-value storage is in `plugin-storage.sqlite`, not `statev2.sqlite`. Upstream migrates the main database often, so a fork migration there would conflict on merges, and a runaway plugin must not bloat or lock the database the app depends on.

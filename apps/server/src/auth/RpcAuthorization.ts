@@ -210,6 +210,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.mcpAppsUpdateModelContext]: AuthOrchestrationOperateScope,
   [WS_METHODS.pluginsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.pluginsDiskUse]: AuthOrchestrationReadScope,
+  [WS_METHODS.pluginsSettings]: AuthOrchestrationReadScope,
   [WS_METHODS.pluginsChannel]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeVcsStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeVcsBranch]: AuthOrchestrationReadScope,

@@ -3,6 +3,18 @@
   "name": "Kitchen sink",
   "description": "A view using the app's select, a sortable list and a themed chart.",
   "version": "1.0.0",
+  "settings": [
+    { "key": "team", "title": "Team", "type": "text", "default": "core" },
+    { "key": "rows", "title": "Rows", "type": "number", "default": 5 },
+    { "key": "compact", "title": "Compact", "type": "boolean", "default": false },
+    {
+      "key": "sort",
+      "title": "Sort",
+      "type": "select",
+      "options": ["new", "old"],
+      "default": "new"
+    }
+  ],
   "views": [
     {
       "id": "board",

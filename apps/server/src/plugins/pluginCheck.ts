@@ -1,3 +1,5 @@
+import type { PluginSetting } from "@t3tools/contracts";
+
 /** One problem `plugin_check` reports; `where` names the field or file, as the plugin's author does. */
 export interface PluginCheckFinding {
   readonly level: "error" | "warning";
@@ -178,6 +180,67 @@ export function toolCallDisplayFindings(manifest: {
           },
         ]),
   ]);
+}
+
+const SETTING_TEXT_MAX_LENGTH = 10_000;
+
+/** Why a value cannot be saved for this setting, or undefined when it can. */
+export const settingValueProblem = (
+  setting: Pick<PluginSetting, "type" | "options">,
+  value: unknown,
+) => {
+  switch (setting.type) {
+    case "boolean":
+      return typeof value === "boolean" ? undefined : "expected true or false";
+    case "number":
+      return typeof value === "number" && Number.isFinite(value) ? undefined : "expected a number";
+    case "text":
+      return typeof value === "string" && value.length <= SETTING_TEXT_MAX_LENGTH
+        ? undefined
+        : `expected text of up to ${SETTING_TEXT_MAX_LENGTH} characters`;
+    case "select":
+      return typeof value === "string" && setting.options?.includes(value)
+        ? undefined
+        : `expected one of ${(setting.options ?? []).join(", ")}`;
+  }
+};
+
+/** A settings view the plugin does not have, a select without choices, or a default of the wrong type. */
+export function settingsFindings(manifest: {
+  readonly views?: ReadonlyArray<{ readonly id: string }>;
+  readonly settings?: ReadonlyArray<PluginSetting>;
+  readonly settingsView?: string;
+}): ReadonlyArray<PluginCheckFinding> {
+  const findings: Array<PluginCheckFinding> = [];
+  if (
+    manifest.settingsView !== undefined &&
+    !manifest.views?.some((view) => view.id === manifest.settingsView)
+  ) {
+    findings.push({
+      level: "error",
+      where: "settingsView",
+      message: `"${manifest.settingsView}" is not in "views".`,
+    });
+  }
+  for (const [index, setting] of (manifest.settings ?? []).entries()) {
+    if (setting.type === "select" && !setting.options?.length) {
+      findings.push({
+        level: "error",
+        where: `settings[${index}].options`,
+        message: "a select needs at least one option.",
+      });
+    }
+    const problem =
+      setting.default === undefined ? undefined : settingValueProblem(setting, setting.default);
+    if (problem !== undefined) {
+      findings.push({
+        level: "error",
+        where: `settings[${index}].default`,
+        message: `${problem}.`,
+      });
+    }
+  }
+  return findings;
 }
 
 /** Agent tools whose names will not fit, or whose text would bloat every thread's context. */

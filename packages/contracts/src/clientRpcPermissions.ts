@@ -122,6 +122,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.pluginsSetSafeMode]: AuthTerminalOperateScope,
   // A skill steers every Claude thread on this machine.
   [WS_METHODS.pluginsInstallSkill]: AuthTerminalOperateScope,
+  // Settings steer what the plugin's code does, as turning it on does.
+  [WS_METHODS.pluginsSetSetting]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsSetViewPlacements]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsDelete]: AuthTerminalOperateScope,
   // Keep makes a draft run outside its thread; discard deletes its folder.

@@ -684,6 +684,49 @@ describe("PluginHost", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live("saves declared settings after checking them, and server code reads them", () =>
+    Effect.gen(function* () {
+      const host = yield* PluginHost.PluginHost;
+      yield* writePlugin("prefs", {
+        "plugin.json": manifest("prefs", {
+          server: "server/index.ts",
+          agentTools: [{ name: "read_settings", description: "Reads settings." }],
+          settings: [
+            { key: "team", title: "Team", type: "text", default: "core" },
+            { key: "limit", title: "Limit", type: "number" },
+            { key: "compact", title: "Compact", type: "boolean", default: false },
+            { key: "sort", title: "Sort", type: "select", options: ["new", "old"], default: "new" },
+          ],
+        }),
+        "server/index.ts": "export default (api) => ({ read_settings: () => api.settings() });",
+      });
+      expect(yield* host.settings("prefs")).toEqual({
+        team: "core",
+        limit: null,
+        compact: false,
+        sort: "new",
+      });
+
+      yield* host.setSetting({ pluginId: "prefs", key: "team", value: "web" });
+      yield* host.setSetting({ pluginId: "prefs", key: "sort", value: "old" });
+      for (const [key, value] of [
+        ["sort", "random"],
+        ["limit", "10"],
+        ["compact", 1],
+        ["nope", true],
+      ] as const) {
+        const error = yield* host.setSetting({ pluginId: "prefs", key, value }).pipe(Effect.flip);
+        expect(error.reason).toBe(key === "nope" ? "not-found" : "invalid-input");
+      }
+      const saved = { team: "web", limit: null, compact: false, sort: "old" };
+      expect(yield* host.settings("prefs")).toEqual(saved);
+      expect(
+        yield* host.callAgentTool({ pluginId: "prefs", tool: "read_settings", input: {} }),
+      ).toEqual(saved);
+      expect((yield* host.check("prefs")).findings).toEqual([]);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("a plugin turned off in saved settings starts off", () =>
     Effect.gen(function* () {
       yield* installFixture();

@@ -40,6 +40,15 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-command:plugins:set-safe-mode",
       tag: WS_METHODS.pluginsSetSafeMode,
     }),
+    /** Each declared setting's value; read again after a save. */
+    settings: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:plugins:settings",
+      tag: WS_METHODS.pluginsSettings,
+    }),
+    setSetting: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:set-setting",
+      tag: WS_METHODS.pluginsSetSetting,
+    }),
     installSkill: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:plugins:install-skill",
       tag: WS_METHODS.pluginsInstallSkill,

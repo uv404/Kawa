@@ -18,6 +18,7 @@ import { useState } from "react";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { DraftPluginActions } from "../plugins/DraftPluginActions";
 import { useFixPluginWithAgent } from "../plugins/fixPluginWithAgent";
+import { PluginSettingsSection } from "./PluginSettingsSection";
 import { pluginCrashOfferAtom } from "../plugins/pluginCrashGuard";
 import { formatBytes } from "../../lib/formatBytes";
 import { useProjects, useThreadShell } from "../../state/entities";
@@ -126,6 +127,15 @@ function PluginsSection({
           </>
         )}
       </SettingsSection>
+      {plugins
+        ?.filter((plugin) => plugin.manifest?.settings?.length || plugin.manifest?.settingsView)
+        .map((plugin) => (
+          <PluginSettingsSection
+            key={`${plugin.id}-settings`}
+            environmentId={environmentId}
+            plugin={plugin}
+          />
+        ))}
       {drafts.length > 0 ? (
         <SettingsSection
           title={gt("Drafts")}

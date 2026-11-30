@@ -24,15 +24,17 @@ Fix and repeat a step until it is done; read reports as text, never the screensh
   "agentTools": [{ "name": "add_card", "description": "One line.", "input": { "type": "object", "properties": {}, "required": [] } }],
   "commandPaletteActions": [{ "id": "refresh", "title": "Refresh board" }],
   "connectors": ["<connector id>"], "mcpServers": ["<server name>"], "skills": ["<id>-<name>"],
-  "toolCallDisplays": [{ "tool": "add_card", "view": "card-row" }] }
+  "toolCallDisplays": [{ "tool": "add_card", "view": "card-row" }],
+  "settings": [{ "key": "team", "title": "Team", "type": "text", "default": "core" }], "settingsView": "<view id>" }
 
-Only "id", "name", "description" and "version" are required. Agent tools and palette actions call the server method of the same name. "skills" lists Claude Code skills the plugin needs: ship each as skills/<id>-<name>/SKILL.md, or name a connector's skill connector-<connector id>; Settings > Plugins offers to install a missing one. "toolCallDisplays" shows calls of the plugin's own agent tools in chat with one of its views, which gets input { input, output, status }; if the view fails, the default row shows.
+Only "id", "name", "description" and "version" are required. Agent tools and palette actions call the server method of the same name. "skills" lists Claude Code skills the plugin needs: ship each as skills/<id>-<name>/SKILL.md, or name a connector's skill connector-<connector id>; Settings > Plugins offers to install a missing one. "toolCallDisplays" shows calls of the plugin's own agent tools in chat with one of its views, which gets input { input, output, status }; if the view fails, the default row shows. "settings" fields (text, number, boolean, or select with "options") show in the plugin's section of Settings > Plugins, with "settingsView" below them; server code reads the saved values with await api.settings().
 
 ## Server code
 
 \`export default (api) => ({ method: async (input, { progress }) => result })\`, run in a worker thread.
 - api.storage.plugin / .project(id) / .thread(id): get, set, delete, keys, readFile, writeFile, listFiles, fileUrl. Large data goes in storage files; return a fileUrl, not the data.
 - api.publish(channel, value) pushes to views that use useChannel(channel).
+- api.settings() returns each declared setting's saved value, or its default.
 - api.connectors.fetch(id, path, init) calls a connector's API; the host adds the credential. api.mcp.tools(server) and api.mcp.call(server, tool, args) call MCP servers. api.tonicode.projects(), threads(), issues(), pullRequests() read the app's data.
 - api.spawn(...) starts processes that are stopped with the plugin; use it for every child process.
 - Agent tools get progress(text) and stop after 3 minutes; longer work belongs in a workflow.

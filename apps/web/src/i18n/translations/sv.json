@@ -13149,5 +13149,6 @@
   "5a4e15a88101e3da": "Alla plugins är avstängda tills du stänger av felsäkert läge. Åtgärda eller stäng av den som gick sönder.",
   "5979b7060bd3377f": "Stänger av alla plugins utan att ändra vilka som är på.",
   "ac498914cd3530f2": "Åtgärda med agent",
-  "cfdf0f3792305d1a": "Behöver {name} · Installera"
+  "cfdf0f3792305d1a": "Behöver {name} · Installera",
+  "a996779815a220f6": "Välj…"
 }

@@ -72,6 +72,23 @@ export const PluginAgentTool = Schema.Struct({
 });
 export type PluginAgentTool = typeof PluginAgentTool.Type;
 
+/** One field of a plugin's section in the Plugins tab; server code reads it with `api.settings()`. */
+export const PluginSetting = Schema.Struct({
+  key: Schema.String.check(
+    Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/, {
+      message: 'Expected a key of letters, digits and "_", such as "teamName"',
+    }),
+  ),
+  title: TrimmedNonEmptyString,
+  description: Schema.optionalKey(Schema.String),
+  type: Schema.Literals(["text", "number", "boolean", "select"]),
+  /** The choices of a `select`. */
+  options: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  /** The value until the user saves one; `null` when omitted. */
+  default: Schema.optionalKey(Schema.Unknown),
+});
+export type PluginSetting = typeof PluginSetting.Type;
+
 /** Renders the plugin's own agent tool's calls in chat with one of its views. */
 const PluginToolCallDisplay = Schema.Struct({
   /** An `agentTools` name. */
@@ -98,6 +115,15 @@ export const PluginManifest = Schema.Struct({
   /** Names of servers in the shared MCP server list whose tools this plugin's server code calls. */
   mcpServers: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   toolCallDisplays: Schema.optionalKey(Schema.Array(PluginToolCallDisplay)),
+  settings: Schema.optionalKey(
+    Schema.Array(PluginSetting).check(
+      Schema.makeFilter((fields) => new Set(fields.map((f) => f.key)).size === fields.length, {
+        message: "Setting keys must be unique",
+      }),
+    ),
+  ),
+  /** A view shown in the plugin's settings section, below its `settings` fields. */
+  settingsView: Schema.optionalKey(KebabCaseId),
   /**
    * Claude Code skills the plugin needs: its own, shipped in `skills/<name>/SKILL.md` and named
    * `<id>-…`, or a connector's as `connector-<id>`. The Plugins tab offers to install a missing one.
@@ -258,6 +284,20 @@ export const PluginSetViewPlacementsInput = Schema.Struct({
   placements: Schema.NonEmptyArray(PluginViewPlacement),
 });
 export type PluginSetViewPlacementsInput = typeof PluginSetViewPlacementsInput.Type;
+
+export const PluginSettingsInput = Schema.Struct({ pluginId: Schema.String });
+export type PluginSettingsInput = typeof PluginSettingsInput.Type;
+
+/** Each declared setting's saved value, or its default. */
+export const PluginSettingsValues = Schema.Record(Schema.String, Schema.Unknown);
+export type PluginSettingsValues = typeof PluginSettingsValues.Type;
+
+export const PluginSetSettingInput = Schema.Struct({
+  pluginId: Schema.String,
+  key: Schema.String,
+  value: Schema.Unknown,
+});
+export type PluginSetSettingInput = typeof PluginSetSettingInput.Type;
 
 /** Copies a skill the plugin ships into the server's Claude home, never into a project. */
 export const PluginInstallSkillInput = Schema.Struct({

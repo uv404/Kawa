@@ -40,6 +40,7 @@ import {
   type PluginSetEnabledInput,
   type PluginKeepDraftInput,
   type PluginInstallSkillInput,
+  type PluginSetSettingInput,
   type PluginSetProjectEnabledInput,
   type PluginSetViewPlacementsInput,
   type ProjectId,
@@ -90,6 +91,10 @@ export class PluginHost extends Context.Service<
      * `T3CODE_SAFE_MODE=1` (the desktop's `--safe-mode`), so a plugin that breaks Tonicode can be fixed.
      */
     readonly setSafeMode: (enabled: boolean) => Effect.Effect<void>;
+    /** Each setting in plugin.json `settings` with its saved value, or its default. */
+    readonly settings: (pluginId: string) => Effect.Effect<Record<string, unknown>, PluginError>;
+    /** Saves one declared setting after checking the value against its type. */
+    readonly setSetting: (input: PluginSetSettingInput) => Effect.Effect<void, PluginError>;
     /** Copies a skill from the plugin's `skills` into the server's Claude home; never removes one. */
     readonly installSkill: (input: PluginInstallSkillInput) => Effect.Effect<void, PluginError>;
     /** Turns a plugin off (stops its worker, builds nothing) or back on; saved in server settings. */
@@ -198,6 +203,8 @@ const pluginFolderOfKey = (key: string): ReadonlyArray<string> | undefined => {
 };
 
 const CONNECTOR_SKILL_PREFIX = "connector-";
+// In the plugin's own storage, so settings live and go with its other data.
+const SETTINGS_STORAGE_KEY = "tonicode:settings";
 
 const DETAIL_MAX_LENGTH = 2_000;
 const detailOf = (cause: unknown) => {
@@ -278,6 +285,7 @@ const api = {
   spawn,
   storage: { plugin: storageScope("plugin"), project: scopeOf("project"), thread: scopeOf("thread") },
   publish: (channel, value) => parentPort.postMessage({ type: "publish", channel: String(channel), value }),
+  settings: () => request("settings.get", {}),
   tonicode: {
     projects: () => request("tonicode.projects", {}),
     threads: (input = {}) => request("tonicode.threads", input),
@@ -646,6 +654,10 @@ export const make = Effect.fn("PluginHost.make")(function* (
     const manifest = yield* loadManifest(pluginId).pipe(Effect.mapError((error) => error.message));
     const invalid = (error: Schema.SchemaError) => `${op}: ${detailOf(error)}`;
     switch (op) {
+      case "settings.get":
+        return yield* readSettings(pluginId, manifest).pipe(
+          Effect.mapError((error) => error.message),
+        );
       case "connectors.fetch": {
         const { connectorId, ...request } = yield* decodeConnectorFetchArgs(args).pipe(
           Effect.mapError(invalid),
@@ -665,6 +677,24 @@ export const make = Effect.fn("PluginHost.make")(function* (
       }
     }
   });
+  const readSettings = Effect.fn("PluginHost.readSettings")(function* (
+    pluginId: string,
+    manifest: PluginManifest,
+  ) {
+    const saved = yield* storage.handle(pluginId, "get", ["plugin", SETTINGS_STORAGE_KEY]);
+    const values =
+      typeof saved === "object" && saved !== null ? (saved as Record<string, unknown>) : {};
+    return Object.fromEntries(
+      (manifest.settings ?? []).map((setting) => [
+        setting.key,
+        Object.hasOwn(values, setting.key) &&
+        PluginCheck.settingValueProblem(setting, values[setting.key]) === undefined
+          ? values[setting.key]
+          : (setting.default ?? null),
+      ]),
+    );
+  });
+
   const buildServer = (pluginId: string, entry: string) =>
     bundle(pluginId, { field: "server", entry, outName: "server.mjs", platform: "node" });
 
@@ -1403,6 +1433,45 @@ export const make = Effect.fn("PluginHost.make")(function* (
     PubSub.publishUnsafe(changed, undefined);
   }, mutationLock.withPermits(1));
 
+  const settingsOf = Effect.fn("PluginHost.settings")(function* (pluginId: string) {
+    const manifest = yield* loadManifest(pluginId);
+    return yield* readSettings(pluginId, manifest).pipe(
+      Effect.mapError(
+        (error) => new PluginError({ pluginId, reason: "write-failed", detail: error.message }),
+      ),
+    );
+  });
+
+  const setSetting = Effect.fn("PluginHost.setSetting")(function* ({
+    pluginId,
+    key,
+    value,
+  }: PluginSetSettingInput) {
+    const manifest = yield* loadManifest(pluginId);
+    const setting = manifest.settings?.find((candidate) => candidate.key === key);
+    if (setting === undefined) {
+      return yield* new PluginError({ pluginId, reason: "not-found", detail: `setting ${key}` });
+    }
+    const problem = PluginCheck.settingValueProblem(setting, value);
+    if (problem !== undefined) {
+      return yield* new PluginError({
+        pluginId,
+        reason: "invalid-input",
+        detail: `${key}: ${problem}`,
+      });
+    }
+    const saved = yield* storage
+      .handle(pluginId, "get", ["plugin", SETTINGS_STORAGE_KEY])
+      .pipe(Effect.mapError(writeFailed(pluginId)));
+    yield* storage
+      .handle(pluginId, "set", [
+        "plugin",
+        SETTINGS_STORAGE_KEY,
+        { ...(typeof saved === "object" && saved !== null ? saved : {}), [key]: value },
+      ])
+      .pipe(Effect.mapError(writeFailed(pluginId)));
+  }, mutationLock.withPermits(1));
+
   const installSkill = Effect.fn("PluginHost.installSkill")(function* ({
     pluginId,
     skill,
@@ -1649,6 +1718,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
       }
       findings.push(...PluginCheck.agentToolFindings(pluginId, manifest.success.agentTools ?? []));
       findings.push(...PluginCheck.toolCallDisplayFindings(manifest.success));
+      findings.push(...PluginCheck.settingsFindings(manifest.success));
       const methods = requiredMethods(manifest.success);
       if (methods.length > 0 && server === undefined) {
         findings.push({
@@ -1859,6 +1929,8 @@ export const make = Effect.fn("PluginHost.make")(function* (
     setEnabled,
     setSafeMode,
     installSkill,
+    settings: settingsOf,
+    setSetting,
     setProjectEnabled,
     setViewPlacements,
     remove,

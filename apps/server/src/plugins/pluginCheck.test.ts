@@ -4,6 +4,7 @@ import {
   agentToolFindings,
   folderFindings,
   formatFindings,
+  settingsFindings,
   toolCallDisplayFindings,
 } from "./pluginCheck.ts";
 
@@ -122,5 +123,20 @@ describe("toolCallDisplayFindings", () => {
         toolCallDisplays: [{ tool: "Bash", view: "missing" }],
       }).map((finding) => finding.where),
     ).toEqual(["toolCallDisplays[0].tool", "toolCallDisplays[0].view"]);
+  });
+});
+
+describe("settingsFindings", () => {
+  it("reports a missing settings view, a select without options and a wrong default", () => {
+    expect(
+      settingsFindings({
+        views: [],
+        settingsView: "prefs",
+        settings: [
+          { key: "sort", title: "Sort", type: "select" },
+          { key: "limit", title: "Limit", type: "number", default: "10" },
+        ],
+      }).map((finding) => finding.where),
+    ).toEqual(["settingsView", "settings[0].options", "settings[1].default"]);
   });
 });
