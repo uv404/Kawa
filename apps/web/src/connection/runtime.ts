@@ -1,4 +1,5 @@
 import { Connection } from "@t3tools/client-runtime/connection";
+import { PLUGIN_PREVIEW_PATH } from "@t3tools/contracts";
 import { ShellSnapshotLoader } from "@t3tools/client-runtime/state/shell";
 import {
   BoundedThreadSnapshotLoader,
@@ -54,14 +55,15 @@ const layerConnection = BackgroundActivityReporter.layer.pipe(
 );
 
 /**
- * A guest has no session here. Building the connection would open the page origin's environment
- * with whatever cookie this browser holds, plus every environment saved in it, so on the guest
- * page the runtime fails to build and every atom on it keeps its empty value.
+ * The guest and isolated plugin preview pages have no environment session.
+ * Leave connection atoms empty so the client cannot open its saved environments from either page.
  */
 const layerForPage = Layer.unwrap(
   Effect.suspend((): Effect.Effect<typeof layerConnection> =>
-    isGuestPage()
-      ? Effect.die(new Error("The guest page has no environment connection."))
+    isGuestPage() ||
+    (globalThis.__tonicodePluginPreview !== undefined &&
+      window.location.pathname === PLUGIN_PREVIEW_PATH)
+      ? Effect.die(new Error("This page has no environment connection."))
       : Effect.succeed(layerConnection),
   ),
 );

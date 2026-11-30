@@ -226,9 +226,11 @@ export function htmlRenderFromToolItem(item: {
   readonly toolName: string | null | undefined;
   readonly output?: unknown;
 }): HtmlRenderReference | undefined {
+  const tool = resolveT3McpToolId(item.toolName);
   if (
     item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME &&
-    resolveT3McpToolId(item.toolName) !== HTML_RENDER_TOOL_NAME
+    tool !== HTML_RENDER_TOOL_NAME &&
+    tool !== "plugin_preview"
   ) {
     return undefined;
   }
