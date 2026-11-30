@@ -123,7 +123,10 @@ describe("PluginHost", () => {
         );
         expect(errorOf("no-manifest")).toContain("plugin.json is missing");
         expect(plugins.find((plugin) => plugin.id === "hello")).toMatchObject({
-          manifest: { id: "hello", views: [{ id: "greeting", placements: ["side-panel"] }] },
+          manifest: {
+            id: "hello",
+            views: [{ id: "greeting", placements: ["side-panel", "chat"] }],
+          },
         });
         expect(errorOf("hello")).toBeUndefined();
       }).pipe(Effect.provide(layerTest)),

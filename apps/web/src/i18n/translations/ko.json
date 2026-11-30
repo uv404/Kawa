@@ -272,6 +272,8 @@
   "3280d45703154eb4": "{count, plural, other {HTML 페이지 {count}개 렌더링 시도함}}",
   "898770cae17df8d2": "{count, plural, other {메시지 {count}개를 보냄}}",
   "e63f6b002f96e1e0": "{count, plural, other {메시지 {count}개 보내기 시도함}}",
+  "412dc1b05cb485d8": "{count, plural, other {플러그인 보기 {count}개를 표시했습니다}}",
+  "4ee00db8e5bc8ff8": "{count, plural, other {플러그인 보기 {count}개를 표시하려고 했습니다}}",
   "fad31ec7ecac436d": "{count, plural, other {스레드 목록 {count}회 조회함}}",
   "42b96626eb49fc73": "{count, plural, other {스레드 목록 조회 {count}회 시도함}}",
   "28d3809da9e7feb9": "{count, plural, other {작업 상태 {count}회 확인함}}",

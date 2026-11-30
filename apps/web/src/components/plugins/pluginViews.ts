@@ -17,6 +17,8 @@ export type PluginFetchFile = (url: string) => Promise<Blob>;
 export type PluginViewComponent = ComponentType<{
   readonly call: PluginCall;
   readonly fetchFile: PluginFetchFile;
+  /** The JSON the agent passed to `plugin_show`; undefined outside chat. */
+  readonly input?: unknown;
 }>;
 export type PluginViewLoad =
   | { readonly ok: true; readonly View: PluginViewComponent }
