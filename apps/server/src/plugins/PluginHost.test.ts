@@ -1,8 +1,12 @@
+// @effect-diagnostics nodeBuiltinImport:off - reads /proc to see that a killed process is gone.
+import * as NodeFS from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { isPluginEnabledForProject, ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Deferred from "effect/Deferred";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -21,7 +25,10 @@ const makeLayer = (
   Layer.effect(
     PluginHost.PluginHost,
     // Real worker threads: a hung call has to be stopped by the wall clock.
-    PluginHost.make({ callTimeout: Duration.millis(500) }),
+    PluginHost.make({
+      callTimeout: Duration.millis(500),
+      agentToolTimeLimit: Duration.millis(1500),
+    }),
   ).pipe(
     Layer.provideMerge(PluginStorage.layer),
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), baseDir)),
@@ -181,7 +188,9 @@ describe("PluginHost", () => {
         "server.ts": "export default () => ({});",
       });
       const [broken] = yield* host.list();
-      expect(broken?.error).toContain('Command palette action "announce" has no server method');
+      expect(broken?.error).toContain(
+        '"announce" is declared in plugin.json but the server entry has no such method',
+      );
       expect(broken?.manifest?.commandPaletteActions).toEqual([declaration]);
 
       yield* writePlugin("actions", {
@@ -638,5 +647,129 @@ describe("PluginHost", () => {
         });
       }).pipe(Effect.provide(layerHost(baseDir)));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  const agentToolPlugin = {
+    "plugin.json": manifest("tasks", {
+      server: "server.mjs",
+      agentTools: [
+        {
+          name: "add",
+          description: "Add a task.",
+          input: {
+            type: "object",
+            properties: { title: { type: "string" } },
+            required: ["title"],
+          },
+        },
+        { name: "spin", description: "Never answers." },
+        { name: "sleeper", description: "Starts a process and waits." },
+      ],
+    }),
+    "server.mjs": `export default (api) => ({
+  add: async (input, { progress }) => {
+    progress("adding");
+    progress("saved");
+    return { added: input.title };
+  },
+  spin: () => { for (;;) {} },
+  sleeper: (_input, { progress }) => {
+    const child = api.spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"]);
+    progress(String(child.pid));
+    return new Promise(() => {});
+  },
+});`,
+  };
+
+  it.live("runs agent tools with progress, checked input and a time limit", () =>
+    Effect.gen(function* () {
+      yield* writePlugin("tasks", agentToolPlugin);
+      const host = yield* PluginHost.PluginHost;
+      const progress: Array<string> = [];
+      const added = yield* host.callAgentTool(
+        { pluginId: "tasks", tool: "add", input: { title: "Ship" } },
+        (message) => progress.push(message),
+      );
+      expect(added).toEqual({ added: "Ship" });
+      expect(progress).toEqual(["adding", "saved"]);
+
+      const invalid = yield* host
+        .callAgentTool({ pluginId: "tasks", tool: "add", input: { title: 3 } })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(invalid.reason).toBe("invalid-input");
+      expect(invalid.message).toContain("input.title: expected string, got integer");
+
+      const late = yield* host
+        .callAgentTool({ pluginId: "tasks", tool: "spin", input: {} })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(late.reason).toBe("timeout");
+      expect(late.message).toContain("Longer work belongs in a workflow");
+      // The stuck worker was ended; the next call starts a fresh one.
+      expect(
+        yield* host.callAgentTool({ pluginId: "tasks", tool: "add", input: { title: "Again" } }),
+      ).toEqual({ added: "Again" });
+
+      expect(
+        (yield* host
+          .callAgentTool({ pluginId: "tasks", tool: "missing", input: {} })
+          .pipe(Effect.asVoid, Effect.flip)).reason,
+      ).toBe("not-found");
+      yield* host.setEnabled({ pluginId: "tasks", enabled: false });
+      expect(
+        (yield* host
+          .callAgentTool({ pluginId: "tasks", tool: "add", input: { title: "x" } })
+          .pipe(Effect.asVoid, Effect.flip)).reason,
+      ).toBe("disabled");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live.skipIf(!NodeFS.existsSync("/proc"))(
+    "cancelling an agent tool ends its worker and the processes it spawned",
+    () =>
+      Effect.gen(function* () {
+        yield* writePlugin("tasks", agentToolPlugin);
+        const host = yield* PluginHost.PluginHost;
+        const pid = yield* Deferred.make<number>();
+        const fiber = yield* host
+          .callAgentTool({ pluginId: "tasks", tool: "sleeper", input: {} }, (message) =>
+            Deferred.doneUnsafe(pid, Effect.succeed(Number(message))),
+          )
+          .pipe(Effect.forkChild);
+        const child = yield* Deferred.await(pid);
+        yield* Fiber.interrupt(fiber);
+        // Gone, or a zombie nobody reaps now that its worker ended.
+        const dead = () => {
+          try {
+            return NodeFS.readFileSync(`/proc/${child}/stat`, "utf8").split(" ")[2] === "Z";
+          } catch {
+            return true;
+          }
+        };
+        // The killed process is not this test's child, so no event marks its exit; poll briefly.
+        yield* Effect.sync(dead).pipe(
+          // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- no event marks another process's exit
+          Effect.tap(() => Effect.sleep(Duration.millis(20))),
+          Effect.repeat({ until: (isDead) => isDead, times: 100 }),
+        );
+        expect(dead()).toBe(true);
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("plugin_check reports declared tools without a handler and oversized tool text", () =>
+    Effect.gen(function* () {
+      yield* writePlugin("tools", {
+        "plugin.json": manifest("tools", {
+          server: "server.mjs",
+          agentTools: [{ name: "missing", description: "x".repeat(250) }],
+        }),
+        "server.mjs": "export default () => ({});",
+      });
+      const { findings } = yield* (yield* PluginHost.PluginHost).check("tools");
+      expect(findings.map((finding) => [finding.level, finding.where])).toEqual([
+        ["warning", "agentTools[0].description"],
+        ["error", "server"],
+      ]);
+      expect(findings[1]?.message).toContain('"missing" is declared in plugin.json');
+    }).pipe(Effect.provide(layerTest)),
   );
 });

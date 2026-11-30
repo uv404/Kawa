@@ -119,3 +119,48 @@ export function formatFindings(findings: ReadonlyArray<PluginCheckFinding>): str
     .map((finding) => `${finding.level} ${finding.where}: ${finding.message}`)
     .join("\n");
 }
+
+// Claude Code shows plugin tools as `mcp__t3-code__<pluginId>__<name>`; the API caps tool names at 64.
+const MCP_TOOL_PREFIX_LENGTH = "mcp__t3-code__".length;
+const TOOL_NAME_MAX_LENGTH = 64;
+const TOOL_DESCRIPTION_WARN_LENGTH = 200;
+const TOOL_INPUT_WARN_LENGTH = 1_000;
+
+/** Agent tools whose names will not fit, or whose text would bloat every thread's context. */
+export function agentToolFindings(
+  pluginId: string,
+  tools: ReadonlyArray<{
+    readonly name: string;
+    readonly description: string;
+    readonly input?: unknown;
+  }>,
+): ReadonlyArray<PluginCheckFinding> {
+  return tools.flatMap((tool, index): Array<PluginCheckFinding> => {
+    const where = `agentTools[${index}]`;
+    const findings: Array<PluginCheckFinding> = [];
+    const fullLength = MCP_TOOL_PREFIX_LENGTH + pluginId.length + 2 + tool.name.length;
+    if (fullLength > TOOL_NAME_MAX_LENGTH) {
+      findings.push({
+        level: "error",
+        where: `${where}.name`,
+        message: `the agent sees it as a ${fullLength}-character name; the limit is ${TOOL_NAME_MAX_LENGTH}. Shorten the name.`,
+      });
+    }
+    if (tool.description.length > TOOL_DESCRIPTION_WARN_LENGTH) {
+      findings.push({
+        level: "warning",
+        where: `${where}.description`,
+        message: `${tool.description.length} characters; keep it to one line under ${TOOL_DESCRIPTION_WARN_LENGTH}, since every thread carries it.`,
+      });
+    }
+    const inputLength = tool.input === undefined ? 0 : JSON.stringify(tool.input).length;
+    if (inputLength > TOOL_INPUT_WARN_LENGTH) {
+      findings.push({
+        level: "warning",
+        where: `${where}.input`,
+        message: `schema is ${inputLength} characters; keep it under ${TOOL_INPUT_WARN_LENGTH} with fewer fields and shorter descriptions.`,
+      });
+    }
+    return findings;
+  });
+}

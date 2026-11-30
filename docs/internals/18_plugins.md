@@ -49,3 +49,7 @@ Data lives as long as what owns it. Deleting a thread or project deletes every p
 Server code publishes with `api.publish(channel, value)`; a view reads it with `useChannel` from the shared `tonicode` module, or polls with `useRefresh` (30 s floor). Both run only while the view is shown and the window is visible, and the channel subscription drops at once on unmount (`idleTtlMs: 0`), so hidden views cost no wire traffic. The host keeps only each channel's last value and sends it at most four times a second per viewer; a burst collapses into one send. Hooks come from a module rather than view props because React's rules reject hooks passed as values.
 
 `PubSub.publishUnsafe` ignores the sliding strategy and drops the new item when full, so channels publish a void signal and viewers read the last value when they send.
+
+## Agent tools are listed from the manifest and hidden, not removed
+
+Each `agentTools` entry becomes the MCP tool `<pluginId>__<name>` without starting the plugin, so listing tools costs nothing. MCP has no way to remove a tool, so a plugin that is turned off or deleted keeps its registration and fails its visibility check, which also makes calls to it fail as not found. Cancel and the time limit end the plugin's worker, the only way to stop code stuck in a loop, along with what it started through `api.spawn`.

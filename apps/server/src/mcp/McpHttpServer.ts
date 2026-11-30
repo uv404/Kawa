@@ -27,6 +27,7 @@ import {
   type RunId,
   RuntimeMode,
   OrchestrationV2LinkedSender,
+  type PluginInfo,
   ThreadId,
 } from "@t3tools/contracts";
 
@@ -43,6 +44,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
+import * as PluginHost from "../plugins/PluginHost.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
 import {
@@ -55,6 +57,7 @@ import {
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
+import * as PluginAgentTools from "./PluginAgentTools.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
 import * as McpWebhookTransport from "./McpWebhookTransport.ts";
@@ -1477,6 +1480,63 @@ const layerThemeToolkit = toolkitRegistration(ThemeToolkit, ThemeHandlers.layer)
 
 const layerPluginToolkit = toolkitRegistration(PluginToolkit, PluginHandlers.layer);
 
+const PLUGIN_TOOL_EMPTY_INPUT = { type: "object", properties: {} } as const;
+
+/**
+ * Plugin agent tools, listed from plugin.json alone without starting plugin code. MCP has no tool
+ * removal, so a removed or turned-off plugin's tools fail their EnabledWhen check instead. Thread
+ * callers only, like the other plugin tools.
+ */
+export const layerPluginAgentTools = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const host = yield* PluginHost.PluginHost;
+    const services = yield* Effect.context<PluginHost.PluginHost>();
+    let active = new Map<string, string>();
+    const notifyProgress = (progressToken: string | number, progress: number, message: string) =>
+      server.notifications["notifications/progress"]({ progressToken, progress, message }).pipe(
+        Effect.ignore,
+      );
+    const sync = Effect.fn("McpHttpServer.syncPluginAgentTools")(function* (
+      plugins: ReadonlyArray<PluginInfo>,
+    ) {
+      const tools = PluginAgentTools.activeAgentTools(plugins);
+      const next = new Map(
+        [...tools].map(([name, { pluginId, tool }]) => [name, JSON.stringify([pluginId, tool])]),
+      );
+      const removed = [...active.keys()].some((name) => !next.has(name));
+      const changed = [...next.keys()].filter((name) => active.get(name) !== next.get(name));
+      active = next;
+      for (const name of changed) {
+        const entry = tools.get(name);
+        if (entry === undefined) continue;
+        yield* server.addTool({
+          tool: new McpSchema.Tool({
+            name,
+            description: entry.tool.description,
+            inputSchema: { ...PLUGIN_TOOL_EMPTY_INPUT, ...entry.tool.input, type: "object" },
+          }),
+          annotations: Context.make(
+            McpSchema.EnabledWhen,
+            () => active.has(name) && McpInvocationContext.hiddenFromOutsideClients(),
+          ),
+          handle: (payload) =>
+            PluginAgentTools.callAgentTool(
+              entry.pluginId,
+              entry.tool.name,
+              payload,
+              notifyProgress,
+            ).pipe(Effect.provide(services)),
+        });
+      }
+      if (removed && changed.length === 0) {
+        yield* server.notifications["notifications/tools/list_changed"]({}).pipe(Effect.ignore);
+      }
+    });
+    yield* host.changes.pipe(Stream.runForEach(sync), Effect.forkScoped);
+  }),
+).pipe(Layer.provide(McpServer.McpServer.layer));
+
 export const layerProjectRegistration = toolkitRegistration(ProjectToolkit, ProjectHandlers.layer);
 
 // Reports may name any tool this server advertises, read when a report arrives.
@@ -1558,6 +1618,7 @@ export const layerTools = Layer.mergeAll(
   layerEnvironmentToolkit,
   layerThemeToolkit,
   layerPluginToolkit,
+  layerPluginAgentTools,
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,

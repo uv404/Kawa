@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { folderFindings, formatFindings } from "./pluginCheck.ts";
+import { agentToolFindings, folderFindings, formatFindings } from "./pluginCheck.ts";
 
 const MB = 1024 * 1024;
 const check = (overrides: Partial<Parameters<typeof folderFindings>[0]> = {}) =>
@@ -59,5 +59,26 @@ describe("folderFindings", () => {
     });
     expect(findings).toMatchObject([{ level: "error", where: "skills/cards" }]);
     expect(formatFindings(findings)).toContain("error skills/cards: skill names must start");
+  });
+});
+
+describe("agentToolFindings", () => {
+  it("fails names past the 64-character MCP limit and warns on long text", () => {
+    expect(agentToolFindings("kanban", [{ name: "add_card", description: "Add a card." }])).toEqual(
+      [],
+    );
+    expect(
+      agentToolFindings("kanban-board-pro", [
+        {
+          name: "x".repeat(40),
+          description: "d".repeat(201),
+          input: { type: "object", description: "s".repeat(1_000) },
+        },
+      ]).map((finding) => [finding.level, finding.where]),
+    ).toEqual([
+      ["error", "agentTools[0].name"],
+      ["warning", "agentTools[0].description"],
+      ["warning", "agentTools[0].input"],
+    ]);
   });
 });

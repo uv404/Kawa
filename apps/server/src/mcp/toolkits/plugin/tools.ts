@@ -21,7 +21,7 @@ const PluginId = Schema.String.annotate({ description: "The plugin's folder name
 const PluginCheckTool = Tool.make("plugin_check", {
   ...shared,
   description:
-    "Check a Tonicode plugin after editing it, without running it: plugin.json, view and server builds, dependencies, file paths. Returns a text report, one line per error or warning naming the field or file. Fix them all.",
+    "Check a Tonicode plugin after editing it: plugin.json, view and server builds, declared server methods, agent tools, dependencies, file paths. Returns a text report, one line per error or warning naming the field or file. Fix them all.",
   parameters: Schema.Struct({ pluginId: PluginId }),
   success: Schema.Struct({
     folder: Schema.String,

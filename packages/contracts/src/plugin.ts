@@ -36,6 +36,20 @@ const PluginCommandPaletteAction = Schema.Struct({
   title: TrimmedNonEmptyString,
 });
 
+/** An agent tool, exposed to agents as `<pluginId>__<name>` and handled by the server method `name`. */
+export const PluginAgentTool = Schema.Struct({
+  name: Schema.String.check(
+    Schema.isPattern(/^[a-z][a-z0-9_]{0,39}$/, {
+      message: 'Expected a snake_case name of up to 40 characters, such as "add_card"',
+    }),
+  ),
+  /** One line, as short as an MCP tool's. */
+  description: TrimmedNonEmptyString,
+  /** JSON Schema of the tool's input object. */
+  input: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+});
+export type PluginAgentTool = typeof PluginAgentTool.Type;
+
 export const PluginManifest = Schema.Struct({
   /** Must equal the plugin's folder name. */
   id: KebabCaseId,
@@ -56,6 +70,13 @@ export const PluginManifest = Schema.Struct({
         (actions) => new Set(actions.map((action) => action.id)).size === actions.length,
         { message: "Command palette action ids must be unique" },
       ),
+    ),
+  ),
+  agentTools: Schema.optionalKey(
+    Schema.Array(PluginAgentTool).check(
+      Schema.makeFilter((tools) => new Set(tools.map((tool) => tool.name)).size === tools.length, {
+        message: "Agent tool names must be unique",
+      }),
     ),
   ),
 });
@@ -138,6 +159,7 @@ export const PluginErrorReason = Schema.Literals([
   "no-server",
   "server-failed",
   "timeout",
+  "invalid-input",
 ]);
 export type PluginErrorReason = typeof PluginErrorReason.Type;
 
@@ -158,6 +180,7 @@ export class PluginError extends Schema.TaggedError<PluginError>()("PluginError"
       "no-server": "Plugin has no server code",
       "server-failed": "Plugin server code failed",
       timeout: "Plugin server code did not answer in time and was stopped",
+      "invalid-input": "Invalid input",
     }[this.reason];
     return `${this.pluginId}: ${summary}${this.detail ? `: ${this.detail}` : ""}`;
   }
