@@ -28,6 +28,9 @@ export function folderFindings(input: {
   readonly files: ReadonlyArray<PluginFolderFile>;
   /** `package.json` contents, when the plugin has one. */
   readonly packageJson?: string;
+  /** plugin.json `skills` and `connectors`, when it loaded. */
+  readonly skills?: ReadonlyArray<string>;
+  readonly connectors?: ReadonlyArray<string>;
 }): ReadonlyArray<PluginCheckFinding> {
   const findings: Array<PluginCheckFinding> = [];
   const { pluginId, files } = input;
@@ -104,6 +107,29 @@ export function folderFindings(input: {
         level: "error",
         where: `skills/${skill}`,
         message: `skill names must start with the plugin id, such as "${pluginId}-${skill}".`,
+      });
+    } else if (input.skills !== undefined && !input.skills.includes(skill)) {
+      findings.push({
+        level: "warning",
+        where: `skills/${skill}`,
+        message: 'not listed in "skills", so Settings cannot offer to install it.',
+      });
+    }
+  }
+
+  for (const [index, name] of (input.skills ?? []).entries()) {
+    const connectorId = /^connector-(.+)$/.exec(name)?.[1];
+    if (connectorId !== undefined && !input.connectors?.includes(connectorId)) {
+      findings.push({
+        level: "error",
+        where: `skills[${index}]`,
+        message: `add "${connectorId}" to "connectors"; a connector's skill ships with the connector.`,
+      });
+    } else if (connectorId === undefined && !skills.has(name)) {
+      findings.push({
+        level: "error",
+        where: `skills[${index}]`,
+        message: `missing skills/${name}/SKILL.md, so it cannot be installed.`,
       });
     }
   }

@@ -1,5 +1,3 @@
-import * as NodeOS from "node:os";
-
 import {
   CONNECTOR_DEFINITION_FILE_NAME,
   ConnectorCredential,
@@ -9,7 +7,6 @@ import {
   type ConnectorDefinition,
   type ConnectorInfo,
 } from "@t3tools/contracts";
-import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -207,19 +204,6 @@ const make = Effect.gen(function* () {
     }),
   ).pipe(Stream.scoped);
 
-  // shortcut: installs into the default Claude config dir; follow the Claude instance's
-  // configured home (ClaudeSkillSettings.resolve) if users run Claude with another one.
-  const installSkill = Effect.fn("Connectors.installSkill")(function* (connectorId: string) {
-    const source = path.join(folder(connectorId), "SKILL.md");
-    if (!(yield* fs.exists(source))) return;
-    const claudeDir = yield* Config.String("CLAUDE_CONFIG_DIR").pipe(
-      Config.withDefault(path.join(NodeOS.homedir(), ".claude")),
-    );
-    const target = path.join(claudeDir, "skills", connectorSecretName(connectorId));
-    yield* fs.makeDirectory(target, { recursive: true });
-    yield* fs.copyFile(source, path.join(target, "SKILL.md"));
-  });
-
   const connect = Effect.fn("Connectors.connect")(function* (input: ConnectorConnectInput) {
     const { connectorId, credential } = input;
     const definition = yield* loadDefinition(connectorId);
@@ -233,9 +217,6 @@ const make = Effect.gen(function* () {
       .set(connectorSecretName(connectorId), new TextEncoder().encode(text))
       .pipe(Effect.mapError(() => new ConnectorError({ connectorId, reason: "write-failed" })));
     expired.delete(connectorId);
-    yield* installSkill(connectorId).pipe(
-      Effect.catch((error) => Effect.logWarning("connector skill was not installed", error)),
-    );
     PubSub.publishUnsafe(changed, undefined);
   });
 

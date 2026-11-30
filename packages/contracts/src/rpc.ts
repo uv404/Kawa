@@ -26,6 +26,7 @@ import {
   PluginInfo,
   PluginSetEnabledInput,
   PluginSetSafeModeInput,
+  PluginInstallSkillInput,
   PluginSetProjectEnabledInput,
   PluginSetViewPlacementsInput,
 } from "./plugin.ts";
@@ -557,6 +558,7 @@ export const WS_METHODS = {
   pluginsSetEnabled: "plugins.setEnabled",
   pluginsSetProjectEnabled: "plugins.setProjectEnabled",
   pluginsSetSafeMode: "plugins.setSafeMode",
+  pluginsInstallSkill: "plugins.installSkill",
   pluginsSetViewPlacements: "plugins.setViewPlacements",
   pluginsDelete: "plugins.delete",
   pluginsKeepDraft: "plugins.keepDraft",
@@ -1875,6 +1877,11 @@ const WsPluginsSetSafeModeRpc = Rpc.make(WS_METHODS.pluginsSetSafeMode, {
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
 });
 
+const WsPluginsInstallSkillRpc = Rpc.make(WS_METHODS.pluginsInstallSkill, {
+  payload: PluginInstallSkillInput,
+  error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
+});
+
 const WsPluginsSetProjectEnabledRpc = Rpc.make(WS_METHODS.pluginsSetProjectEnabled, {
   payload: PluginSetProjectEnabledInput,
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
@@ -2848,6 +2855,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsSetEnabledRpc,
   WsPluginsSetProjectEnabledRpc,
   WsPluginsSetSafeModeRpc,
+  WsPluginsInstallSkillRpc,
   WsPluginsSetViewPlacementsRpc,
   WsPluginsDeleteRpc,
   WsPluginsKeepDraftRpc,

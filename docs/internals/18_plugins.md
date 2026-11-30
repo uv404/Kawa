@@ -80,6 +80,10 @@ Each `agentTools` entry becomes the MCP tool `<pluginId>__<name>` without starti
 
 `api.tonicode.projects()`, `threads({ projectId })`, `issues(input)` and `pullRequests(input)` list what the built-in integrations already show, with their own sign-in, so a plugin needs no connector for them. They are list calls only: nothing a plugin calls can change Tonicode. `PluginHost` cannot depend on the issue and pull request services (they are built later in the server's layer graph), so `PluginData` registers the `tonicode` namespace with `PluginHost.provideApi` when it starts. Answers are JSON-encoded with their contract schemas, because dates and other class values do not survive the structured clone into the worker.
 
+## Skills install into the server's Claude home, only when asked
+
+A plugin lists the skills it needs in `"skills"`. Loading a plugin or connecting a connector never installs one, because a skill steers every Claude thread on the machine. **Install it** in the Plugins tab copies the shipped folder (a connector's `SKILL.md` alone) into the skills folder of the Claude home the server's own Claude runs with, its instance's home path or `CLAUDE_CONFIG_DIR`, so an isolated server never writes the real `~/.claude`. Plugins never write a project's `.claude/skills`, and turning off or deleting a plugin leaves its installed skills in place, since the user may have edited them.
+
 ## MCP connectors are names in the shared MCP server list
 
 A plugin lists servers in `"mcpServers"` by their name in Claude Code's config, the same list the Settings MCP servers page edits, and calls them with `api.mcp.tools(server)` and `api.mcp.call(server, tool, args)`. The launch (with its env and header secrets) is resolved and run on the main side, so the plugin never sees it. A server missing from the list shows **Needs <name> · Add it** in the view and Settings, which opens the MCP servers page; a server that fails to connect fails that call with text, and the view decides how to show it.

@@ -12,6 +12,22 @@ const check = (overrides: Partial<Parameters<typeof folderFindings>[0]> = {}) =>
   });
 
 describe("folderFindings", () => {
+  it("checks that each listed skill is shipped, or is a connector's the plugin names", () => {
+    const findings = check({
+      files: [
+        { relative: "skills/kanban-cards/SKILL.md", size: 10 },
+        { relative: "skills/kanban-extra/SKILL.md", size: 10 },
+      ],
+      skills: ["kanban-cards", "kanban-missing", "connector-jira", "connector-gitlab"],
+      connectors: ["gitlab"],
+    });
+    expect(findings.map((finding) => [finding.level, finding.where])).toEqual([
+      ["warning", "skills/kanban-extra"],
+      ["error", "skills[1]"],
+      ["error", "skills[2]"],
+    ]);
+  });
+
   it("reports nothing for a plain plugin", () => {
     expect(check({ files: [{ relative: "plugin.json", size: 100 }] })).toEqual([]);
     expect(formatFindings([])).toBe("No errors or warnings.");

@@ -23,9 +23,9 @@ Fix and repeat a step until it is done; read reports as text, never the screensh
   "views": [{ "id": "board", "title": "Board", "icon": "<lucide name>", "entry": "views/Board.tsx", "placements": ["chat", "side-panel"] }],
   "agentTools": [{ "name": "add_card", "description": "One line.", "input": { "type": "object", "properties": {}, "required": [] } }],
   "commandPaletteActions": [{ "id": "refresh", "title": "Refresh board" }],
-  "connectors": ["<connector id>"], "mcpServers": ["<server name>"] }
+  "connectors": ["<connector id>"], "mcpServers": ["<server name>"], "skills": ["<id>-<name>"] }
 
-Only "id", "name", "description" and "version" are required. Agent tools and palette actions call the server method of the same name.
+Only "id", "name", "description" and "version" are required. Agent tools and palette actions call the server method of the same name. "skills" lists Claude Code skills the plugin needs: ship each as skills/<id>-<name>/SKILL.md, or name a connector's skill connector-<connector id>; Settings > Plugins offers to install a missing one.
 
 ## Server code
 

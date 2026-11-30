@@ -1,8 +1,14 @@
 // @effect-diagnostics nodeBuiltinImport:off - reads /proc to see that a killed process is gone.
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { isPluginEnabledForProject, pluginViewPlacements, ProjectId } from "@t3tools/contracts";
+import {
+  isPluginEnabledForProject,
+  pluginViewPlacements,
+  ProjectId,
+  ProviderInstanceId,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -591,6 +597,68 @@ describe("PluginHost", () => {
         message: "Hello, world, from hello's server code.",
       });
     }).pipe(Effect.provide(layerTest)),
+  );
+
+  const claudeHome = NodeFS.mkdtempSync(`${NodeOS.tmpdir()}/t3-plugin-claude-home-`);
+  it.live(
+    "installs a missing skill into the server's Claude home only when asked, and keeps it",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { connectorsDir } = yield* ServerConfig.ServerConfig;
+        const host = yield* PluginHost.PluginHost;
+        yield* writePlugin("notes", {
+          "plugin.json": manifest("notes", {
+            connectors: ["wiki"],
+            skills: ["notes-search", "connector-wiki", "notes-unshipped"],
+          }),
+          "skills/notes-search/SKILL.md": "---\nname: notes-search\n---\n",
+          "skills/notes-search/reference.md": "more",
+        });
+        yield* fs.makeDirectory(path.join(connectorsDir, "wiki"), { recursive: true });
+        yield* fs.writeFileString(path.join(connectorsDir, "wiki", "SKILL.md"), "wiki skill");
+        yield* fs.writeFileString(path.join(connectorsDir, "wiki", "connector.json"), "{}");
+
+        const notes = () =>
+          host
+            .list()
+            .pipe(Effect.map((plugins) => plugins.find((plugin) => plugin.id === "notes")));
+        expect((yield* notes())?.missingSkills).toEqual([
+          { name: "notes-search", shipped: true },
+          { name: "connector-wiki", shipped: true },
+          { name: "notes-unshipped", shipped: false },
+        ]);
+
+        yield* host.installSkill({ pluginId: "notes", skill: "notes-search" });
+        yield* host.installSkill({ pluginId: "notes", skill: "connector-wiki" });
+        const skills = path.join(claudeHome, "skills");
+        expect(yield* fs.readFileString(path.join(skills, "notes-search", "reference.md"))).toBe(
+          "more",
+        );
+        expect(yield* fs.readDirectory(path.join(skills, "connector-wiki"))).toEqual(["SKILL.md"]);
+        expect((yield* notes())?.missingSkills).toEqual([
+          { name: "notes-unshipped", shipped: false },
+        ]);
+        const unlisted = yield* host
+          .installSkill({ pluginId: "notes", skill: "other" })
+          .pipe(Effect.flip);
+        expect(unlisted.reason).toBe("not-found");
+
+        yield* host.remove("notes");
+        expect(yield* fs.exists(path.join(skills, "notes-search", "SKILL.md"))).toBe(true);
+      }).pipe(
+        Effect.provide(
+          makeLayer({
+            providerInstances: {
+              [ProviderInstanceId.make("claudeAgent")]: {
+                driver: "claudeAgent",
+                config: { homePath: claudeHome },
+              },
+            },
+          } as Parameters<typeof ServerSettings.layerTest>[0]),
+        ),
+      ),
   );
 
   it.live("a plugin turned off in saved settings starts off", () =>

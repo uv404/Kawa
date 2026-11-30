@@ -39,6 +39,7 @@ import {
   type PluginManifest,
   type PluginSetEnabledInput,
   type PluginKeepDraftInput,
+  type PluginInstallSkillInput,
   type PluginSetProjectEnabledInput,
   type PluginSetViewPlacementsInput,
   type ProjectId,
@@ -47,6 +48,7 @@ import {
 } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { resolveClaudeUserConfigDir } from "../provider/ClaudeSkillSettings.ts";
 import * as PluginCheck from "./pluginCheck.ts";
 import * as Connectors from "./Connectors.ts";
 import * as PluginStorage from "./PluginStorage.ts";
@@ -88,6 +90,8 @@ export class PluginHost extends Context.Service<
      * `T3CODE_SAFE_MODE=1` (the desktop's `--safe-mode`), so a plugin that breaks Tonicode can be fixed.
      */
     readonly setSafeMode: (enabled: boolean) => Effect.Effect<void>;
+    /** Copies a skill from the plugin's `skills` into the server's Claude home; never removes one. */
+    readonly installSkill: (input: PluginInstallSkillInput) => Effect.Effect<void, PluginError>;
     /** Turns a plugin off (stops its worker, builds nothing) or back on; saved in server settings. */
     readonly setEnabled: (input: PluginSetEnabledInput) => Effect.Effect<void, PluginError>;
     readonly setProjectEnabled: (
@@ -192,6 +196,8 @@ const pluginFolderOfKey = (key: string): ReadonlyArray<string> | undefined => {
     ? [DRAFTS_FOLDER, folder, draft.pluginId]
     : undefined;
 };
+
+const CONNECTOR_SKILL_PREFIX = "connector-";
 
 const DETAIL_MAX_LENGTH = 2_000;
 const detailOf = (cause: unknown) => {
@@ -985,6 +991,49 @@ export const make = Effect.fn("PluginHost.make")(function* (
       )
       .pipe(Effect.withSpan("PluginHost.refresh"));
 
+  // Where Claude Code reads user skills for the server's own Claude, so an isolated server stays isolated.
+  const claudeSkillsDir = resolveClaudeUserConfigDir().pipe(
+    Effect.map(({ configRoot }) => path.join(configRoot, "skills")),
+    Effect.provideService(ServerSettings.ServerSettingsService, settings),
+    Effect.provideService(Path.Path, path),
+    Effect.provideService(FileSystem.FileSystem, fs),
+  );
+  const fileExists = (file: string) => fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+  /** A skill the plugin ships in `skills/<name>/`, or a connector's `SKILL.md` alone. */
+  const skillSource = (pluginId: string, name: string) =>
+    name.startsWith(CONNECTOR_SKILL_PREFIX)
+      ? {
+          file: path.join(
+            config.connectorsDir,
+            name.slice(CONNECTOR_SKILL_PREFIX.length),
+            "SKILL.md",
+          ),
+        }
+      : {
+          folder: path.join(dirOf(pluginId), "skills", name),
+          file: path.join(dirOf(pluginId), "skills", name, "SKILL.md"),
+        };
+  const withMissingSkills = Effect.fn("PluginHost.withMissingSkills")(function* (
+    plugins: ReadonlyArray<PluginInfo>,
+  ) {
+    if (!plugins.some((plugin) => plugin.manifest?.skills?.length)) return plugins;
+    const dir = yield* claudeSkillsDir.pipe(Effect.option);
+    if (dir._tag === "None") return plugins;
+    return yield* Effect.forEach(
+      plugins,
+      (plugin) =>
+        Effect.gen(function* () {
+          const missing: Array<{ name: string; shipped: boolean }> = [];
+          for (const name of plugin.manifest?.skills ?? []) {
+            if (yield* fileExists(path.join(dir.value, name, "SKILL.md"))) continue;
+            missing.push({ name, shipped: yield* fileExists(skillSource(plugin.id, name).file) });
+          }
+          return missing.length > 0 ? { ...plugin, missingSkills: missing } : plugin;
+        }),
+      { concurrency: 4 },
+    );
+  });
+
   const snapshot = Effect.all([
     installed.pipe(Effect.orElseSucceed(() => undefined)),
     connectors.list(),
@@ -1023,6 +1072,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
           };
         }),
     ),
+    Effect.flatMap(withMissingSkills),
   );
 
   /** Sums file sizes under a folder; lstat so pnpm's symlinked node_modules are not followed. */
@@ -1353,6 +1403,41 @@ export const make = Effect.fn("PluginHost.make")(function* (
     PubSub.publishUnsafe(changed, undefined);
   }, mutationLock.withPermits(1));
 
+  const installSkill = Effect.fn("PluginHost.installSkill")(function* ({
+    pluginId,
+    skill,
+  }: PluginInstallSkillInput) {
+    const manifest = yield* loadManifest(pluginId);
+    // Only names from plugin.json, which are kebab-case: never a path.
+    if (!manifest.skills?.includes(skill)) {
+      return yield* new PluginError({
+        pluginId,
+        reason: "not-found",
+        detail: `skill ${skill} is not listed in "skills"`,
+      });
+    }
+    const source = skillSource(pluginId, skill);
+    if (!(yield* fileExists(source.file))) {
+      return yield* new PluginError({
+        pluginId,
+        reason: "not-found",
+        detail: `skill ${skill} is not shipped`,
+      });
+    }
+    const target = path.join(
+      yield* claudeSkillsDir.pipe(Effect.mapError(writeFailed(pluginId))),
+      skill,
+    );
+    yield* (
+      source.folder === undefined
+        ? fs
+            .makeDirectory(target, { recursive: true })
+            .pipe(Effect.andThen(fs.copyFile(source.file, path.join(target, "SKILL.md"))))
+        : fs.copy(source.folder, target, { overwrite: true })
+    ).pipe(Effect.mapError(writeFailed(pluginId)));
+    PubSub.publishUnsafe(changed, undefined);
+  });
+
   const setProjectEnabled = Effect.fn("PluginHost.setProjectEnabled")(
     function* ({ pluginId, projectId, enabled }: PluginSetProjectEnabledInput) {
       yield* pluginFolder(pluginId);
@@ -1612,6 +1697,12 @@ export const make = Effect.fn("PluginHost.make")(function* (
         folder,
         files,
         ...(packageJson === undefined ? {} : { packageJson }),
+        ...(manifest._tag === "Success"
+          ? {
+              skills: manifest.success.skills ?? [],
+              connectors: manifest.success.connectors ?? [],
+            }
+          : {}),
       }),
     );
     return { folder, findings };
@@ -1766,6 +1857,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     call,
     setEnabled,
     setSafeMode,
+    installSkill,
     setProjectEnabled,
     setViewPlacements,
     remove,

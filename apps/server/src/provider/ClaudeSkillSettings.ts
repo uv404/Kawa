@@ -65,6 +65,16 @@ const writeFailed = (cause: unknown) => new SkillSettingsError({ reason: "write_
 const invalidSettings = (cause: unknown) =>
   new SkillSettingsError({ reason: "invalid_settings", cause });
 
+/** The Claude home the server's own Claude runs with: its instance's home path or env, else `~/.claude`. */
+export const resolveClaudeUserConfigDir = Effect.fn("resolveClaudeUserConfigDir")(function* () {
+  const settings = yield* Settings.ServerSettingsService;
+  const instance = (yield* settings.getSettings.pipe(Effect.mapError(readFailed)))
+    .providerInstances[claudeInstanceId];
+  const config = yield* decodeClaude(instance?.config ?? {}).pipe(Effect.mapError(readFailed));
+  const env = yield* mergeClaudeProcessEnvironment(config, instance?.environment, process.env);
+  return { config, env, configRoot: yield* resolveClaudeConfigDirPath(config, env) };
+});
+
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -76,10 +86,9 @@ const make = Effect.gen(function* () {
   const resolve = Effect.fn("ClaudeSkillSettings.resolve")(function* ({
     projectId,
   }: SkillListInput) {
-    const instance = (yield* settings.getSettings.pipe(Effect.mapError(readFailed)))
-      .providerInstances[claudeInstanceId];
-    const config = yield* decodeClaude(instance?.config ?? {}).pipe(Effect.mapError(readFailed));
-    const env = yield* mergeClaudeProcessEnvironment(config, instance?.environment, process.env);
+    const { config, env } = yield* resolveClaudeUserConfigDir().pipe(
+      Effect.provideService(Settings.ServerSettingsService, settings),
+    );
     let projectRoot: string | undefined;
     if (projectId !== undefined) {
       const project = yield* projects.getShell(projectId).pipe(Effect.mapError(readFailed));

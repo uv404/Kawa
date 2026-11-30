@@ -89,6 +89,11 @@ export const PluginManifest = Schema.Struct({
   connectors: Schema.optionalKey(Schema.Array(KebabCaseId)),
   /** Names of servers in the shared MCP server list whose tools this plugin's server code calls. */
   mcpServers: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  /**
+   * Claude Code skills the plugin needs: its own, shipped in `skills/<name>/SKILL.md` and named
+   * `<id>-…`, or a connector's as `connector-<id>`. The Plugins tab offers to install a missing one.
+   */
+  skills: Schema.optionalKey(Schema.Array(KebabCaseId)),
   /** Each action calls the server method with the same id. */
   commandPaletteActions: Schema.optionalKey(
     Schema.Array(PluginCommandPaletteAction).check(
@@ -142,6 +147,10 @@ export const PluginInfo = Schema.Struct({
   viewPlacements: PluginInstallRecord.fields.viewPlacements,
   /** Status of each connector the manifest names, so views and Settings show Connect. */
   connectors: Schema.optionalKey(Schema.Array(ConnectorInfo)),
+  /** Skills from `skills` that Claude Code does not have; `shipped` ones can be installed. */
+  missingSkills: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ name: Schema.String, shipped: Schema.Boolean })),
+  ),
   /** Safe mode is on: no plugin code runs, whatever `disabled` (the saved choice) says. */
   safeMode: Schema.optionalKey(Schema.Boolean),
 });
@@ -240,6 +249,13 @@ export const PluginSetViewPlacementsInput = Schema.Struct({
   placements: Schema.NonEmptyArray(PluginViewPlacement),
 });
 export type PluginSetViewPlacementsInput = typeof PluginSetViewPlacementsInput.Type;
+
+/** Copies a skill the plugin ships into the server's Claude home, never into a project. */
+export const PluginInstallSkillInput = Schema.Struct({
+  pluginId: Schema.String,
+  skill: Schema.String,
+});
+export type PluginInstallSkillInput = typeof PluginInstallSkillInput.Type;
 
 export const PluginDeleteInput = Schema.Struct({ pluginId: Schema.String });
 export type PluginDeleteInput = typeof PluginDeleteInput.Type;

@@ -40,6 +40,10 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-command:plugins:set-safe-mode",
       tag: WS_METHODS.pluginsSetSafeMode,
     }),
+    installSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:install-skill",
+      tag: WS_METHODS.pluginsInstallSkill,
+    }),
     setProjectEnabled: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:plugins:set-project-enabled",
       tag: WS_METHODS.pluginsSetProjectEnabled,

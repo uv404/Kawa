@@ -306,6 +306,18 @@ function PluginRow({
   });
   const remove = useAtomCommand(pluginEnvironment.delete, { label: "delete plugin" });
   const fixWithAgent = useFixPluginWithAgent();
+  const canInstallSkills = useAtomValue(
+    pluginEnvironment.installSkill.permissionAtom(environmentId),
+  );
+  const installSkillCommand = useAtomCommand(pluginEnvironment.installSkill, {
+    label: "install plugin skill",
+  });
+  const [installingSkill, setInstallingSkill] = useState<string | null>(null);
+  const installSkill = async (skill: string) => {
+    setInstallingSkill(skill);
+    await installSkillCommand({ environmentId, input: { pluginId: plugin.id, skill } });
+    setInstallingSkill(null);
+  };
   const setProjectEnabled = useAtomCommand(pluginEnvironment.setProjectEnabled, {
     label: "turn plugin on or off for project",
   });
@@ -375,6 +387,23 @@ function PluginRow({
             {plugin.disabled
               ? null
               : missingMcpServers.map((name) => <McpServerNeededButton key={name} name={name} />)}
+            {(plugin.missingSkills ?? []).map((skill) =>
+              skill.shipped && canInstallSkills ? (
+                <Button
+                  key={skill.name}
+                  size="xs"
+                  variant="outline"
+                  disabled={installingSkill !== null}
+                  onClick={() => void installSkill(skill.name)}
+                >
+                  {gt("Needs {name} · Install it", { name: skill.name })}
+                </Button>
+              ) : (
+                <Badge key={skill.name} size="sm" variant="error">
+                  {gt("Needs {name}", { name: skill.name })}
+                </Badge>
+              ),
+            )}
             {size === null ? null : (
               <Tooltip>
                 <TooltipTrigger
