@@ -26,6 +26,7 @@ import {
   PluginInfo,
   PluginSetEnabledInput,
   PluginSetProjectEnabledInput,
+  PluginSetViewPlacementsInput,
 } from "./plugin.ts";
 import {
   PeerLink,
@@ -554,6 +555,7 @@ export const WS_METHODS = {
   pluginsDiskUse: "plugins.diskUse",
   pluginsSetEnabled: "plugins.setEnabled",
   pluginsSetProjectEnabled: "plugins.setProjectEnabled",
+  pluginsSetViewPlacements: "plugins.setViewPlacements",
   pluginsDelete: "plugins.delete",
   pluginsKeepDraft: "plugins.keepDraft",
   pluginsDiscardDraft: "plugins.discardDraft",
@@ -1876,6 +1878,11 @@ const WsPluginsSetProjectEnabledRpc = Rpc.make(WS_METHODS.pluginsSetProjectEnabl
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
 });
 
+const WsPluginsSetViewPlacementsRpc = Rpc.make(WS_METHODS.pluginsSetViewPlacements, {
+  payload: PluginSetViewPlacementsInput,
+  error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
+});
+
 const WsPluginsDeleteRpc = Rpc.make(WS_METHODS.pluginsDelete, {
   payload: PluginDeleteInput,
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
@@ -2834,6 +2841,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsDiskUseRpc,
   WsPluginsSetEnabledRpc,
   WsPluginsSetProjectEnabledRpc,
+  WsPluginsSetViewPlacementsRpc,
   WsPluginsDeleteRpc,
   WsPluginsKeepDraftRpc,
   WsPluginsDiscardDraftRpc,

@@ -37,6 +37,7 @@ import {
   type PluginSetEnabledInput,
   type PluginKeepDraftInput,
   type PluginSetProjectEnabledInput,
+  type PluginSetViewPlacementsInput,
   type ProjectId,
   ThreadId,
   type PluginViewPlacement,
@@ -75,6 +76,10 @@ export class PluginHost extends Context.Service<
     readonly setEnabled: (input: PluginSetEnabledInput) => Effect.Effect<void, PluginError>;
     readonly setProjectEnabled: (
       input: PluginSetProjectEnabledInput,
+    ) => Effect.Effect<void, PluginError>;
+    /** Chooses which of its allowed placements a view shows in; saved in server settings. */
+    readonly setViewPlacements: (
+      input: PluginSetViewPlacementsInput,
     ) => Effect.Effect<void, PluginError>;
     /** Deletes a kept plugin's folder, build cache and settings record. */
     readonly remove: (pluginId: string) => Effect.Effect<void, PluginError>;
@@ -165,8 +170,10 @@ const detailOf = (cause: unknown) => {
 };
 
 // Modules a view shares with the host instead of bundling its own copy.
-// `tonicode` holds the view hooks (`useChannel`, `useRefresh`).
-const SHARED_RUNTIME_MODULES = /^(?:react|react\/jsx-runtime|react-dom|tonicode)$/;
+// `tonicode` holds the view hooks (`useChannel`, `useRefresh`); `tonicode/ui` the app's components
+// and chart wrapper. The client loads the heavy ones only when a view imports them.
+const SHARED_RUNTIME_MODULES =
+  /^(?:react|react\/jsx-runtime|react-dom|tonicode|tonicode\/ui|lucide-react|recharts|@dnd-kit\/(?:core|sortable|utilities|modifiers))$/;
 const SHARED_RUNTIME_NAMESPACE = "tonicode-runtime";
 const sharedRuntimeModules: Esbuild.Plugin = {
   name: "tonicode-shared-runtime",
@@ -824,14 +831,16 @@ export const make = Effect.fn("PluginHost.make")(function* (
         .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
         .map((info): PluginInfo => {
           const failure = info.error === undefined ? failures.get(info.id) : undefined;
-          const disabledIn =
-            records && Object.hasOwn(records, info.id) ? records[info.id]?.disabledIn : undefined;
+          const record = records && Object.hasOwn(records, info.id) ? records[info.id] : undefined;
+          const disabledIn = record?.disabledIn;
+          const viewPlacements = record?.viewPlacements;
           const draft = parseDraftPluginKey(info.id);
           return {
             ...info,
             ...(draft === undefined ? {} : { draftThreadId: ThreadId.make(draft.threadId) }),
             ...(failure === undefined ? {} : { error: failure }),
             ...(disabledIn?.length ? { disabledIn } : {}),
+            ...(viewPlacements ? { viewPlacements } : {}),
           };
         }),
     ),
@@ -1171,6 +1180,47 @@ export const make = Effect.fn("PluginHost.make")(function* (
     mutationLock.withPermits(1),
   );
 
+  const setViewPlacements = Effect.fn("PluginHost.setViewPlacements")(
+    function* ({ pluginId, viewId, placements }: PluginSetViewPlacementsInput) {
+      yield* pluginFolder(pluginId);
+      const view = loaded.get(pluginId)?.manifest?.views?.find(({ id }) => id === viewId);
+      if (!view) {
+        return yield* new PluginError({ pluginId, reason: "not-found", detail: `view ${viewId}` });
+      }
+      const chosen = view.placements.filter((placement) => placements.includes(placement));
+      if (chosen.length === 0) {
+        return yield* new PluginError({
+          pluginId,
+          reason: "not-found",
+          detail: `${viewId} allows only ${view.placements.join(", ")}`,
+        });
+      }
+      const record = yield* installRecord(pluginId).pipe(Effect.mapError(writeFailed(pluginId)));
+      // Choosing every allowed placement drops the entry, so a later placement the view adds shows too.
+      const { viewPlacements: previous, ...rest } = record ?? {};
+      const { [viewId]: _replaced, ...others } = previous ?? {};
+      const viewPlacements =
+        chosen.length === view.placements.length ? others : { ...others, [viewId]: chosen };
+      yield* settings
+        .updateSettings({
+          plugins: {
+            installed: {
+              [pluginId]: {
+                fromMarketplace: false,
+                enabled: true,
+                ...rest,
+                ...(Object.keys(viewPlacements).length > 0 ? { viewPlacements } : {}),
+              },
+            },
+          },
+        })
+        .pipe(Effect.mapError(writeFailed(pluginId)));
+      PubSub.publishUnsafe(changed, undefined);
+    },
+    Effect.uninterruptible,
+    mutationLock.withPermits(1),
+  );
+
   const remove = Effect.fn("PluginHost.remove")(function* (pluginId: string) {
     const folder = yield* pluginFolder(pluginId);
     yield* refreshLock.withPermits(1)(
@@ -1485,6 +1535,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     call,
     setEnabled,
     setProjectEnabled,
+    setViewPlacements,
     remove,
     channel,
   });

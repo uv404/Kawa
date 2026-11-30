@@ -2,6 +2,7 @@ import {
   isPluginEnabledForProject,
   isPluginVisibleInThread,
   OrchestratorMcpFailure,
+  pluginViewPlacements,
 } from "@t3tools/contracts";
 import { PLUGIN_SHOW_MAX_INPUT_BYTES } from "@t3tools/shared/toolOutput";
 import * as Effect from "effect/Effect";
@@ -52,6 +53,11 @@ export const layer = McpToolAccess.toLayer(PluginShowToolkit, {
       if (!view.placements.includes("chat")) {
         return yield* invalid(
           `View "${viewId}" does not allow chat. Add "chat" to its placements in plugin.json.`,
+        );
+      }
+      if (!pluginViewPlacements(plugin, view).includes("chat")) {
+        return yield* invalid(
+          `View "${viewId}" is not shown in chat: the user turned that off in Settings > Plugins.`,
         );
       }
       const json =

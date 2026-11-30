@@ -62,6 +62,26 @@ const plugins: ReadonlyArray<PluginInfo> = [
       views: [{ id: "meter", title: "Meter", icon: "gauge", entry: "M.tsx", placements: ["chat"] }],
     },
   },
+  {
+    id: "moved",
+    revision: "1",
+    viewPlacements: { meter: ["side-panel"] },
+    manifest: {
+      id: "moved",
+      name: "Moved",
+      description: "",
+      version: "1.0.0",
+      views: [
+        {
+          id: "meter",
+          title: "Meter",
+          icon: "gauge",
+          entry: "M.tsx",
+          placements: ["chat", "side-panel"],
+        },
+      ],
+    },
+  },
 ];
 
 const call = (args: Record<string, unknown>) =>
@@ -99,11 +119,16 @@ it.effect("refuses what it cannot show, saying how to fix it", () =>
       call(args).pipe(
         Effect.map((result) => (result.isError ? JSON.stringify(result.content) : "shown")),
       );
-    expect(yield* refusal({ pluginId: "nope", viewId: "meter" })).toContain("Plugins: quota");
+    expect(yield* refusal({ pluginId: "nope", viewId: "meter" })).toContain(
+      "Plugins: quota, off, moved",
+    );
     expect(yield* refusal({ pluginId: "off", viewId: "meter" })).toContain("turned off");
     expect(yield* refusal({ pluginId: "quota", viewId: "gone" })).toContain("Views: meter, panel");
     expect(yield* refusal({ pluginId: "quota", viewId: "panel" })).toContain(
       "to its placements in plugin.json",
+    );
+    expect(yield* refusal({ pluginId: "moved", viewId: "meter" })).toContain(
+      "turned that off in Settings > Plugins",
     );
     expect(
       yield* refusal({ pluginId: "quota", viewId: "meter", input: { blob: "x".repeat(5_000) } }),

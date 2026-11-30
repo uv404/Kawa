@@ -87,6 +87,7 @@ import {
   type ThreadId,
   ProviderInteractionMode,
   isPluginEnabledForProject,
+  pluginViewPlacements,
   resolveIdleCompaction,
   RuntimeMode,
 } from "@t3tools/contracts";
@@ -301,6 +302,7 @@ import {
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { PluginHomeWidgets } from "./plugins/PluginHomeWidgets";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import {
   BranchRestoreConfirmHost,
@@ -1169,7 +1171,13 @@ export default function ChatView(props: ChatViewProps) {
         if (surface.kind !== "plugin") return true;
         if (plugins === null) return false;
         const plugin = plugins.find((entry) => entry.id === surface.pluginId);
-        return !plugin || isPluginEnabledForProject(plugin, activeThread?.projectId);
+        if (!plugin) return true;
+        const view = plugin.manifest?.views?.find((entry) => entry.id === surface.viewId);
+        // A view the user moved out of the side panel closes its open tabs too.
+        return (
+          isPluginEnabledForProject(plugin, activeThread?.projectId) &&
+          (!view || pluginViewPlacements(plugin, view).includes("side-panel"))
+        );
       })
     : rightPanelState.surfaces;
   const activeRightPanelSurface =
@@ -3838,6 +3846,14 @@ export default function ChatView(props: ChatViewProps) {
                           activeProjectTitle={activeProject?.title ?? null}
                         />
                       </div>
+                    </div>
+                  ) : null}
+                  {isDraftHeroState && !embedded ? (
+                    <div className="absolute inset-x-0 top-full pt-4 [@media(max-height:34rem)]:hidden">
+                      <PluginHomeWidgets
+                        environmentId={environmentId}
+                        projectId={activeProject?.id ?? null}
+                      />
                     </div>
                   ) : null}
                   <div
