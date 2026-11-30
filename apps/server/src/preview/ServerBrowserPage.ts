@@ -25,6 +25,7 @@ import * as Schema from "effect/Schema";
 import type { CDPSession, ConsoleMessage, Frame, Locator, Page } from "playwright-core";
 import * as NodeCrypto from "node:crypto";
 import * as NodeUtil from "node:util";
+import { inspectPreviewLayout } from "./PreviewLayout.ts";
 import { BrowserControlInterrupted } from "./SessionControl.ts";
 
 const isBrowserControlInterrupted = Schema.is(BrowserControlInterrupted);
@@ -636,6 +637,7 @@ const shrinkPng = async (cdp: CDPSession, png: string, scale: number) => {
 type SnapshotInput = {
   readonly page: Page;
   readonly cdp: CDPSession;
+  readonly checkLayout?: boolean | undefined;
   /** Headless pages render at the scale the server set; a desktop page at its display's. */
   readonly renderScale: number | "display";
   readonly fullScreenshot?: boolean | undefined;
@@ -717,6 +719,9 @@ const capture = async (
               : { data: full, full: undefined },
           ),
     ),
+    input.checkLayout
+      ? track("page state", () => inspectPreviewLayout(input.page)).catch(() => undefined)
+      : undefined,
   ]);
   void pageAndScreenshot.catch(constVoid);
   // Leaves time for the second read; a frame that never loads holds the tree until then.
@@ -744,7 +749,7 @@ const capture = async (
     void iframe.dispose().catch(constVoid);
     if (frame && unread.includes(frame)) throw frameUnanswered();
   }
-  const [page, { full, data }] = await pageAndScreenshot;
+  const [page, { full, data }, layoutWarnings] = await pageAndScreenshot;
   if (state.generation !== generation) throw pageChanged();
   const mask = (text: string) => (dotted ? text.replace(dotted, MASKED_VALUE) : text);
   // Redacted before the cut, so a payload crossing it can't leave its start showing, and before
@@ -763,6 +768,7 @@ const capture = async (
     // Mask text before truncating so a value crossing the cut cannot leak its prefix.
     visibleText: mask(page.visibleText).slice(0, MAX_VISIBLE_TEXT_LENGTH),
     accessibilityTree,
+    ...(layoutWarnings === undefined ? {} : { layoutWarnings: layoutWarnings.map(mask) }),
     consoleEntries: [...input.consoleEntries],
     networkEntries: [...input.networkEntries],
     actionTimeline: [...input.actionTimeline],

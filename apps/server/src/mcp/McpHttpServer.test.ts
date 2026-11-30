@@ -413,7 +413,7 @@ it.effect.each([{}, { includeImage: false }])(
 it.effect.each([
   { mode: "default", input: {}, images: false },
   { mode: "explicit image", input: { includeImage: true }, images: true },
-  { mode: "text only", input: { includeImage: false }, images: false },
+  { mode: "text only", input: { includeImage: false, checkLayout: true }, images: false },
 ])("returns fresh $mode snapshots on repeated MCP calls", ({ input, images }) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -442,8 +442,9 @@ it.effect.each([
           tabId: alternateTabId,
           threadId,
         });
+        const layout = input.checkLayout && requests !== 7 ? { checkLayout: true } : {};
         expect(event.request.input).toEqual(
-          images && requests !== 7 ? {} : { pixelsRequired: false },
+          images && requests !== 7 ? {} : { pixelsRequired: false, ...layout },
         );
         return broker.respond({
           clientId: "mcp-image-option-client",
@@ -452,6 +453,9 @@ it.effect.each([
           ok: true,
           result: {
             ...page,
+            ...(layout.checkLayout
+              ? { layoutWarnings: ["Page overflows horizontally by 120 px."] }
+              : {}),
             title: `Snapshot ${requests}`,
             screenshot:
               images || requests === 7 ? { ...screenshot, data: png } : { width: 1, height: 1 },
@@ -470,7 +474,14 @@ it.effect.each([
             Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
             Effect.provideService(McpSchema.McpServerClient, client),
           );
-        const metadata = { ...page, title: `Snapshot ${call}`, screenshot };
+        const metadata = {
+          ...page,
+          ...(input.checkLayout
+            ? { layoutWarnings: ["Page overflows horizontally by 120 px."] }
+            : {}),
+          title: `Snapshot ${call}`,
+          screenshot,
+        };
         const { accessibilityTree: _tree, ...boundedMetadata } = metadata;
         expect(snapshot.isError).toBe(false);
         expect(snapshot.structuredContent).toEqual({
