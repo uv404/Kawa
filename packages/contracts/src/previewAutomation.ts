@@ -540,6 +540,9 @@ export const PreviewAutomationSnapshot = Schema.Struct({
   loadError: Schema.optional(PreviewAutomationLoadError),
   visibleText: Schema.String,
   accessibilityTree: Schema.Unknown,
+  layoutWarnings: Schema.optional(
+    Schema.Array(Schema.String.check(Schema.isMaxLength(256))).check(Schema.isMaxLength(8)),
+  ),
   consoleEntries: Schema.Array(PreviewAutomationConsoleEntry),
   networkEntries: Schema.Array(PreviewAutomationNetworkEntry),
   actionTimeline: Schema.Array(PreviewAutomationActionEvent),
@@ -558,6 +561,7 @@ export type PreviewAutomationSnapshot = typeof PreviewAutomationSnapshot.Type;
 
 // pixelsRequired is false when the caller discards the screenshot; hosts that ignore it still return a PNG.
 export const PreviewAutomationSnapshotInput = Schema.Struct({
+  checkLayout: Schema.optional(Schema.Boolean),
   fullScreenshot: Schema.optional(Schema.Boolean),
   pixelsRequired: Schema.optional(Schema.Boolean),
 });
