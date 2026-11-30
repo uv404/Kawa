@@ -18,7 +18,7 @@ const shared = {
 };
 
 const PluginId = Schema.String.annotate({
-  description: "The plugin's folder name, or the pluginId plugin_draft returned.",
+  description: "The pluginId from plugin_list, or the one plugin_draft returned.",
 });
 
 // Writes only a folder this thread owns, so it acts as the caller like its other tools.
