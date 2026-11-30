@@ -416,6 +416,11 @@ export function applyServerSettingsPatch(
     ...patchForMerge
   } = patch;
   const currentBackgroundActivity = normalizeServerBackgroundActivitySettings(current);
+  const { marketplace: currentMarketplace, ...currentPlugins } = current.plugins;
+  const nextMarketplace =
+    pluginsPatch?.marketplace === undefined
+      ? currentMarketplace
+      : (pluginsPatch.marketplace ?? undefined);
   const backgroundActivityPatch =
     backgroundActivityProfile !== undefined
       ? {
@@ -646,8 +651,9 @@ export function applyServerSettingsPatch(
     ...(pluginsPatch !== undefined
       ? {
           plugins: {
-            ...current.plugins,
-            installed: mergeSettingsEntries(current.plugins.installed, pluginsPatch.installed),
+            ...currentPlugins,
+            installed: mergeSettingsEntries(currentPlugins.installed, pluginsPatch.installed),
+            ...(nextMarketplace === undefined ? {} : { marketplace: nextMarketplace }),
           },
         }
       : {}),

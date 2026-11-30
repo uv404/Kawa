@@ -2739,6 +2739,8 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.pluginsAddConnector]: (input) => pluginDistribution.addConnector(input),
+        [WS_METHODS.pluginsMarketplace]: () => pluginDistribution.marketplaceChanges,
+        [WS_METHODS.pluginsMarketplaceAction]: (input) => pluginDistribution.marketplace(input),
         [WS_METHODS.providerMcpSignInStart]: (input) => mcpSignIn.start(input),
         [WS_METHODS.providerMcpSignInComplete]: (input) => mcpSignIn.complete(input),
         [WS_METHODS.providerMcpServersList]: (input) => claudeMcpServers.list(input),

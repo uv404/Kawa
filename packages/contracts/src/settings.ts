@@ -1662,6 +1662,8 @@ export const ServerSettings = Schema.Struct({
 
   // One key for every plugin record, since upstream edits this file often. Drafts never get one.
   plugins: Schema.Struct({
+    /** Git URL of the team's plugin marketplace; plugins install and update from its main. */
+    marketplace: Schema.optionalKey(TrimmedNonEmptyString),
     installed: Schema.Record(Schema.String, PluginInstallRecord).pipe(
       Schema.withDecodingDefaultKey(Effect.succeed({})),
     ),
@@ -2060,7 +2062,11 @@ export const ServerSettingsPatch = Schema.Struct({
 
   // Merge per plugin; null removes its record. Server-only: the plugin RPCs check their own scopes.
   plugins: Schema.optionalKey(
-    Schema.Struct({ installed: Schema.Record(Schema.String, Schema.NullOr(PluginInstallRecord)) }),
+    Schema.Struct({
+      installed: Schema.Record(Schema.String, Schema.NullOr(PluginInstallRecord)),
+      // null removes the marketplace.
+      marketplace: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
+    }),
   ),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;

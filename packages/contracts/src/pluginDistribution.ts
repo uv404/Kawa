@@ -40,6 +40,10 @@ export const PluginDistributionErrorReason = Schema.Literals([
   "invalid-package",
   "write-failed",
   "no-connector-copy",
+  "no-marketplace",
+  "marketplace-unreachable",
+  "same-version",
+  "git-failed",
 ]);
 export type PluginDistributionErrorReason = typeof PluginDistributionErrorReason.Type;
 
@@ -58,7 +62,77 @@ export class PluginDistributionError extends Schema.TaggedError<PluginDistributi
       "invalid-package": "Not a plugin",
       "write-failed": "Could not save the plugin",
       "no-connector-copy": "The plugin carries no copy of this connector",
+      "no-marketplace":
+        "No marketplace is set. Set one in the Plugins tab or with `t3 plugin marketplace set <url>`",
+      "marketplace-unreachable": "Could not reach the marketplace (installed plugins keep working)",
+      "same-version": "This version is already on the marketplace. Raise version in plugin.json",
+      "git-failed": "git failed",
     }[this.reason];
     return `${this.pluginId}: ${summary}${this.detail ? `: ${this.detail}` : ""}`;
   }
 }
+
+/** A plugin on the marketplace's main branch. */
+export const PluginMarketplaceEntry = Schema.Struct({
+  id: Schema.String,
+  description: Schema.String,
+  /** From its plugin.json on main; missing when that cannot be read. */
+  version: Schema.optionalKey(Schema.String),
+});
+export type PluginMarketplaceEntry = typeof PluginMarketplaceEntry.Type;
+
+/** An installed marketplace plugin whose version differs from main's. */
+export const PluginMarketplaceUpdate = Schema.Struct({
+  installed: Schema.String,
+  available: Schema.String,
+  /** Main has an older version: the newer one was reverted there. */
+  rollback: Schema.Boolean,
+});
+export type PluginMarketplaceUpdate = typeof PluginMarketplaceUpdate.Type;
+
+export const PluginMarketplaceStatus = Schema.Struct({
+  url: Schema.optionalKey(Schema.String),
+  /** ISO time of the last check that reached the marketplace. */
+  checkedAt: Schema.optionalKey(Schema.String),
+  /** Why the last check failed. Installed plugins keep working; the lists are from the last good check. */
+  error: Schema.optionalKey(Schema.String),
+  plugins: Schema.Array(PluginMarketplaceEntry),
+  /** Ids of installed plugins that came from the marketplace. */
+  installed: Schema.Array(Schema.String),
+  updates: Schema.Record(Schema.String, PluginMarketplaceUpdate),
+});
+export type PluginMarketplaceStatus = typeof PluginMarketplaceStatus.Type;
+
+export const PluginMarketplaceAction = Schema.Union([
+  Schema.Struct({ action: Schema.Literal("status") }),
+  /** Fetches main now instead of waiting for the next periodic check. */
+  Schema.Struct({ action: Schema.Literal("check") }),
+  Schema.Struct({ action: Schema.Literal("set"), url: Schema.NullOr(Schema.String) }),
+  Schema.Struct({
+    action: Schema.Literal("install"),
+    pluginId: Schema.String,
+    overwrite: Schema.optionalKey(Schema.Boolean),
+  }),
+  /** Without a pluginId, every installed marketplace plugin whose version differs from main. */
+  Schema.Struct({ action: Schema.Literal("update"), pluginId: Schema.optionalKey(Schema.String) }),
+  Schema.Struct({ action: Schema.Literal("publish"), pluginId: Schema.String }),
+]);
+export type PluginMarketplaceAction = typeof PluginMarketplaceAction.Type;
+
+export const PluginPublishResult = Schema.Struct({
+  branch: Schema.String,
+  version: Schema.String,
+  mergeRequestOpened: Schema.Boolean,
+  /** GitLab's page to open the merge request by hand, when Tonicode could not open it. */
+  createMergeRequestUrl: Schema.optionalKey(Schema.String),
+  /** Why opening the merge request failed. */
+  mergeRequestError: Schema.optionalKey(Schema.String),
+});
+export type PluginPublishResult = typeof PluginPublishResult.Type;
+
+export const PluginMarketplaceResult = Schema.Struct({
+  status: PluginMarketplaceStatus,
+  installed: Schema.optionalKey(Schema.Array(PluginInstallResult)),
+  published: Schema.optionalKey(PluginPublishResult),
+});
+export type PluginMarketplaceResult = typeof PluginMarketplaceResult.Type;

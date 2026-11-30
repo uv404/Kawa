@@ -1095,3 +1095,25 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
     ).toBeNull();
   });
 });
+
+describe("plugin marketplace setting", () => {
+  it("sets and clears the marketplace URL without touching plugin records", () => {
+    const record = { fromMarketplace: true, enabled: true };
+    const withRecord = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      plugins: { installed: { board: record } },
+    });
+    const set = applyServerSettingsPatch(withRecord, {
+      plugins: { installed: {}, marketplace: "https://gitlab.example.com/team/plugins.git" },
+    });
+    expect(set.plugins).toEqual({
+      installed: { board: record },
+      marketplace: "https://gitlab.example.com/team/plugins.git",
+    });
+    expect(applyServerSettingsPatch(set, { plugins: { installed: {} } }).plugins.marketplace).toBe(
+      "https://gitlab.example.com/team/plugins.git",
+    );
+    expect(
+      applyServerSettingsPatch(set, { plugins: { installed: {}, marketplace: null } }).plugins,
+    ).toEqual({ installed: { board: record } });
+  });
+});

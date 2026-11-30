@@ -17,6 +17,7 @@ import { useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { DraftPluginActions } from "../plugins/DraftPluginActions";
+import { PluginMarketplaceSection, PluginPublishButton } from "../plugins/PluginMarketplace";
 import {
   PluginAddConnectorButton,
   PluginExportButton,
@@ -129,6 +130,7 @@ function PluginsSection({
           })
         )}
       </SettingsSection>
+      <PluginMarketplaceSection environmentId={environmentId} plugins={plugins ?? []} />
       {drafts.length > 0 ? (
         <SettingsSection
           title={gt("Drafts")}
@@ -377,6 +379,7 @@ function PluginRow({
             ) : null}
             {canManage ? (
               <>
+                <PluginPublishButton environmentId={environmentId} plugin={plugin} />
                 <PluginExportButton environmentId={environmentId} plugin={plugin} />
                 <Button
                   size="icon-xs"

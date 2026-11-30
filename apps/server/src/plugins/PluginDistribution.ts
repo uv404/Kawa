@@ -7,23 +7,44 @@ import {
   type PluginAddConnectorInput,
   type PluginInstallResult,
   type PluginManifest,
+  type PluginMarketplaceAction,
+  type PluginMarketplaceEntry,
+  type PluginMarketplaceResult,
+  type PluginMarketplaceStatus,
+  type PluginMarketplaceUpdate,
+  type PluginPublishResult,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as PubSub from "effect/PubSub";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Zip from "effect/encoding/Zip";
 import * as Stream from "effect/Stream";
+
+import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import { openZipArchive } from "../zipArchive.ts";
 import * as Connectors from "./Connectors.ts";
 import * as PluginHost from "./PluginHost.ts";
+import {
+  compareVersions,
+  createMergeRequestUrl,
+  MARKETPLACE_BRANCH,
+  MARKETPLACE_FILE_NAME,
+  MarketplaceFileFromJson,
+  redactUrl,
+} from "./pluginMarketplace.ts";
 
 export class PluginDistribution extends Context.Service<
   PluginDistribution,
@@ -53,6 +74,15 @@ export class PluginDistribution extends Context.Service<
     readonly addConnector: (
       input: PluginAddConnectorInput,
     ) => Effect.Effect<void, PluginDistributionError>;
+    /**
+     * The team marketplace, a git repo whose main is current: install, update (to main's version
+     * in either direction), publish (a `publish/<id>-<version>` branch and a merge request).
+     */
+    readonly marketplace: (
+      action: PluginMarketplaceAction,
+    ) => Effect.Effect<PluginMarketplaceResult, PluginDistributionError>;
+    /** The marketplace status now and after each check, install, update or publish. */
+    readonly marketplaceChanges: Stream.Stream<PluginMarketplaceStatus>;
   }
 >()("t3/plugins/PluginDistribution") {}
 
@@ -94,7 +124,21 @@ export const unsafeZipEntryName = (name: string): string | undefined => {
   return undefined;
 };
 
-export const make = Effect.fn("PluginDistribution.make")(function* () {
+const GIT_TIMEOUT = Duration.minutes(3);
+const decodeMarketplaceFile = Schema.decodeEffect(MarketplaceFileFromJson);
+const decodeJsonObject = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+);
+const encodeJsonPretty = Schema.encodeEffect(
+  fromJsonStringPretty(Schema.Record(Schema.String, Schema.Unknown)),
+);
+
+export const make = Effect.fn("PluginDistribution.make")(function* (
+  options: {
+    /** How often main is fetched to find updates; the first check runs at start. */
+    readonly checkEvery?: Duration.Input;
+  } = {},
+) {
   const config = yield* ServerConfig.ServerConfig;
   const settings = yield* ServerSettings.ServerSettingsService;
   const fs = yield* FileSystem.FileSystem;
@@ -102,6 +146,7 @@ export const make = Effect.fn("PluginDistribution.make")(function* () {
   const host = yield* PluginHost.PluginHost;
   const connectors = yield* Connectors.Connectors;
   const processes = yield* ProcessRunner.ProcessRunner;
+  const sourceControl = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
 
   const fail = (pluginId: string, reason: PluginDistributionError["reason"]) => (cause?: unknown) =>
     new PluginDistributionError({
@@ -394,7 +439,414 @@ export const make = Effect.fn("PluginDistribution.make")(function* () {
       );
   });
 
-  return PluginDistribution.of({ exportZip, importZip, installFolder, addConnector });
+  const checkoutDir = `${config.pluginCacheDir}-marketplace`;
+  const gitLock = yield* Semaphore.make(1);
+  const statusChanged = yield* PubSub.sliding<void>(1);
+  let lastGood: Pick<PluginMarketplaceStatus, "plugins" | "checkedAt"> & { readonly url?: string } =
+    { plugins: [] };
+  let lastError: string | undefined;
+
+  const marketplaceUrl = settings.getSettings.pipe(
+    Effect.map(({ plugins }) => plugins.marketplace),
+    Effect.orElseSucceed(() => undefined),
+  );
+
+  const git = Effect.fn("PluginDistribution.git")(function* (
+    args: ReadonlyArray<string>,
+    url: string,
+    cwd = checkoutDir,
+  ) {
+    const redact = (text: string) => text.replaceAll(url, redactUrl(url));
+    // The user's own git and credential helper; never wait on a terminal prompt.
+    const result = yield* processes
+      .run({
+        command: "git",
+        args,
+        cwd,
+        timeout: GIT_TIMEOUT,
+        env: { GIT_TERMINAL_PROMPT: "0" },
+        outputMode: "truncate",
+        maxOutputBytes: 256 * 1024,
+      })
+      .pipe(Effect.mapError((error) => fail("marketplace", "git-failed")(redact(error.message))));
+    if (result.code !== 0 || result.timedOut) {
+      return yield* fail(
+        "marketplace",
+        "git-failed",
+      )(redact(`git ${args[0]}: ${(result.stderr || result.stdout).trim()}`));
+    }
+    return result.stdout.trim();
+  });
+
+  /** Clones or fetches the marketplace and checks out main; false when main does not exist yet. */
+  const sync = Effect.fn("PluginDistribution.sync")(function* (url: string) {
+    const origin = yield* git(["remote", "get-url", "origin"], url).pipe(
+      Effect.orElseSucceed(() => undefined),
+    );
+    const unreachable = (error: PluginDistributionError) =>
+      fail("marketplace", "marketplace-unreachable")(`${redactUrl(url)}: ${error.detail ?? ""}`);
+    if (origin !== url) {
+      yield* fs.remove(checkoutDir, { recursive: true }).pipe(Effect.ignore);
+      yield* fs
+        .makeDirectory(path.dirname(checkoutDir), { recursive: true })
+        .pipe(Effect.mapError(fail("marketplace", "write-failed")));
+      yield* git(["clone", "--no-checkout", url, checkoutDir], url, path.dirname(checkoutDir)).pipe(
+        Effect.mapError(unreachable),
+      );
+    } else {
+      yield* git(["fetch", "--prune", "origin"], url).pipe(Effect.mapError(unreachable));
+    }
+    const hasMain = yield* git(["rev-parse", "--verify", `origin/${MARKETPLACE_BRANCH}`], url).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+    if (hasMain) {
+      yield* git(["checkout", "-f", "-B", MARKETPLACE_BRANCH, `origin/${MARKETPLACE_BRANCH}`], url);
+      yield* git(["clean", "-ffdx"], url);
+    }
+    return hasMain;
+  });
+
+  /** A source folder from marketplace.json, refused when it leaves the checkout. */
+  const sourceFolder = (source: string) => {
+    const folder = path.resolve(checkoutDir, source);
+    const relative = path.relative(checkoutDir, folder);
+    return relative === "" || relative.startsWith("..") || path.isAbsolute(relative)
+      ? undefined
+      : folder;
+  };
+
+  const readEntries = Effect.fn("PluginDistribution.readEntries")(function* (hasMain: boolean) {
+    if (!hasMain) return [];
+    const raw = yield* fs
+      .readFileString(path.join(checkoutDir, MARKETPLACE_FILE_NAME))
+      .pipe(Effect.option);
+    if (raw._tag === "None") return [];
+    const file = yield* decodeMarketplaceFile(raw.value).pipe(
+      Effect.mapError(fail("marketplace", "invalid-package")),
+    );
+    return yield* Effect.forEach(file.plugins, (plugin) =>
+      Effect.gen(function* () {
+        const folder = sourceFolder(plugin.source);
+        const manifest =
+          folder === undefined || !KEBAB_ID.test(plugin.name)
+            ? undefined
+            : yield* readManifest(folder, plugin.name).pipe(Effect.option);
+        return {
+          id: plugin.name,
+          description: plugin.description ?? "",
+          ...(manifest?._tag === "Some" ? { version: manifest.value.version } : {}),
+          folder,
+        };
+      }),
+    );
+  });
+
+  const localVersion = (pluginId: string) =>
+    readManifest(path.join(config.pluginsDir, pluginId), pluginId).pipe(
+      Effect.map((manifest) => manifest.version),
+      Effect.option,
+    );
+
+  const status = Effect.fn("PluginDistribution.status")(function* () {
+    const url = yield* marketplaceUrl;
+    const { plugins } = yield* settings.getSettings.pipe(
+      Effect.orElseSucceed(() => ({ plugins: { installed: {} } })),
+    );
+    const installed = Object.entries(plugins.installed)
+      .filter(([, record]) => record?.fromMarketplace === true)
+      .map(([id]) => id)
+      .toSorted();
+    const current = url !== undefined && lastGood.url === url;
+    const entries = current ? lastGood.plugins : [];
+    const updates: Record<string, PluginMarketplaceUpdate> = {};
+    for (const id of installed) {
+      const available = entries.find((entry) => entry.id === id)?.version;
+      const local = yield* localVersion(id);
+      if (available === undefined || local._tag === "None" || available === local.value) continue;
+      updates[id] = {
+        installed: local.value,
+        available,
+        rollback: compareVersions(available, local.value) < 0,
+      };
+    }
+    return {
+      ...(url === undefined ? {} : { url: redactUrl(url) }),
+      ...(current && lastGood.checkedAt ? { checkedAt: lastGood.checkedAt } : {}),
+      ...(url !== undefined && lastError !== undefined ? { error: lastError } : {}),
+      plugins: entries,
+      installed,
+      updates,
+    } satisfies PluginMarketplaceStatus;
+  });
+
+  const requireUrl = marketplaceUrl.pipe(
+    Effect.filterOrFail(
+      (url): url is string => url !== undefined,
+      () => fail("marketplace", "no-marketplace")(),
+    ),
+  );
+
+  /** Fetches main and remembers its plugins; a failure keeps the last good list and says why. */
+  const refresh = Effect.fn("PluginDistribution.refresh")(function* (url: string) {
+    const result = yield* sync(url).pipe(Effect.flatMap(readEntries), Effect.result);
+    if (result._tag === "Failure") {
+      lastError = result.failure.message;
+      PubSub.publishUnsafe(statusChanged, undefined);
+      return yield* result.failure;
+    }
+    lastError = undefined;
+    const checkedAt = DateTime.formatIso(yield* DateTime.now);
+    lastGood = {
+      url,
+      checkedAt,
+      plugins: result.success.map(({ folder: _folder, ...entry }): PluginMarketplaceEntry => entry),
+    };
+    PubSub.publishUnsafe(statusChanged, undefined);
+    return result.success;
+  });
+
+  const check = Effect.fn("PluginDistribution.check")(function* () {
+    const url = yield* marketplaceUrl;
+    if (url === undefined) return;
+    yield* refresh(url);
+  }, gitLock.withPermits(1));
+
+  const installFromMain = Effect.fn("PluginDistribution.installFromMain")(function* (
+    entries: ReadonlyArray<PluginMarketplaceEntry & { readonly folder: string | undefined }>,
+    pluginId: string,
+    overwrite: boolean,
+  ) {
+    const entry = entries.find((candidate) => candidate.id === pluginId);
+    if (entry?.folder === undefined) {
+      return yield* fail(pluginId, "not-found")("not on the marketplace's main branch");
+    }
+    const result = yield* installFolder(entry.folder, { overwrite, fromMarketplace: true });
+    if (result.pluginId !== pluginId) {
+      return yield* fail(
+        pluginId,
+        "invalid-package",
+      )(`its plugin.json says id "${result.pluginId}"`);
+    }
+    return result;
+  });
+
+  const isFromMarketplace = (pluginId: string) =>
+    settings.getSettings.pipe(
+      Effect.map(
+        ({ plugins }) =>
+          Object.hasOwn(plugins.installed, pluginId) &&
+          plugins.installed[pluginId]?.fromMarketplace === true,
+      ),
+      Effect.orElseSucceed(() => false),
+    );
+
+  const publish = Effect.fn("PluginDistribution.publish")(function* (
+    url: string,
+    pluginId: string,
+  ) {
+    if (!KEBAB_ID.test(pluginId)) return yield* fail(pluginId, "not-found")();
+    const folder = path.join(config.pluginsDir, pluginId);
+    const manifest = yield* readManifest(folder, pluginId).pipe(
+      Effect.mapError(() => fail(pluginId, "not-found")()),
+    );
+    const hasMain = yield* sync(url);
+    const onMain = (yield* readEntries(hasMain)).find((entry) => entry.id === pluginId);
+    if (onMain?.version === manifest.version) {
+      return yield* fail(pluginId, "same-version")(manifest.version);
+    }
+    const branch = `publish/${pluginId}-${manifest.version}`;
+    yield* git(
+      hasMain
+        ? ["checkout", "-f", "-B", branch, `origin/${MARKETPLACE_BRANCH}`]
+        : ["checkout", "-f", "--orphan", branch],
+      url,
+    );
+    const target = path.join(checkoutDir, "plugins", pluginId);
+    yield* fs.remove(target, { recursive: true }).pipe(Effect.ignore);
+    for (const file of yield* packagedFiles(folder)) {
+      const to = path.join(target, file);
+      yield* fs
+        .makeDirectory(path.dirname(to), { recursive: true })
+        .pipe(
+          Effect.andThen(fs.copyFile(path.join(folder, file), to)),
+          Effect.mapError(fail(pluginId, "write-failed")),
+        );
+    }
+    // Edit marketplace.json as plain JSON, so keys Tonicode does not know survive.
+    const marketplaceFile = path.join(checkoutDir, MARKETPLACE_FILE_NAME);
+    const existing = yield* fs.readFileString(marketplaceFile).pipe(
+      Effect.flatMap(decodeJsonObject),
+      Effect.orElseSucceed((): Record<string, unknown> => ({
+        name: "tonicode-plugins",
+        owner: { name: "" },
+        plugins: [],
+      })),
+    );
+    const listed = Array.isArray(existing.plugins) ? (existing.plugins as Array<unknown>) : [];
+    const entry = {
+      name: pluginId,
+      source: `./plugins/${pluginId}`,
+      description: manifest.description,
+    };
+    const others = listed.filter(
+      (plugin) =>
+        !(
+          typeof plugin === "object" &&
+          plugin !== null &&
+          "name" in plugin &&
+          plugin.name === pluginId
+        ),
+    );
+    yield* encodeJsonPretty({ ...existing, plugins: [...others, entry] }).pipe(
+      Effect.flatMap((json) => fs.writeFileString(marketplaceFile, `${json}\n`)),
+      Effect.mapError(fail(pluginId, "write-failed")),
+    );
+    yield* git(["add", "-A"], url);
+    // A machine without a git identity still publishes; the merge request shows who pushed.
+    const identity = yield* git(["config", "user.email"], url).pipe(
+      Effect.as([] as ReadonlyArray<string>),
+      Effect.orElseSucceed(() => [
+        "-c",
+        "user.name=Tonicode",
+        "-c",
+        "user.email=tonicode@localhost",
+      ]),
+    );
+    const title = `Publish ${manifest.name} ${manifest.version}`;
+    yield* git([...identity, "commit", "-m", title], url);
+    yield* git(["push", "--force-with-lease", "origin", `${branch}:${branch}`], url).pipe(
+      Effect.mapError((error) =>
+        fail(pluginId, "marketplace-unreachable")(`${redactUrl(url)}: ${error.detail ?? ""}`),
+      ),
+    );
+    const opened = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const bodyFile = yield* fs.makeTempFileScoped({ prefix: "plugin-publish-" });
+        yield* fs.writeFileString(
+          bodyFile,
+          `${manifest.description}\n\nPublished from Tonicode. Merging publishes ${manifest.name} ${manifest.version} to everyone on this marketplace.`,
+        );
+        const provider = yield* sourceControl.resolve({ cwd: checkoutDir });
+        yield* provider.createChangeRequest({
+          cwd: checkoutDir,
+          baseRefName: MARKETPLACE_BRANCH,
+          headSelector: branch,
+          title,
+          bodyFile,
+        });
+      }),
+    ).pipe(Effect.result);
+    const createUrl = createMergeRequestUrl(redactUrl(url), branch);
+    return {
+      branch,
+      version: manifest.version,
+      mergeRequestOpened: opened._tag === "Success",
+      ...(opened._tag === "Failure"
+        ? {
+            mergeRequestError: String(
+              (opened.failure as { readonly message?: unknown }).message ?? opened.failure,
+            ).replaceAll(url, redactUrl(url)),
+            ...(createUrl === undefined ? {} : { createMergeRequestUrl: createUrl }),
+          }
+        : {}),
+    } satisfies PluginPublishResult;
+  });
+
+  const marketplace = Effect.fn("PluginDistribution.marketplace")(function* (
+    action: PluginMarketplaceAction,
+  ) {
+    switch (action.action) {
+      case "status":
+        return { status: yield* status() };
+      case "check":
+        yield* requireUrl;
+        yield* check();
+        return { status: yield* status() };
+      case "set": {
+        const url = action.url?.trim() || null;
+        yield* settings
+          .updateSettings({ plugins: { installed: {}, marketplace: url } })
+          .pipe(Effect.mapError(fail("marketplace", "write-failed")));
+        lastError = undefined;
+        if (url !== null) yield* check().pipe(Effect.ignore);
+        PubSub.publishUnsafe(statusChanged, undefined);
+        return { status: yield* status() };
+      }
+      case "install": {
+        const url = yield* requireUrl;
+        const result = yield* gitLock.withPermits(1)(
+          refresh(url).pipe(
+            Effect.flatMap((entries) =>
+              Effect.gen(function* () {
+                const overwrite =
+                  action.overwrite === true || (yield* isFromMarketplace(action.pluginId));
+                return yield* installFromMain(entries, action.pluginId, overwrite);
+              }),
+            ),
+          ),
+        );
+        PubSub.publishUnsafe(statusChanged, undefined);
+        return { status: yield* status(), installed: [result] };
+      }
+      case "update": {
+        const url = yield* requireUrl;
+        const results = yield* gitLock.withPermits(1)(
+          Effect.gen(function* () {
+            const entries = yield* refresh(url);
+            const { updates, installed } = yield* status();
+            if (action.pluginId !== undefined && !installed.includes(action.pluginId)) {
+              return yield* fail(
+                action.pluginId,
+                "not-found",
+              )("not installed from the marketplace");
+            }
+            const targets =
+              action.pluginId === undefined
+                ? Object.keys(updates)
+                : Object.hasOwn(updates, action.pluginId)
+                  ? [action.pluginId]
+                  : [];
+            return yield* Effect.forEach(targets, (id) => installFromMain(entries, id, true));
+          }),
+        );
+        PubSub.publishUnsafe(statusChanged, undefined);
+        return { status: yield* status(), installed: results };
+      }
+      case "publish": {
+        const url = yield* requireUrl;
+        const published = yield* gitLock.withPermits(1)(publish(url, action.pluginId));
+        // Leaves the checkout on main for the next check.
+        yield* check().pipe(Effect.ignore);
+        return { status: yield* status(), published };
+      }
+    }
+  });
+
+  const marketplaceChanges = Stream.unwrap(
+    Effect.gen(function* () {
+      const subscription = yield* PubSub.subscribe(statusChanged);
+      return Stream.concat(Stream.make(undefined), Stream.fromSubscription(subscription)).pipe(
+        Stream.mapEffect(() => status()),
+      );
+    }),
+  ).pipe(Stream.scoped);
+
+  // Updates are found at start and every few hours, and only shown: the user runs them.
+  yield* check().pipe(
+    Effect.ignore,
+    Effect.repeat(Schedule.spaced(options.checkEvery ?? Duration.hours(3))),
+    Effect.forkScoped,
+  );
+
+  return PluginDistribution.of({
+    exportZip,
+    importZip,
+    installFolder,
+    addConnector,
+    marketplace,
+    marketplaceChanges,
+  });
 });
 
 export const layer = Layer.effect(PluginDistribution, make()).pipe(Layer.provide(Connectors.layer));

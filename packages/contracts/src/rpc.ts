@@ -36,6 +36,9 @@ import {
   PluginExportResult,
   PluginImportInput,
   PluginInstallResult,
+  PluginMarketplaceAction,
+  PluginMarketplaceResult,
+  PluginMarketplaceStatus,
 } from "./pluginDistribution.ts";
 import {
   PeerLink,
@@ -571,6 +574,8 @@ export const WS_METHODS = {
   pluginsExport: "plugins.export",
   pluginsImport: "plugins.import",
   pluginsAddConnector: "plugins.addConnector",
+  pluginsMarketplace: "plugins.marketplace",
+  pluginsMarketplaceAction: "plugins.marketplaceAction",
   connectorsSet: "connectors.set",
   mcpAppsReadResource: "mcpApps.readResource",
   mcpAppsUpdateModelContext: "mcpApps.updateModelContext",
@@ -1928,6 +1933,19 @@ const WsPluginsAddConnectorRpc = Rpc.make(WS_METHODS.pluginsAddConnector, {
   error: Schema.Union([PluginDistributionError, EnvironmentAuthorizationError]),
 });
 
+const WsPluginsMarketplaceRpc = Rpc.make(WS_METHODS.pluginsMarketplace, {
+  payload: Schema.Struct({}),
+  success: PluginMarketplaceStatus,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsPluginsMarketplaceActionRpc = Rpc.make(WS_METHODS.pluginsMarketplaceAction, {
+  payload: PluginMarketplaceAction,
+  success: PluginMarketplaceResult,
+  error: Schema.Union([PluginDistributionError, EnvironmentAuthorizationError]),
+});
+
 const WsConnectorsSetRpc = Rpc.make(WS_METHODS.connectorsSet, {
   payload: ConnectorSetInput,
   error: Schema.Union([ConnectorError, EnvironmentAuthorizationError]),
@@ -2876,6 +2894,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsExportRpc,
   WsPluginsImportRpc,
   WsPluginsAddConnectorRpc,
+  WsPluginsMarketplaceRpc,
+  WsPluginsMarketplaceActionRpc,
   WsConnectorsSetRpc,
   WsMcpAppsUpdateModelContextRpc,
   WsProviderUploadFeedbackRpc,

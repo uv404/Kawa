@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import { SourceControlProviderError, SourceControlProviderKind } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpClient from "effect/http/HttpClient";
@@ -13,9 +14,11 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as Connectors from "./Connectors.ts";
 import * as PluginDistribution from "./PluginDistribution.ts";
 import * as PluginHost from "./PluginHost.ts";
+import * as PluginMarketplace from "./pluginMarketplace.ts";
 import * as PluginStorage from "./PluginStorage.ts";
 
 const layerTest = Layer.effect(
@@ -36,6 +39,21 @@ const layerTest = Layer.effect(
     ),
   ),
   Layer.provideMerge(PluginStorage.layer),
+  // No GitLab here: publish has to fall back to the create-merge-request link.
+  Layer.provideMerge(
+    Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
+      resolveLink: () => undefined,
+      resolve: ({ cwd }) =>
+        Effect.fail(
+          new SourceControlProviderError({
+            provider: SourceControlProviderKind.make("gitlab"),
+            operation: "createChangeRequest",
+            cwd,
+            detail: "No GitLab provider is signed in.",
+          }),
+        ),
+    }),
+  ),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-plugin-dist-test-" })),
   Layer.provideMerge(ServerSettings.layerTest({})),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -228,4 +246,164 @@ describe("PluginDistribution", () => {
       expect(listed?.error).toBe(failed.npmError);
     }).pipe(Effect.provide(layerTest)),
   );
+});
+
+const run = Effect.fn("run")(function* (args: ReadonlyArray<string>, cwd: string) {
+  const processes = yield* ProcessRunner.ProcessRunner;
+  const result = yield* processes.run({
+    command: "git",
+    args: ["-c", "user.name=Author", "-c", "user.email=author@example.com", ...args],
+    cwd,
+  });
+  if (result.code !== 0) return yield* Effect.die(`git ${args.join(" ")}: ${result.stderr}`);
+  return result.stdout;
+});
+
+describe("PluginDistribution marketplace", () => {
+  it.live(
+    "publishes, installs, offers updates and rollbacks from main, and survives an unreachable marketplace",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { pluginsDir } = yield* ServerConfig.ServerConfig;
+        const distribution = yield* PluginDistribution.PluginDistribution;
+        const storage = yield* PluginStorage.PluginStorage;
+        const host = yield* PluginHost.PluginHost;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-marketplace-" });
+        const bare = path.join(root, "marketplace.git");
+        yield* run(["init", "--bare", "-b", "main", bare], root);
+
+        const notSet = yield* distribution
+          .marketplace({ action: "install", pluginId: "board" })
+          .pipe(Effect.flip);
+        expect(notSet.reason).toBe("no-marketplace");
+        yield* distribution.marketplace({ action: "set", url: bare });
+
+        // A kept plugin with a local dependency, so npm ci runs without a registry.
+        yield* writeFiles(path.join(pluginsDir, "board"), {
+          "plugin.json": manifest("board", { description: "Team board" }),
+          "views/Board.tsx": "export default () => 'v1';",
+          ".npmrc": "//registry/:_authToken=SECRET",
+          "package.json": JSON.stringify({ name: "board", dependencies: { dep: "file:dep" } }),
+          "package-lock.json": JSON.stringify({
+            name: "board",
+            lockfileVersion: 3,
+            requires: true,
+            packages: {
+              "": { name: "board", dependencies: { dep: "file:dep" } },
+              dep: { version: "1.0.0" },
+              "node_modules/dep": { resolved: "dep", link: true },
+            },
+          }),
+          "dep/package.json": JSON.stringify({ name: "dep", version: "1.0.0" }),
+        });
+
+        const first = yield* distribution.marketplace({ action: "publish", pluginId: "board" });
+        expect(first.published).toEqual({
+          branch: "publish/board-1.0.0",
+          version: "1.0.0",
+          mergeRequestOpened: false,
+          mergeRequestError: expect.stringContaining("No GitLab provider"),
+        });
+        // Merge the "merge request" on the marketplace.
+        const clone = path.join(root, "clone");
+        yield* run(["clone", bare, clone], root);
+        yield* run(["checkout", "-B", "main", "origin/publish/board-1.0.0"], clone);
+        yield* run(["push", "origin", "main"], clone);
+        expect(yield* fs.exists(path.join(clone, "plugins/board/.npmrc"))).toBe(false);
+        const listed = JSON.parse(yield* fs.readFileString(path.join(clone, "marketplace.json")));
+        expect(listed.plugins).toEqual([
+          { name: "board", source: "./plugins/board", description: "Team board" },
+        ]);
+
+        const same = yield* distribution
+          .marketplace({ action: "publish", pluginId: "board" })
+          .pipe(Effect.flip);
+        expect(same.reason).toBe("same-version");
+
+        // The kept plugin is local, so installing over it needs overwrite.
+        const local = yield* distribution
+          .marketplace({ action: "install", pluginId: "board" })
+          .pipe(Effect.flip);
+        expect(local.reason).toBe("already-exists");
+        const installed = yield* distribution.marketplace({
+          action: "install",
+          pluginId: "board",
+          overwrite: true,
+        });
+        expect(installed.installed?.[0]?.npmError).toBeUndefined();
+        expect(yield* fs.exists(path.join(pluginsDir, "board/node_modules/dep"))).toBe(true);
+        expect(installed.status.installed).toEqual(["board"]);
+        expect(installed.status.plugins).toEqual([
+          { id: "board", description: "Team board", version: "1.0.0" },
+        ]);
+        yield* storage.handle("board", "set", ["plugin", "count", 7]);
+
+        // Another author's 1.1.0 merges to main.
+        yield* writeFiles(path.join(clone, "plugins/board"), {
+          "plugin.json": manifest("board", { description: "Team board", version: "1.1.0" }),
+          "views/Board.tsx": "export default () => 'v2';",
+        });
+        yield* run(["commit", "-am", "board 1.1.0"], clone);
+        yield* run(["push", "origin", "main"], clone);
+
+        const checked = yield* distribution.marketplace({ action: "check" });
+        expect(checked.status.updates).toEqual({
+          board: { installed: "1.0.0", available: "1.1.0", rollback: false },
+        });
+        const updated = yield* distribution.marketplace({ action: "update" });
+        expect(updated.status.updates).toEqual({});
+        expect(yield* fs.readFileString(path.join(pluginsDir, "board/views/Board.tsx"))).toContain(
+          "v2",
+        );
+        expect(yield* storage.handle("board", "get", ["plugin", "count"])).toBe(7);
+
+        // Reverting it on main is a rollback; updating installs 1.0.0 again.
+        yield* run(["revert", "--no-edit", "HEAD"], clone);
+        yield* run(["push", "origin", "main"], clone);
+        const reverted = yield* distribution.marketplace({ action: "check" });
+        expect(reverted.status.updates).toEqual({
+          board: { installed: "1.1.0", available: "1.0.0", rollback: true },
+        });
+        yield* distribution.marketplace({ action: "update", pluginId: "board" });
+        expect(yield* fs.readFileString(path.join(pluginsDir, "board/views/Board.tsx"))).toContain(
+          "v1",
+        );
+        expect(yield* storage.handle("board", "get", ["plugin", "count"])).toBe(7);
+
+        // An unreachable marketplace says so and leaves installed plugins alone.
+        yield* fs.remove(bare, { recursive: true });
+        const unreachable = yield* distribution.marketplace({ action: "check" }).pipe(Effect.flip);
+        expect(unreachable.reason).toBe("marketplace-unreachable");
+        const { status } = yield* distribution.marketplace({ action: "status" });
+        expect(status.error).toContain("Could not reach the marketplace");
+        expect(status.plugins.map((plugin) => plugin.id)).toEqual(["board"]);
+        const board = (yield* host.list()).find((plugin) => plugin.id === "board");
+        expect(board?.error).toBeUndefined();
+        expect(board?.manifest?.version).toBe("1.0.0");
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it("builds GitLab's create-merge-request link without credentials", () => {
+    const link = (remote: string) =>
+      PluginMarketplace.createMergeRequestUrl(
+        PluginMarketplace.redactUrl(remote),
+        "publish/board-1.1.0",
+      );
+    const expected =
+      "https://gitlab.corp/tools/plugins/-/merge_requests/new?merge_request%5Bsource_branch%5D=publish%2Fboard-1.1.0&merge_request%5Btarget_branch%5D=main";
+    expect(link("https://user:token@gitlab.corp/tools/plugins.git")).toBe(expected);
+    expect(link("git@gitlab.corp:tools/plugins.git")).toBe(expected);
+    expect(link("ssh://git@gitlab.corp:2222/tools/plugins.git")).toBe(expected);
+    expect(link("/srv/plugins.git")).toBeUndefined();
+    expect(link("C:\\plugins")).toBeUndefined();
+  });
+
+  it("compares versions so a downgrade reads as a rollback", () => {
+    expect(PluginMarketplace.compareVersions("1.10.0", "1.9.0")).toBe(1);
+    expect(PluginMarketplace.compareVersions("1.0.0", "1.0.0")).toBe(0);
+    expect(PluginMarketplace.compareVersions("1.0.0-beta", "1.0.0")).toBe(-1);
+    expect(PluginMarketplace.compareVersions("2.0.0", "10.0.0")).toBe(-1);
+  });
 });

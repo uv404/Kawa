@@ -895,6 +895,8 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   // Export, import and the marketplace; needs the host below and the npm/git runner.
   Layer.provideMerge(
     PluginDistribution.layer.pipe(
+      // Publish opens its merge request through the GitLab integration.
+      Layer.provide(layerSourceControlProviderRegistry),
       Layer.provide(layerServerSettings),
       Layer.provide(ServerSecretStore.layer),
       Layer.provide(ProcessRunner.layer),

@@ -241,6 +241,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.pluginsExport]: "workspace",
   [WS_METHODS.pluginsImport]: "workspace",
   [WS_METHODS.pluginsAddConnector]: "workspace",
+  [WS_METHODS.pluginsMarketplace]: "workspace",
+  [WS_METHODS.pluginsMarketplaceAction]: "workspace",
   [WS_METHODS.connectorsSet]: "workspace",
   [WS_METHODS.subscribeVcsStatus]: "vcs",
   [WS_METHODS.subscribeVcsBranch]: "vcs",
