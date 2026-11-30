@@ -122,6 +122,7 @@ import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as PluginData from "./plugins/PluginData.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
+import * as PluginMcp from "./plugins/PluginMcp.ts";
 import * as PluginStorage from "./plugins/PluginStorage.ts";
 import * as PluginPreview from "./plugins/PluginPreview.ts";
 import * as ProcessRunner from "./processRunner.ts";
@@ -943,6 +944,7 @@ const layerMakeRoutes = Layer.mergeAll(
     speechStreamRouteLayer,
     // Read-only Tonicode data for plugin server code; needs the issue and pull request services.
     PluginData.layer,
+    PluginMcp.layer,
   ),
   McpHttpServer.layer.pipe(
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),

@@ -27,6 +27,7 @@ import {
   PLUGIN_MANIFEST_FILE_NAME,
   PluginError,
   PluginManifestFromJson,
+  type PluginManifest,
   type ConnectorError,
   type ConnectorSetInput,
   type PluginCallInput,
@@ -42,6 +43,13 @@ import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Connectors from "./Connectors.ts";
 import * as PluginStorage from "./PluginStorage.ts";
+
+/** Answers one `api.<namespace>.<op>(args)` call; `manifest` is the calling plugin's. */
+export type PluginApiHandler = (
+  op: string,
+  args: unknown,
+  manifest: PluginManifest,
+) => Effect.Effect<unknown, string>;
 
 export class PluginHost extends Context.Service<
   PluginHost,
@@ -83,10 +91,7 @@ export class PluginHost extends Context.Service<
      * Answers `api.<namespace>.<op>(args)` from plugin server code with `handler(op, args)`, for
      * services the host cannot depend on directly. The error is text shown to the plugin.
      */
-    readonly provideApi: (
-      namespace: string,
-      handler: (op: string, args: unknown) => Effect.Effect<unknown, string>,
-    ) => Effect.Effect<void>;
+    readonly provideApi: (namespace: string, handler: PluginApiHandler) => Effect.Effect<void>;
     /** Saves or (with `null`) deletes a connector's credential; plugins see the new status. */
     readonly setConnectorCredential: (
       input: ConnectorSetInput,
@@ -170,6 +175,10 @@ const api = {
     threads: (input = {}) => request("tonicode.threads", input),
     issues: (input = {}) => request("tonicode.issues", input),
     pullRequests: (input = {}) => request("tonicode.pullRequests", input),
+  },
+  mcp: {
+    tools: (server) => request("mcp.tools", { server: String(server) }),
+    call: (server, tool, args) => request("mcp.call", { server: String(server), tool: String(tool), args }),
   },
   connectors: {
     fetch: async (connectorId, path, init = {}) => {
@@ -306,10 +315,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const storage = yield* PluginStorage.PluginStorage;
   // Storage calls arrive in worker message callbacks and finish even if the worker is stopped.
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
-  const apiProviders = new Map<
-    string,
-    (op: string, args: unknown) => Effect.Effect<unknown, string>
-  >();
+  const apiProviders = new Map<string, PluginApiHandler>();
 
   const workers = new Map<string, PluginWorker>();
   // Why a plugin's server code was stopped; cleared by its next successful call or a reload.
@@ -487,7 +493,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
         const dot = op.indexOf(".");
         const provider = dot > 0 ? apiProviders.get(op.slice(0, dot)) : undefined;
         if (!provider) return yield* Effect.fail(`Unknown plugin API "${op}"`);
-        return yield* provider(op.slice(dot + 1), args);
+        return yield* provider(op.slice(dot + 1), args, manifest);
       }
     }
   });
@@ -1177,7 +1183,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
 
   const provideApi = Effect.fn("PluginHost.provideApi")(function* (
     namespace: string,
-    handler: (op: string, args: unknown) => Effect.Effect<unknown, string>,
+    handler: PluginApiHandler,
   ) {
     apiProviders.set(namespace, handler);
   });

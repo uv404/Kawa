@@ -6,9 +6,12 @@ import {
 import type { ConnectorCredential, ConnectorInfo, EnvironmentId } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
 import { ExternalLinkIcon, PlugIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 
 import { connectorEnvironment } from "~/state/connectors";
+import { mcpServerEnvironment } from "~/state/mcpServers";
+import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -279,12 +282,37 @@ export const missingConnectors = (connectors: ReadonlyArray<ConnectorInfo> | und
   (connectors ?? []).filter((connector) => !connector.connected || connector.expired === true);
 
 /** Shown instead of a plugin view until every connector it names is connected. */
+/** Names the plugin lists in `mcpServers` that are not on (or not enabled in) the MCP server list. */
+export function useMissingMcpServers(
+  environmentId: EnvironmentId,
+  names: ReadonlyArray<string> | undefined,
+): ReadonlyArray<string> {
+  const query = useEnvironmentQuery(
+    names?.length ? mcpServerEnvironment.servers({ environmentId, input: {} }) : null,
+  );
+  if (!names?.length || !query.data) return [];
+  const servers = query.data.servers;
+  return names.filter((name) => !servers.some((server) => server.name === name && server.enabled));
+}
+
+/** "Needs docs · Add it": opens the MCP servers page, where the user adds the server. */
+export function McpServerNeededButton({ name }: { readonly name: string }) {
+  const gt = useGT();
+  return (
+    <Button size="xs" variant="outline" render={<Link to="/settings/mcp-servers" />}>
+      {gt("Needs {name} · Add it", { name })}
+    </Button>
+  );
+}
+
 export function ConnectorsNeeded({
   environmentId,
   missing,
+  missingMcpServers = [],
 }: {
   readonly environmentId: EnvironmentId;
   readonly missing: ReadonlyArray<ConnectorInfo>;
+  readonly missingMcpServers?: ReadonlyArray<string>;
 }) {
   const gt = useGT();
   return (
@@ -312,6 +340,9 @@ export function ConnectorsNeeded({
             </Badge>
           ),
         )}
+        {missingMcpServers.map((name) => (
+          <McpServerNeededButton key={name} name={name} />
+        ))}
       </div>
     </Empty>
   );

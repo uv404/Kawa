@@ -21,7 +21,9 @@ import {
   ConnectorConnectButton,
   ConnectorDisconnectButton,
   ConnectorStatusBadge,
+  McpServerNeededButton,
   missingConnectors,
+  useMissingMcpServers,
 } from "../plugins/ConnectorConnect";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -183,6 +185,7 @@ function PluginRow({
   const failed = plugin.error !== undefined;
   const name = plugin.manifest?.name ?? plugin.id;
   const unconnected = missingConnectors(plugin.connectors);
+  const missingMcpServers = useMissingMcpServers(environmentId, plugin.manifest?.mcpServers);
   const canManage = useAtomValue(pluginEnvironment.setEnabled.permissionAtom(environmentId));
   const canManageProjects = useAtomValue(
     pluginEnvironment.setProjectEnabled.permissionAtom(environmentId),
@@ -257,6 +260,9 @@ function PluginRow({
                     </Badge>
                   ),
                 )}
+            {plugin.disabled
+              ? null
+              : missingMcpServers.map((name) => <McpServerNeededButton key={name} name={name} />)}
             {size === null ? null : (
               <Tooltip>
                 <TooltipTrigger

@@ -67,3 +67,7 @@ Server code publishes with `api.publish(channel, value)`; a view reads it with `
 ## Tonicode's own data reaches plugins read-only, through `provideApi`
 
 `api.tonicode.projects()`, `threads({ projectId })`, `issues(input)` and `pullRequests(input)` list what the built-in integrations already show, with their own sign-in, so a plugin needs no connector for them. They are list calls only: nothing a plugin calls can change Tonicode. `PluginHost` cannot depend on the issue and pull request services (they are built later in the server's layer graph), so `PluginData` registers the `tonicode` namespace with `PluginHost.provideApi` when it starts. Answers are JSON-encoded with their contract schemas, because dates and other class values do not survive the structured clone into the worker.
+
+## MCP connectors are names in the shared MCP server list
+
+A plugin lists servers in `"mcpServers"` by their name in Claude Code's config, the same list the Settings MCP servers page edits, and calls them with `api.mcp.tools(server)` and `api.mcp.call(server, tool, args)`. The launch (with its env and header secrets) is resolved and run on the main side, so the plugin never sees it. A server missing from the list shows **Needs <name> · Add it** in the view and Settings, which opens the MCP servers page; a server that fails to connect fails that call with text, and the view decides how to show it.

@@ -66,6 +66,8 @@ export const PluginManifest = Schema.Struct({
   views: Schema.optionalKey(Schema.Array(PluginView)),
   /** Connector ids from `connectors/` this plugin's server code calls. */
   connectors: Schema.optionalKey(Schema.Array(KebabCaseId)),
+  /** Names of servers in the shared MCP server list whose tools this plugin's server code calls. */
+  mcpServers: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   /** Each action calls the server method with the same id. */
   commandPaletteActions: Schema.optionalKey(
     Schema.Array(PluginCommandPaletteAction).check(

@@ -13,7 +13,7 @@ import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Spinner } from "../ui/spinner";
-import { ConnectorsNeeded, missingConnectors } from "./ConnectorConnect";
+import { ConnectorsNeeded, missingConnectors, useMissingMcpServers } from "./ConnectorConnect";
 import { PluginViewContext } from "./pluginViewHooks";
 import {
   fetchPluginFile,
@@ -126,12 +126,19 @@ export function PluginViewPanel(props: {
     return result.value;
   });
   const unconnected = missingConnectors(plugin?.connectors);
+  const missingMcpServers = useMissingMcpServers(props.environmentId, plugin?.manifest?.mcpServers);
   const fetchFile = useStableCallback((url: string) => fetchPluginFile(props.pluginId, url));
   if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) {
     return <PluginTurnedOff forProject={!plugin.disabled} />;
   }
-  if (unconnected.length > 0) {
-    return <ConnectorsNeeded environmentId={props.environmentId} missing={unconnected} />;
+  if (unconnected.length > 0 || missingMcpServers.length > 0) {
+    return (
+      <ConnectorsNeeded
+        environmentId={props.environmentId}
+        missing={unconnected}
+        missingMcpServers={missingMcpServers}
+      />
+    );
   }
   return (
     <div
