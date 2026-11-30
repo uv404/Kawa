@@ -1,0 +1,7 @@
+{
+  "id": "demo-api",
+  "name": "Demo API",
+  "type": "api",
+  "baseUrl": "http://127.0.0.1:4599/api",
+  "auth": { "type": "token", "header": "Authorization", "prefix": "Bearer " }
+}

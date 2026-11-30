@@ -121,7 +121,9 @@ import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
 import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as PluginDraftCleanup from "./plugins/PluginDraftCleanup.ts";
+import * as PluginData from "./plugins/PluginData.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
+import * as PluginMcp from "./plugins/PluginMcp.ts";
 import * as PluginStorage from "./plugins/PluginStorage.ts";
 import * as PluginPreview from "./plugins/PluginPreview.ts";
 import * as ProcessRunner from "./processRunner.ts";
@@ -888,7 +890,12 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(ManagedPolicy.layer))),
   Layer.provideMerge(ExternalLauncher.layer),
   // One worker per plugin, shared by the view route and every WebSocket connection.
-  Layer.provideMerge(PluginHost.layer.pipe(Layer.provide(layerServerSettings))),
+  Layer.provideMerge(
+    PluginHost.layer.pipe(
+      Layer.provide(layerServerSettings),
+      Layer.provide(ServerSecretStore.layer),
+    ),
+  ),
   Layer.provideMerge(PluginStorage.layer),
   Layer.provideMerge(RemoteOpenTargets.layer),
   Layer.provideMerge(DirectEndpoints.layer.pipe(Layer.provide(layerServerEnvironment))),
@@ -936,6 +943,9 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerStaticAndDevRoute,
     Ws.layer,
     speechStreamRouteLayer,
+    // Read-only Tonicode data for plugin server code; needs the issue and pull request services.
+    PluginData.layer,
+    PluginMcp.layer,
   ),
   McpHttpServer.layer.pipe(
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),

@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ConnectorInfo } from "./connector.ts";
 
 export const PLUGIN_MANIFEST_FILE_NAME = "plugin.json";
 
@@ -84,6 +85,10 @@ export const PluginManifest = Schema.Struct({
   /** Path of the server entry, relative to the plugin folder. Default-exports `(api) => methods`. */
   server: Schema.optionalKey(TrimmedNonEmptyString),
   views: Schema.optionalKey(Schema.Array(PluginView)),
+  /** Connector ids from `connectors/` this plugin's server code calls. */
+  connectors: Schema.optionalKey(Schema.Array(KebabCaseId)),
+  /** Names of servers in the shared MCP server list whose tools this plugin's server code calls. */
+  mcpServers: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   /** Each action calls the server method with the same id. */
   commandPaletteActions: Schema.optionalKey(
     Schema.Array(PluginCommandPaletteAction).check(
@@ -133,6 +138,8 @@ export const PluginInfo = Schema.Struct({
   disabled: Schema.optional(Schema.Boolean),
   disabledIn: Schema.optionalKey(Schema.Array(ProjectId)),
   viewPlacements: PluginInstallRecord.fields.viewPlacements,
+  /** Status of each connector the manifest names, so views and Settings show Connect. */
+  connectors: Schema.optionalKey(Schema.Array(ConnectorInfo)),
 });
 export type PluginInfo = typeof PluginInfo.Type;
 

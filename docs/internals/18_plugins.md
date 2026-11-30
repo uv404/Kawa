@@ -63,3 +63,17 @@ Server code publishes with `api.publish(channel, value)`; a view reads it with `
 ## Agent tools are listed from the manifest and hidden, not removed
 
 Each `agentTools` entry becomes the MCP tool `<pluginId>__<name>` without starting the plugin, so listing tools costs nothing. MCP has no way to remove a tool, so a plugin that is turned off or deleted keeps its registration and fails its visibility check, which also makes calls to it fail as not found. Cancel and the time limit end the plugin's worker, the only way to stop code stuck in a loop, along with what it started through `api.spawn`.
+
+## Connector credentials never reach plugin code
+
+`api.connectors.fetch(id, path, init)` is answered on the main side: the worker sends the request, the host adds the credential from the secret store (`connector-<id>`) and returns status, headers and body. The path is resolved under the connector's `baseUrl` and refused if it leaves that origin or base path, since any other URL would receive the user's credential. `Set-Cookie` and `WWW-Authenticate` are dropped from responses, and a plugin header with the auth header's name is replaced. A plugin may only call connectors it names in `"connectors"`. Each plugin's connector status rides on its entry in the plugin list rather than a stream of its own, so the Connect state in views and Settings follows connect and disconnect at once.
+
+`browser` auth takes a Cookie header the user pastes after signing in at `loginUrl`; a 401 or 403 marks it signed out until they paste a fresh one. Capturing the cookie from the preview browser was left for later.
+
+## Tonicode's own data reaches plugins read-only, through `provideApi`
+
+`api.tonicode.projects()`, `threads({ projectId })`, `issues(input)` and `pullRequests(input)` list what the built-in integrations already show, with their own sign-in, so a plugin needs no connector for them. They are list calls only: nothing a plugin calls can change Tonicode. `PluginHost` cannot depend on the issue and pull request services (they are built later in the server's layer graph), so `PluginData` registers the `tonicode` namespace with `PluginHost.provideApi` when it starts. Answers are JSON-encoded with their contract schemas, because dates and other class values do not survive the structured clone into the worker.
+
+## MCP connectors are names in the shared MCP server list
+
+A plugin lists servers in `"mcpServers"` by their name in Claude Code's config, the same list the Settings MCP servers page edits, and calls them with `api.mcp.tools(server)` and `api.mcp.call(server, tool, args)`. The launch (with its env and header secrets) is resolved and run on the main side, so the plugin never sees it. A server missing from the list shows **Needs <name> · Add it** in the view and Settings, which opens the MCP servers page; a server that fails to connect fails that call with text, and the view decides how to show it.

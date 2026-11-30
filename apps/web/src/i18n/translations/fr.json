@@ -13104,5 +13104,33 @@
   "c83e965cbf2a0693": "Sélectionnez un projet pour afficher ses compétences.",
   "8b240110d4e5cb76": "Enregistrer les modifications de {name} dans cet environnement ?",
   "9fdb15158054a780": "Contenu du fichier de compétence",
-  "94cfd068303fa31e": "claude code compétence instructions SKILL.md contexte jetons"
+  "94cfd068303fa31e": "claude code compétence instructions SKILL.md contexte jetons",
+  "dabdc14ab9a854f1": "Remplacer l’identifiant",
+  "2cf284a7b130b411": "Se reconnecter",
+  "73334247c45f071f": "Connecter {name}",
+  "0006c9c440431ec5": "Non valide",
+  "df1639c09442cce3": "Déconnecté",
+  "077a2496e8283c03": "Connecté",
+  "266034af3c21d747": "Non connecté",
+  "9b8bcb35bdfd2ec4": "Déconnecter {name} ? Son identifiant enregistré sera supprimé.",
+  "c291bdeadbb22b96": "Déconnecter",
+  "345c676e8d2b2820": "Connectez-vous pour voir cette vue",
+  "b2be11f51596014c": "Ce plugin lit des données via des connecteurs qui nécessitent votre connexion.",
+  "fabd820b9c69f96c": "Nécessite {name}",
+  "608910e359cb6793": "Enregistré dans le coffre de secrets de cette machine. Les plugins appellent l’API via Tonicode et ne le voient jamais.",
+  "81f4dd9973774d67": "Mot de passe",
+  "0838429cb8f0c5f1": "Ouvrir la page de connexion",
+  "4d2282fa2384bc85": "Après vous être connecté, copiez l’en-tête de requête Cookie depuis les outils de développement de votre navigateur (onglet Réseau) et collez-le ici.",
+  "03bc556eaedbec2a": "Cookie",
+  "43897f5bc2c1e321": "Connecteurs",
+  "3ecb65d8aa68bcfb": "API que les plugins lisent avec votre identifiant. Chacune se configure une seule fois pour tous les plugins.",
+  "84ea0909cc5345b0": [
+    "Connecter ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "5f6a8d0ecf8ff898": "Nécessite {name} · Ajouter"
 }

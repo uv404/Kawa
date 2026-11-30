@@ -37,6 +37,8 @@ export interface McpToolInfo {
 
 export interface McpConnection {
   readonly listTools: Effect.Effect<ReadonlyArray<McpToolInfo>, McpClientError>;
+  /** The tool's result as the server sent it (`content`, `structuredContent`, `isError`). */
+  readonly callTool: (name: string, args: unknown) => Effect.Effect<unknown, McpClientError>;
 }
 
 export class McpClientError extends Schema.TaggedError<McpClientError>()("McpClientError", {
@@ -182,7 +184,17 @@ const make = Effect.gen(function* () {
       },
       catch: (cause) => new McpClientError({ stage: "request", cause }),
     });
-    return { listTools } satisfies McpConnection;
+    const callTool = (name: string, args: unknown) =>
+      Effect.tryPromise({
+        try: () =>
+          client.callTool({
+            name,
+            arguments:
+              typeof args === "object" && args !== null ? (args as Record<string, unknown>) : {},
+          }),
+        catch: (cause) => new McpClientError({ stage: "request", cause }),
+      });
+    return { listTools, callTool } satisfies McpConnection;
   });
 
   const listTools = Effect.fn("McpClient.listTools")(function* (

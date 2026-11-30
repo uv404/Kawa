@@ -29,6 +29,8 @@ import {
   PLUGIN_MANIFEST_FILE_NAME,
   PluginError,
   PluginManifestFromJson,
+  type ConnectorError,
+  type ConnectorSetInput,
   type PluginCallInput,
   type PluginChannelInput,
   type PluginDiskUse,
@@ -45,8 +47,16 @@ import {
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as PluginCheck from "./pluginCheck.ts";
+import * as Connectors from "./Connectors.ts";
 import * as PluginStorage from "./PluginStorage.ts";
 import * as PluginToolInput from "./pluginToolInput.ts";
+
+/** Answers one `api.<namespace>.<op>(args)` call; `manifest` is the calling plugin's. */
+export type PluginApiHandler = (
+  op: string,
+  args: unknown,
+  manifest: PluginManifest,
+) => Effect.Effect<unknown, string>;
 
 export class PluginHost extends Context.Service<
   PluginHost,
@@ -130,6 +140,15 @@ export class PluginHost extends Context.Service<
     readonly removeThreadDrafts: (threadId: string) => Effect.Effect<void, PluginError>;
     /** Rebuilds the plugin and stops its worker thread, so the next call runs fresh code. */
     readonly reload: (pluginId: string) => Effect.Effect<PluginInfo, PluginError>;
+    /**
+     * Answers `api.<namespace>.<op>(args)` from plugin server code with `handler(op, args)`, for
+     * services the host cannot depend on directly. The error is text shown to the plugin.
+     */
+    readonly provideApi: (namespace: string, handler: PluginApiHandler) => Effect.Effect<void>;
+    /** Saves or (with `null`) deletes a connector's credential; plugins see the new status. */
+    readonly setConnectorCredential: (
+      input: ConnectorSetInput,
+    ) => Effect.Effect<void, ConnectorError>;
   }
 >()("t3/plugins/PluginHost") {}
 
@@ -193,6 +212,15 @@ const sharedRuntimeModules: Esbuild.Plugin = {
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require("node:worker_threads");
 const message = (error) => String((error && error.message) || error);
+// Plugin API calls run on the main side, where credentials and storage live.
+const apiPending = new Map();
+let nextApiId = 0;
+const request = (op, args) =>
+  new Promise((resolve, reject) => {
+    const id = nextApiId++;
+    apiPending.set(id, { resolve, reject });
+    parentPort.postMessage({ type: "api", id, op, args });
+  });
 const storageCalls = new Map();
 let nextStorageCall = 0;
 const storageCall = (operation, args) =>
@@ -232,6 +260,33 @@ const api = {
   spawn,
   storage: { plugin: storageScope("plugin"), project: scopeOf("project"), thread: scopeOf("thread") },
   publish: (channel, value) => parentPort.postMessage({ type: "publish", channel: String(channel), value }),
+  tonicode: {
+    projects: () => request("tonicode.projects", {}),
+    threads: (input = {}) => request("tonicode.threads", input),
+    issues: (input = {}) => request("tonicode.issues", input),
+    pullRequests: (input = {}) => request("tonicode.pullRequests", input),
+  },
+  mcp: {
+    tools: (server) => request("mcp.tools", { server: String(server) }),
+    call: (server, tool, args) => request("mcp.call", { server: String(server), tool: String(tool), args }),
+  },
+  connectors: {
+    fetch: async (connectorId, path, init = {}) => {
+      const response = await request("connectors.fetch", {
+        connectorId: String(connectorId),
+        path: String(path),
+        ...(init.method === undefined ? {} : { method: String(init.method) }),
+        ...(init.headers === undefined ? {} : { headers: init.headers }),
+        ...(init.body === undefined ? {} : { body: String(init.body) }),
+      });
+      return {
+        ...response,
+        ok: response.status >= 200 && response.status < 300,
+        text: () => response.body,
+        json: () => JSON.parse(response.body),
+      };
+    },
+  },
 };
 const ready = import(workerData.file).then((module) => {
   if (typeof module.default !== "function") {
@@ -252,6 +307,12 @@ methodsReady.then(
   (error) => parentPort.postMessage({ type: "failed", error: message(error) }),
 );
 parentPort.on("message", async (request) => {
+  if (request.type === "api-reply") {
+    const pending = apiPending.get(request.id);
+    apiPending.delete(request.id);
+    if (pending) request.ok ? pending.resolve(request.value) : pending.reject(new Error(request.error));
+    return;
+  }
   if (request.type === "storage-reply") {
     const call = storageCalls.get(request.id);
     storageCalls.delete(request.id);
@@ -279,6 +340,7 @@ type WorkerMessage =
   | { readonly type: "reply"; readonly id: number; readonly ok: true; readonly value: unknown }
   | { readonly type: "reply"; readonly id: number; readonly ok: false; readonly error: string }
   | { readonly type: "failed"; readonly error: string }
+  | { readonly type: "publish"; readonly channel: string; readonly value: unknown }
   | {
       readonly type: "storage";
       readonly id: number;
@@ -288,7 +350,17 @@ type WorkerMessage =
   | { readonly type: "publish"; readonly channel: string; readonly value: unknown }
   | { readonly type: "progress"; readonly id: number; readonly message: string }
   | { readonly type: "spawned"; readonly pid: number }
-  | { readonly type: "spawn-exited"; readonly pid: number };
+  | { readonly type: "spawn-exited"; readonly pid: number }
+  | { readonly type: "api"; readonly id: number; readonly op: string; readonly args: unknown };
+
+const ConnectorFetchArgs = Schema.Struct({
+  connectorId: Schema.String,
+  path: Schema.String,
+  method: Schema.optionalKey(Schema.String),
+  headers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  body: Schema.optionalKey(Schema.String),
+});
+const decodeConnectorFetchArgs = Schema.decodeUnknownEffect(ConnectorFetchArgs);
 
 // Batches rapid publishes: a viewer gets the latest value at most this often.
 const CHANNEL_PUSH_INTERVAL = Duration.millis(250);
@@ -348,6 +420,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const settings = yield* ServerSettings.ServerSettingsService;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const connectors = yield* Connectors.Connectors;
   const callTimeout = options.callTimeout ?? Duration.seconds(10);
   const agentToolTimeLimit = Duration.fromInputUnsafe(
     options.agentToolTimeLimit ?? Duration.minutes(3),
@@ -355,6 +428,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const storage = yield* PluginStorage.PluginStorage;
   // Storage calls arrive in worker message callbacks and finish even if the worker is stopped.
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
+  const apiProviders = new Map<string, PluginApiHandler>();
 
   /** The folder of a plugin key; keys from clients are checked with `pluginFolderOfKey` first. */
   const dirOf = (key: string) => path.join(config.pluginsDir, ...(pluginFolderOfKey(key) ?? [key]));
@@ -521,6 +595,34 @@ export const make = Effect.fn("PluginHost.make")(function* (
     PubSub.publishUnsafe(changed, undefined);
   };
 
+  /** One plugin API call from server code; the error is text shown to the plugin. */
+  const handleApi = Effect.fn("PluginHost.handleApi")(function* (
+    pluginId: string,
+    op: string,
+    args: unknown,
+  ) {
+    const manifest = yield* loadManifest(pluginId).pipe(Effect.mapError((error) => error.message));
+    const invalid = (error: Schema.SchemaError) => `${op}: ${detailOf(error)}`;
+    switch (op) {
+      case "connectors.fetch": {
+        const { connectorId, ...request } = yield* decodeConnectorFetchArgs(args).pipe(
+          Effect.mapError(invalid),
+        );
+        if (!manifest.connectors?.includes(connectorId)) {
+          return yield* Effect.fail(
+            `${connectorId}: add it to "connectors" in ${PLUGIN_MANIFEST_FILE_NAME} first`,
+          );
+        }
+        return yield* connectors.fetch(connectorId, request);
+      }
+      default: {
+        const dot = op.indexOf(".");
+        const provider = dot > 0 ? apiProviders.get(op.slice(0, dot)) : undefined;
+        if (!provider) return yield* Effect.fail(`Unknown plugin API "${op}"`);
+        return yield* provider(op.slice(dot + 1), args, manifest);
+      }
+    }
+  });
   const buildServer = (pluginId: string, entry: string) =>
     bundle(pluginId, { field: "server", entry, outName: "server.mjs", platform: "node" });
 
@@ -559,6 +661,22 @@ export const make = Effect.fn("PluginHost.make")(function* (
       }
       if (message.type === "failed") {
         stopWorker(pluginId, worker, `Server entry failed to start: ${message.error}`);
+        return;
+      }
+      if (message.type === "api") {
+        runFork(
+          handleApi(pluginId, message.op, message.args).pipe(
+            Effect.match({
+              onSuccess: (value) => ({ type: "api-reply", id: message.id, ok: true, value }),
+              onFailure: (error) => ({ type: "api-reply", id: message.id, ok: false, error }),
+            }),
+            // A terminated worker has nobody left to answer.
+            Effect.flatMap((reply) =>
+              Effect.try({ try: () => thread.postMessage(reply), catch: () => undefined }),
+            ),
+            Effect.ignore,
+          ),
+        );
         return;
       }
       if (message.type === "storage") {
@@ -824,9 +942,11 @@ export const make = Effect.fn("PluginHost.make")(function* (
       )
       .pipe(Effect.withSpan("PluginHost.refresh"));
 
-  const snapshot = installed.pipe(
-    Effect.orElseSucceed(() => undefined),
-    Effect.map((records) =>
+  const snapshot = Effect.all([
+    installed.pipe(Effect.orElseSucceed(() => undefined)),
+    connectors.list(),
+  ]).pipe(
+    Effect.map(([records, connectorList]) =>
       [...loaded.values()]
         .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
         .map((info): PluginInfo => {
@@ -835,12 +955,26 @@ export const make = Effect.fn("PluginHost.make")(function* (
           const disabledIn = record?.disabledIn;
           const viewPlacements = record?.viewPlacements;
           const draft = parseDraftPluginKey(info.id);
+          const named = info.manifest?.connectors ?? [];
           return {
             ...info,
             ...(draft === undefined ? {} : { draftThreadId: ThreadId.make(draft.threadId) }),
             ...(failure === undefined ? {} : { error: failure }),
             ...(disabledIn?.length ? { disabledIn } : {}),
             ...(viewPlacements ? { viewPlacements } : {}),
+            ...(named.length > 0
+              ? {
+                  connectors: named.map(
+                    (id) =>
+                      connectorList.find((connector) => connector.id === id) ?? {
+                        id,
+                        connected: false,
+                        hasSkill: false,
+                        error: `connectors/${id} is missing`,
+                      },
+                  ),
+                }
+              : {}),
           };
         }),
     ),
@@ -888,6 +1022,13 @@ export const make = Effect.fn("PluginHost.make")(function* (
       );
     }),
   ).pipe(Stream.scoped);
+
+  // Connecting or disconnecting changes what views show, so the list goes out again.
+  yield* connectors.changes.pipe(
+    Stream.drop(1),
+    Stream.runForEach(() => Effect.sync(() => PubSub.publishUnsafe(changed, undefined))),
+    Effect.forkScoped,
+  );
 
   // Dirty plugins collected by the watch callback and taken by the next debounced refresh.
   const dirty = new Set<string>();
@@ -1520,6 +1661,21 @@ export const make = Effect.fn("PluginHost.make")(function* (
     yield* removeEmptyThreadFolder(threadId);
   });
 
+  const setConnectorCredential = Effect.fn("PluginHost.setConnectorCredential")(function* ({
+    connectorId,
+    credential,
+  }: ConnectorSetInput) {
+    if (credential === null) return yield* connectors.disconnect(connectorId);
+    return yield* connectors.connect({ connectorId, credential });
+  });
+
+  const provideApi = Effect.fn("PluginHost.provideApi")(function* (
+    namespace: string,
+    handler: PluginApiHandler,
+  ) {
+    apiProviders.set(namespace, handler);
+  });
+
   return PluginHost.of({
     createDraft,
     keepDraft,
@@ -1538,7 +1694,10 @@ export const make = Effect.fn("PluginHost.make")(function* (
     setViewPlacements,
     remove,
     channel,
+    setConnectorCredential,
+    provideApi,
   });
 });
 
-export const layer = Layer.effect(PluginHost, make());
+// Connectors live behind the host: credentials stay on the main side, next to the workers.
+export const layer = Layer.effect(PluginHost, make()).pipe(Layer.provide(Connectors.layer));
