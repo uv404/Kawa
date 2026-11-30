@@ -76,7 +76,7 @@ const PluginCallTool = Tool.make("plugin_call", {
 
 const PluginPreviewTool = Tool.make("plugin_preview", {
   description:
-    "Render an installed plugin view in a declared placement at the given width and height in CSS pixels. Read the accessibility snapshot, console and view errors, and failed data calls from the text report. The screenshot appears in the thread for the user.",
+    "Render an installed plugin view in a declared placement at the given width and height in CSS pixels. Read the accessibility snapshot, console and view errors, failed data calls and layout warnings from the text report. The screenshot appears in the thread for the user.",
   parameters: PluginPreviewInput,
   success: Schema.Struct({
     report: Schema.String,
