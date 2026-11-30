@@ -260,6 +260,7 @@ import {
 import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { SidebarPluginPages } from "./sidebar/SidebarPluginPages";
+import { SidebarPluginStatusItems } from "./sidebar/SidebarPluginStatusItems";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { TooltipProvider, TooltipScrollDismissArea } from "./ui/tooltip";
 import {
@@ -3827,6 +3828,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+      <SidebarPluginStatusItems context={newThreadContext} />
       <SidebarChromeFooter />
     </SidebarFolderDrop>
   );

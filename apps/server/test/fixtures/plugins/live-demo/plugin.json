@@ -11,6 +11,13 @@
       "icon": "activity",
       "entry": "views/Live.tsx",
       "placements": ["side-panel", "home-widget"]
+    },
+    {
+      "id": "status",
+      "title": "Live count",
+      "icon": "activity",
+      "entry": "views/Status.tsx",
+      "placements": ["status-item"]
     }
   ]
 }
