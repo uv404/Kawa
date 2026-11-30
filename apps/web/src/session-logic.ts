@@ -26,7 +26,9 @@ import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
+  pluginViewFromToolItem,
   sentMessageFromToolItem,
+  type PluginViewReference,
 } from "@t3tools/shared/toolOutput";
 import {
   contextCompactionLabel,
@@ -125,6 +127,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly htmlRender: HtmlRenderReference;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "plugin-view";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly pluginView: PluginViewReference;
     }
   | {
       readonly id: string;
@@ -704,6 +713,22 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         createdAt,
         runId: item.runId,
         htmlRender,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const pluginView =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? pluginViewFromToolItem(item)
+        : undefined;
+    if (pluginView !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "plugin-view",
+        createdAt,
+        runId: item.runId,
+        pluginView,
         ...attemptMetadata,
       });
       continue;

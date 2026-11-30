@@ -1445,6 +1445,20 @@ describe("HTML renders in the timeline", () => {
     ]);
   });
 
+  it("shows a plugin view in place, above the reply, through the turn fold", () => {
+    const pluginView = { pluginId: "quota", viewId: "meter", input: { team: "core" } };
+    const entries = turn({
+      ...renderCall("completed", { structuredContent: { pluginView }, content: [] }),
+      toolName: "mcp__t3-code__plugin_show",
+    } as OrchestrationV2TurnItem);
+    expect(entries.find((entry) => entry.kind === "plugin-view")).toMatchObject({
+      id: "render",
+      runId,
+      pluginView,
+    });
+    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "plugin-view", "message"]);
+  });
+
   it("shows a sent message in place through the turn fold, and only once sent", () => {
     const sentMessage = "Draft reply:\n\n> Thanks, Thursday works.";
     const send = (

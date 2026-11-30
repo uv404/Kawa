@@ -13,7 +13,12 @@ import { Button } from "../ui/button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
-import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
+import { PluginViewPanel } from "../plugins/PluginViewPanel";
+import {
+  readResponseSubagents,
+  useAssistantMessageText,
+  useThreadShell,
+} from "../../state/entities";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
@@ -375,6 +380,30 @@ export function HtmlRenderTimelineRow({
         threadRef={ctx.threadRef ?? undefined}
         onFullscreenChange={onFullscreenChange}
       />
+    </div>
+  );
+}
+
+export function PluginViewTimelineRow({
+  row,
+}: {
+  row: Extract<TimelineRow, { kind: "plugin-view" }>;
+}) {
+  const ctx = use(TimelineRowCtx);
+  const thread = useThreadShell(ctx.threadRef);
+  return (
+    <div className="min-w-0 px-1">
+      {/* Capped so a tall view scrolls inside its row instead of stretching the thread. */}
+      <div className="flex max-h-[min(640px,70vh)] min-h-12 flex-col overflow-hidden rounded-xl border bg-card">
+        <PluginViewPanel
+          environmentId={ctx.activeThreadEnvironmentId}
+          pluginId={row.pluginView.pluginId}
+          viewId={row.pluginView.viewId}
+          projectId={thread?.projectId}
+          input={row.pluginView.input}
+          shown
+        />
+      </div>
     </div>
   );
 }

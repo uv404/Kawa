@@ -20,6 +20,10 @@ An error boundary catches thrown errors, not hangs: a view with an infinite loop
 
 Views, slots, agent tools, connectors, skills and workflows are listed in the manifest and implemented in code under the same names. The Plugins tab, safe mode, the Pin menu and the agent's tool list all need to know what a plugin adds without running it, and `plugin_check` can then report a declaration without a handler (or the reverse) as text.
 
+## A view in chat is a tool call
+
+The agent places a view in its thread with `plugin_show`, whose small result (plugin, view, and up to 4 KB of JSON `input`) is stored on the thread's tool call like `html_render`'s. The thread needs no new record and the websocket carries nothing new per message; clients turn the stored result into a row, and the view loads like any other placement. The input is capped because every stored tool result shares one metadata budget, so a view that needs more data loads it through its own server code.
+
 ## Plugin server code runs in a worker thread
 
 Each plugin's server code runs in its own worker thread, not in the server's event loop. In the server, a loop in plugin code would freeze every thread and agent, cancel and time limits could not stop it, and reloading would leak modules. A child process per plugin was rejected because every plugin would start its own `node.exe`, which antivirus software on locked-down Windows machines handles badly. Ending a worker does not end processes the plugin started itself, so the plugin API offers a tracked `spawn`. Credentials and storage stay on the main side.

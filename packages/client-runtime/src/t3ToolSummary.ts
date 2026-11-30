@@ -850,6 +850,23 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "plugin-show": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Showed {count} plugin view} other {Showed {count} plugin views}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to show {count} plugin view} other {Tried to show {count} plugin views}}",
+              { count },
+            ),
+          );
+      break;
+    }
     case "thread-list": {
       const count = selected.length;
       label = done
