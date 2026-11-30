@@ -1001,6 +1001,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
           const named = info.manifest?.connectors ?? [];
           return {
             ...info,
+            folder: dirOf(info.id),
             ...(draft === undefined ? {} : { draftThreadId: ThreadId.make(draft.threadId) }),
             ...(failure === undefined ? {} : { error: failure }),
             ...(disabledIn?.length ? { disabledIn } : {}),

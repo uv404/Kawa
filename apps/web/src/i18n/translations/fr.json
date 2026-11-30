@@ -13140,5 +13140,6 @@
   "661ce6b8add10440": "Utiliser le mode sans échec",
   "4c3a72ecb46c5c77": "Mode sans échec",
   "5a4e15a88101e3da": "Tous les plugins sont désactivés jusqu'à ce que vous désactiviez le mode sans échec. Corrigez ou désactivez celui qui pose problème.",
-  "5979b7060bd3377f": "Désactive tous les plugins sans changer lesquels sont activés."
+  "5979b7060bd3377f": "Désactive tous les plugins sans changer lesquels sont activés.",
+  "ac498914cd3530f2": "Corriger avec l'agent"
 }

@@ -132,6 +132,8 @@ export const PluginInfo = Schema.Struct({
   /** Set on a draft: the thread that owns it, the only one its views and agent tools show in. */
   draftThreadId: Schema.optionalKey(ThreadId),
   revision: Schema.String,
+  /** The plugin's folder on the server, which Fix with agent hands to the agent. */
+  folder: Schema.optionalKey(Schema.String),
   manifest: Schema.optional(PluginManifest),
   error: Schema.optional(Schema.String),
   /** Turned off in the Plugins tab: listed, but none of its views or server code run. */

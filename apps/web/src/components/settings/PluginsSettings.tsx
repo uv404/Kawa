@@ -17,6 +17,7 @@ import { useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { DraftPluginActions } from "../plugins/DraftPluginActions";
+import { useFixPluginWithAgent } from "../plugins/fixPluginWithAgent";
 import { pluginCrashOfferAtom } from "../plugins/pluginCrashGuard";
 import { formatBytes } from "../../lib/formatBytes";
 import { useProjects, useThreadShell } from "../../state/entities";
@@ -304,6 +305,7 @@ function PluginRow({
     label: "turn plugin on or off",
   });
   const remove = useAtomCommand(pluginEnvironment.delete, { label: "delete plugin" });
+  const fixWithAgent = useFixPluginWithAgent();
   const setProjectEnabled = useAtomCommand(pluginEnvironment.setProjectEnabled, {
     label: "turn plugin on or off for project",
   });
@@ -394,6 +396,15 @@ function PluginRow({
                   : gt("Loaded", { $context: "plugin status" })}
               </Badge>
             )}
+            {failed ? (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => void fixWithAgent(environmentId, plugin)}
+              >
+                {gt("Fix with agent", { $context: "opens a new thread to fix a failed plugin" })}
+              </Button>
+            ) : null}
             {projectId === undefined && projects.length > 0 ? (
               <CollapsibleTrigger
                 render={

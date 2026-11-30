@@ -13149,5 +13149,6 @@
   "661ce6b8add10440": "Use safe mode",
   "4c3a72ecb46c5c77": "Safe mode",
   "5a4e15a88101e3da": "Every plugin is off until you turn safe mode off. Fix or turn off the one that broke.",
-  "5979b7060bd3377f": "Turns every plugin off without changing which ones are on."
+  "5979b7060bd3377f": "Turns every plugin off without changing which ones are on.",
+  "ac498914cd3530f2": "Fix with agent"
 }
