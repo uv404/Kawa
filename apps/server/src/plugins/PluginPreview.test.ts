@@ -1,3 +1,5 @@
+import { FetchHttpClient } from "effect/http";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
@@ -25,6 +27,7 @@ import { ServerBrowserContexts } from "../preview/ServerBrowserContexts.ts";
 import * as PluginHost from "./PluginHost.ts";
 import * as PluginPreview from "./PluginPreview.ts";
 import * as PluginStorage from "./PluginStorage.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
 const threadId = ThreadId.make("plugin-preview-test");
 const input = {
@@ -101,6 +104,8 @@ const testLayer = McpHttpServer.layerPluginToolkit.pipe(
   Layer.provide(PluginPreview.layer),
   Layer.provideMerge(PluginHost.layer),
   Layer.provideMerge(PluginStorage.layer),
+  Layer.provideMerge(ServerSecretStore.layer.pipe(Layer.provide(NodeCrypto.layer))),
+  Layer.provideMerge(FetchHttpClient.layer),
   Layer.provideMerge(ServerSettings.layerTest({})),
 );
 

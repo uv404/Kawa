@@ -1,0 +1,7 @@
+{
+  "id": "events-demo",
+  "name": "Events demo",
+  "description": "Keeps the threads whose turns finished, from plugin events.",
+  "version": "1.0.0",
+  "server": "server/index.ts"
+}

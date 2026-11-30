@@ -13103,5 +13103,33 @@
   "c83e965cbf2a0693": "Select a project to view its skills.",
   "8b240110d4e5cb76": "Save changes to {name} on this environment?",
   "9fdb15158054a780": "Skill file contents",
-  "94cfd068303fa31e": "claude code skill instructions SKILL.md context tokens"
+  "94cfd068303fa31e": "claude code skill instructions SKILL.md context tokens",
+  "dabdc14ab9a854f1": "Replace credential",
+  "2cf284a7b130b411": "Sign in again",
+  "73334247c45f071f": "Connect {name}",
+  "0006c9c440431ec5": "Invalid",
+  "df1639c09442cce3": "Signed out",
+  "077a2496e8283c03": "Connected",
+  "266034af3c21d747": "Not connected",
+  "9b8bcb35bdfd2ec4": "Disconnect {name}? Its saved credential is deleted.",
+  "c291bdeadbb22b96": "Disconnect",
+  "345c676e8d2b2820": "Connect to see this view",
+  "b2be11f51596014c": "This plugin reads data through connectors that need your sign-in.",
+  "fabd820b9c69f96c": "Needs {name}",
+  "608910e359cb6793": "Saved in this machine's secret store. Plugins call the API through Tonicode and never see it.",
+  "81f4dd9973774d67": "Password",
+  "0838429cb8f0c5f1": "Open the sign-in page",
+  "4d2282fa2384bc85": "After you sign in, copy the Cookie request header from your browser's developer tools (Network tab) and paste it here.",
+  "03bc556eaedbec2a": "Cookie",
+  "43897f5bc2c1e321": "Connectors",
+  "3ecb65d8aa68bcfb": "APIs plugins read with your credential. Each is set up once for every plugin.",
+  "84ea0909cc5345b0": [
+    "Connect ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "5f6a8d0ecf8ff898": "Needs {name} · Add it"
 }

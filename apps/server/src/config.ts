@@ -48,6 +48,8 @@ export interface ServerDerivedPaths {
   /** Kept plugins, one folder per id; drafts live under `.drafts`. User code, like workflows. */
   readonly pluginsDir: string;
   readonly pluginCacheDir: string;
+  /** API and MCP connector definitions, one folder per id; credentials stay in `secretsDir`. */
+  readonly connectorsDir: string;
   readonly worktreeCheckoutCacheDir: string;
   readonly attachmentsDir: string;
   readonly browserArtifactsDir: string;
@@ -170,6 +172,7 @@ export const deriveServerPaths = Effect.fn(function* (
     workflowsDir: join(baseDir, "workflows"),
     pluginsDir: join(baseDir, "plugins"),
     pluginCacheDir: join(providerStatusCacheDir, "plugins"),
+    connectorsDir: join(baseDir, "connectors"),
     worktreeCheckoutCacheDir: join(providerStatusCacheDir, "worktree-checkouts"),
     attachmentsDir,
     browserArtifactsDir: join(stateDir, "browser-artifacts"),

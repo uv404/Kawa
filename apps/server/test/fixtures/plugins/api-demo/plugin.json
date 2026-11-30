@@ -1,0 +1,17 @@
+{
+  "id": "api-demo",
+  "name": "API demo",
+  "description": "Reads one JSON document through the demo-api connector.",
+  "version": "1.0.0",
+  "server": "server/index.ts",
+  "connectors": ["demo-api"],
+  "views": [
+    {
+      "id": "status",
+      "title": "API demo",
+      "icon": "plug",
+      "entry": "views/Status.tsx",
+      "placements": ["side-panel"]
+    }
+  ]
+}

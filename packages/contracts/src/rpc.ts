@@ -27,6 +27,7 @@ import {
   PluginSetProjectEnabledInput,
   PluginSetViewPlacementsInput,
 } from "./plugin.ts";
+import { ConnectorError, ConnectorSetInput } from "./connector.ts";
 import {
   PeerLink,
   PeerLinkClientPairingInput,
@@ -548,7 +549,6 @@ export const WS_METHODS = {
 
   mcpAppsCallTool: "mcpApps.callTool",
   mcpAppsToolInfo: "mcpApps.toolInfo",
-  pluginsList: "plugins.list",
   pluginsCall: "plugins.call",
   pluginsSubscribe: "plugins.subscribe",
   pluginsDiskUse: "plugins.diskUse",
@@ -557,6 +557,7 @@ export const WS_METHODS = {
   pluginsSetViewPlacements: "plugins.setViewPlacements",
   pluginsDelete: "plugins.delete",
   pluginsChannel: "plugins.channel",
+  connectorsSet: "connectors.set",
   mcpAppsReadResource: "mcpApps.readResource",
   mcpAppsUpdateModelContext: "mcpApps.updateModelContext",
 
@@ -1840,12 +1841,6 @@ const WsMcpAppsCallToolRpc = Rpc.make(WS_METHODS.mcpAppsCallTool, {
   error: Schema.Union([McpAppRequestError, EnvironmentAuthorizationError]),
 });
 
-const WsPluginsListRpc = Rpc.make(WS_METHODS.pluginsList, {
-  payload: Schema.Struct({}),
-  success: Schema.Array(PluginInfo),
-  error: EnvironmentAuthorizationError,
-});
-
 const WsPluginsSubscribeRpc = Rpc.make(WS_METHODS.pluginsSubscribe, {
   payload: Schema.Struct({}),
   success: Schema.Array(PluginInfo),
@@ -1890,6 +1885,11 @@ const WsPluginsChannelRpc = Rpc.make(WS_METHODS.pluginsChannel, {
   success: Schema.Unknown,
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
   stream: true,
+});
+
+const WsConnectorsSetRpc = Rpc.make(WS_METHODS.connectorsSet, {
+  payload: ConnectorSetInput,
+  error: Schema.Union([ConnectorError, EnvironmentAuthorizationError]),
 });
 
 const WsMcpAppsToolInfoRpc = Rpc.make(WS_METHODS.mcpAppsToolInfo, {
@@ -2822,7 +2822,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsMcpAppsCallToolRpc,
   WsMcpAppsToolInfoRpc,
   WsMcpAppsReadResourceRpc,
-  WsPluginsListRpc,
   WsPluginsCallRpc,
   WsPluginsSubscribeRpc,
   WsPluginsDiskUseRpc,
@@ -2831,6 +2830,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsSetViewPlacementsRpc,
   WsPluginsDeleteRpc,
   WsPluginsChannelRpc,
+  WsConnectorsSetRpc,
   WsMcpAppsUpdateModelContextRpc,
   WsProviderUploadFeedbackRpc,
   WsProviderMcpSignInStartRpc,

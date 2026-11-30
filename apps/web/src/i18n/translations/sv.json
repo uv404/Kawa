@@ -13101,5 +13101,33 @@
   "c83e965cbf2a0693": "Välj ett projekt för att se dess färdigheter.",
   "8b240110d4e5cb76": "Spara ändringarna i {name} i den här miljön?",
   "9fdb15158054a780": "Färdighetsfilens innehåll",
-  "94cfd068303fa31e": "claude code färdighet instruktioner SKILL.md kontext token"
+  "94cfd068303fa31e": "claude code färdighet instruktioner SKILL.md kontext token",
+  "dabdc14ab9a854f1": "Ersätt inloggningsuppgift",
+  "2cf284a7b130b411": "Logga in igen",
+  "73334247c45f071f": "Anslut {name}",
+  "0006c9c440431ec5": "Ogiltig",
+  "df1639c09442cce3": "Utloggad",
+  "077a2496e8283c03": "Ansluten",
+  "266034af3c21d747": "Inte ansluten",
+  "9b8bcb35bdfd2ec4": "Koppla från {name}? Den sparade inloggningsuppgiften raderas.",
+  "c291bdeadbb22b96": "Koppla från",
+  "345c676e8d2b2820": "Anslut för att se den här vyn",
+  "b2be11f51596014c": "Det här pluginet läser data via kopplingar som kräver din inloggning.",
+  "fabd820b9c69f96c": "Behöver {name}",
+  "608910e359cb6793": "Sparas i den här datorns hemlighetsarkiv. Plugin anropar API:t via Tonicode och ser den aldrig.",
+  "81f4dd9973774d67": "Lösenord",
+  "0838429cb8f0c5f1": "Öppna inloggningssidan",
+  "4d2282fa2384bc85": "När du har loggat in kopierar du Cookie-huvudet för begäran från webbläsarens utvecklarverktyg (fliken Nätverk) och klistrar in det här.",
+  "03bc556eaedbec2a": "Cookie",
+  "43897f5bc2c1e321": "Kopplingar",
+  "3ecb65d8aa68bcfb": "API:er som plugin läser med din inloggningsuppgift. Var och en konfigureras en gång för alla plugin.",
+  "84ea0909cc5345b0": [
+    "Anslut ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "5f6a8d0ecf8ff898": "Behöver {name} · Lägg till"
 }

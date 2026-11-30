@@ -66,6 +66,8 @@
         "src/provider/testFixtures/*.mjs",
         // The plugin fixture is built by esbuild at test time, never imported.
         "test/fixtures/plugins/*/**/*.{ts,tsx}",
+        // Started as a stdio MCP server by plugin tests, never imported.
+        "test/fixtures/mcp/*.cjs",
         // graphqlgen reads its config.
         "graphql.config.ts",
       ],

@@ -1,18 +1,33 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { isPluginEnabledForProject, pluginViewPlacements, ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as Connectors from "./Connectors.ts";
 import * as PluginHost from "./PluginHost.ts";
 import * as PluginStorage from "./PluginStorage.ts";
+
+// Echoes what the API received, so a test can see the credential reached it and not the plugin.
+const echoHttpClient = HttpClient.make((request) =>
+  Effect.succeed(
+    HttpClientResponse.fromWeb(
+      request,
+      new Response(JSON.stringify({ url: request.url, sawAuth: request.headers.authorization })),
+    ),
+  ),
+);
 
 const makeLayer = (
   settings: Parameters<typeof ServerSettings.layerTest>[0] = {},
@@ -23,10 +38,16 @@ const makeLayer = (
     // Real worker threads: a hung call has to be stopped by the wall clock.
     PluginHost.make({ callTimeout: Duration.millis(500) }),
   ).pipe(
+    Layer.provideMerge(
+      Connectors.layer.pipe(
+        Layer.provide(ServerSecretStore.layer),
+        Layer.provide(Layer.succeed(HttpClient.HttpClient, echoHttpClient)),
+      ),
+    ),
     Layer.provideMerge(PluginStorage.layer),
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), baseDir)),
     Layer.provideMerge(ServerSettings.layerTest(settings)),
-    Layer.provideMerge(NodeServices.layer),
+    Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
 const layerHost = (baseDir: string | { readonly prefix: string }) => makeLayer({}, baseDir);
 const layerTest = makeLayer();
@@ -183,6 +204,65 @@ describe("PluginHost", () => {
         .pipe(Effect.asVoid, Effect.flip);
       expect(missing).toMatchObject({ reason: "server-failed" });
       expect(missing.message).toContain('no method "nope"');
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live("server code calls a connector it declares, with Tonicode adding the credential", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { connectorsDir } = yield* ServerConfig.ServerConfig;
+      yield* fs.makeDirectory(path.join(connectorsDir, "wiki"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(connectorsDir, "wiki", "connector.json"),
+        JSON.stringify({
+          id: "wiki",
+          name: "Wiki",
+          type: "api",
+          baseUrl: "https://wiki.corp/api",
+          auth: { type: "token", header: "Authorization", prefix: "Bearer " },
+        }),
+      );
+      const server = `export default (api) => ({
+        page: async () => {
+          const response = await api.connectors.fetch("wiki", "pages/1");
+          return { ok: response.ok, body: response.json(), keys: Object.keys(api.connectors) };
+        },
+      });`;
+      yield* writePlugin("reader", {
+        "plugin.json": manifest("reader", { server: "server.ts", connectors: ["wiki"] }),
+        "server.ts": server,
+      });
+      yield* writePlugin("sneaky", {
+        "plugin.json": manifest("sneaky", { server: "server.ts" }),
+        "server.ts": server,
+      });
+      const host = yield* PluginHost.PluginHost;
+
+      const unconnected = yield* host
+        .call({ pluginId: "reader", method: "page" })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(unconnected.message).toContain("wiki: not connected");
+      const statusOf = (plugins: ReadonlyArray<{ id: string; connectors?: unknown }>) =>
+        plugins.find((plugin) => plugin.id === "reader")?.connectors;
+      expect(statusOf(yield* host.list())).toMatchObject([{ id: "wiki", connected: false }]);
+
+      yield* (yield* Connectors.Connectors).connect({
+        connectorId: "wiki",
+        credential: { type: "token", token: "tok-123" },
+      });
+      expect(yield* host.call({ pluginId: "reader", method: "page" })).toEqual({
+        ok: true,
+        body: { url: "https://wiki.corp/api/pages/1", sawAuth: "Bearer tok-123" },
+        keys: ["fetch"],
+      });
+      // The plugin list carries the status, so views leave their Connect state.
+      expect(statusOf(yield* host.list())).toMatchObject([{ id: "wiki", connected: true }]);
+
+      const undeclared = yield* host
+        .call({ pluginId: "sneaky", method: "page" })
+        .pipe(Effect.asVoid, Effect.flip);
+      expect(undeclared.message).toContain('add it to "connectors"');
     }).pipe(Effect.provide(layerTest)),
   );
 

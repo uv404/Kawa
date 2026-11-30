@@ -13094,5 +13094,33 @@
   "c83e965cbf2a0693": "Selecione um projeto para ver suas habilidades.",
   "8b240110d4e5cb76": "Salvar as alterações em {name} neste ambiente?",
   "9fdb15158054a780": "Conteúdo do arquivo da habilidade",
-  "94cfd068303fa31e": "claude code habilidade instruções SKILL.md contexto tokens"
+  "94cfd068303fa31e": "claude code habilidade instruções SKILL.md contexto tokens",
+  "dabdc14ab9a854f1": "Substituir credencial",
+  "2cf284a7b130b411": "Entrar novamente",
+  "73334247c45f071f": "Conectar {name}",
+  "0006c9c440431ec5": "Inválido",
+  "df1639c09442cce3": "Sessão encerrada",
+  "077a2496e8283c03": "Conectado",
+  "266034af3c21d747": "Não conectado",
+  "9b8bcb35bdfd2ec4": "Desconectar {name}? A credencial salva será excluída.",
+  "c291bdeadbb22b96": "Desconectar",
+  "345c676e8d2b2820": "Conecte-se para ver esta visualização",
+  "b2be11f51596014c": "Este plugin lê dados por conectores que exigem seu login.",
+  "fabd820b9c69f96c": "Precisa de {name}",
+  "608910e359cb6793": "Salvo no cofre de segredos desta máquina. Os plugins chamam a API pelo Tonicode e nunca a veem.",
+  "81f4dd9973774d67": "Senha",
+  "0838429cb8f0c5f1": "Abrir a página de login",
+  "4d2282fa2384bc85": "Depois de entrar, copie o cabeçalho de requisição Cookie nas ferramentas de desenvolvedor do navegador (aba Rede) e cole aqui.",
+  "03bc556eaedbec2a": "Cookie",
+  "43897f5bc2c1e321": "Conectores",
+  "3ecb65d8aa68bcfb": "APIs que os plugins leem com sua credencial. Cada uma é configurada uma vez para todos os plugins.",
+  "84ea0909cc5345b0": [
+    "Conectar ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "5f6a8d0ecf8ff898": "Precisa de {name} · Adicionar"
 }

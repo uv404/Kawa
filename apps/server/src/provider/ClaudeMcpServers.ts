@@ -80,6 +80,11 @@ export class ClaudeMcpServers extends Context.Service<
     readonly remove: (
       input: McpServerRemoveInput,
     ) => Effect.Effect<McpServerList, McpServerConfigError>;
+    /** How to start the enabled server with this name, or undefined when it is missing or off. */
+    readonly launch: (
+      name: string,
+      input: McpServerListInput,
+    ) => Effect.Effect<McpClient.McpServerLaunch | undefined, McpServerConfigError>;
   }
 >()("t3/provider/ClaudeMcpServers") {}
 
@@ -669,7 +674,18 @@ const make = Effect.gen(function* () {
     return yield* list({ projectId: input.projectId });
   });
 
-  return ClaudeMcpServers.of({ list, status, refreshTools, upsert, remove, setEnabled });
+  const launch = Effect.fn("ClaudeMcpServers.launch")(function* (
+    name: string,
+    input: McpServerListInput,
+  ) {
+    const collected = yield* collect(input);
+    // A project's own entry wins over a user entry of the same name, as in Claude Code.
+    const found = collected.servers.findLast(({ entry }) => entry.name === name);
+    if (!found || !found.entry.enabled) return undefined;
+    return launchFor(found.entry, found.raw.config, collected.projectRoot, process.env);
+  });
+
+  return ClaudeMcpServers.of({ list, status, refreshTools, upsert, remove, setEnabled, launch });
 });
 
 export const layer = Layer.effect(ClaudeMcpServers, make);

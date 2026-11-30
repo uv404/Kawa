@@ -1,0 +1,8 @@
+{
+  "id": "mcp-demo",
+  "name": "MCP demo",
+  "description": "Calls the echo tool of the `echo` server in the MCP server list.",
+  "version": "1.0.0",
+  "server": "server/index.ts",
+  "mcpServers": ["echo"]
+}
