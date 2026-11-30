@@ -27,6 +27,8 @@ const data = [
   { month: "Mar", open: 15, done: 11 },
 ];
 
+const ranges = { month: "This month", quarter: "This quarter" };
+
 const config = {
   open: { label: "Open", color: "var(--chart-1)" },
   done: { label: "Done", color: "var(--chart-2)" },
@@ -68,13 +70,16 @@ export default function Board() {
 
   return (
     <div className="flex flex-col gap-3 p-3 text-sm">
-      <Select value={range} onValueChange={(value) => setRange(String(value))}>
+      <Select items={ranges} value={range} onValueChange={(value) => setRange(String(value))}>
         <SelectTrigger size="sm" aria-label="Range">
           <SelectValue />
         </SelectTrigger>
         <SelectPopup>
-          <SelectItem value="month">This month</SelectItem>
-          <SelectItem value="quarter">This quarter</SelectItem>
+          {Object.entries(ranges).map(([value, label]) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
         </SelectPopup>
       </Select>
       <DndContext collisionDetection={closestCenter} onDragEnd={onDragEnd}>
