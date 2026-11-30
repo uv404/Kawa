@@ -11,7 +11,7 @@
       "title": "Hello",
       "icon": "hand",
       "entry": "views/Greeting.tsx",
-      "placements": ["side-panel"]
+      "placements": ["side-panel", "chat"]
     }
   ]
 }

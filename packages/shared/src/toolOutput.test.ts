@@ -5,6 +5,7 @@ import {
   compactT3McpToolOutput,
   MAX_TOOL_OUTPUT_IMAGES,
   mcpToolResultOutput,
+  pluginViewFromToolItem,
   SEND_TO_USER_MAX_LENGTH,
   sentMessageFromToolItem,
   toolOutputImages,
@@ -164,6 +165,30 @@ describe("compactDynamicToolOutput", () => {
     expect(compactDynamicToolOutput({ threadId: "known", body: "x".repeat(1_000_000) })).toEqual({
       threadId: "known",
     });
+  });
+});
+
+describe("pluginViewFromToolItem", () => {
+  const output = (pluginView: unknown) => ({ structuredContent: { pluginView, message: "Shown" } });
+
+  it("reads only plugin_show results that succeeded and fit the input limit", () => {
+    const view = { pluginId: "quota", viewId: "meter", input: { team: "core" } };
+    expect(pluginViewFromToolItem({ toolName: "plugin_show", output: output(view) })).toEqual(view);
+    expect(
+      pluginViewFromToolItem({ toolName: "html_render", output: output(view) }),
+    ).toBeUndefined();
+    expect(
+      pluginViewFromToolItem({
+        toolName: "plugin_show",
+        output: { ...output(view), isError: true },
+      }),
+    ).toBeUndefined();
+    expect(
+      pluginViewFromToolItem({
+        toolName: "plugin_show",
+        output: output({ ...view, input: "x".repeat(5_000) }),
+      }),
+    ).toBeUndefined();
   });
 });
 

@@ -2115,6 +2115,16 @@ function renderFeedEntry(
     );
   }
 
+  if (entry.type === "plugin-view") {
+    return (
+      <View className="mb-1 rounded-xl border border-border px-3 py-2.5">
+        <Text className="text-sm text-foreground-muted">
+          <T>This plugin view shows only in the desktop and web apps.</T>
+        </Text>
+      </View>
+    );
+  }
+
   if (entry.type === "sent-message") {
     return (
       <View className="mb-1 px-1">
