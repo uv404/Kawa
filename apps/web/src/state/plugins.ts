@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createPluginEnvironmentAtoms } from "@t3tools/client-runtime/state/plugins";
-import type { EnvironmentId, KeybindingCommand, PluginInfo } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type KeybindingCommand,
+  parseDraftPluginKey,
+  type PluginInfo,
+} from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -20,6 +25,16 @@ export const usePluginSnapshot = (environmentId: EnvironmentId | null) =>
     ),
     () => null,
   );
+
+/** A draft that has since been kept lives on under its own id; anything else is unchanged. */
+export function keptPluginId(plugins: ReadonlyArray<PluginInfo>, pluginId: string) {
+  const draft = parseDraftPluginKey(pluginId);
+  return draft !== undefined &&
+    !plugins.some((plugin) => plugin.id === pluginId) &&
+    plugins.some((plugin) => plugin.id === draft.pluginId)
+    ? draft.pluginId
+    : pluginId;
+}
 
 /** The environment's plugins with their status, live; empty until the first answer. */
 export const usePlugins = (environmentId: EnvironmentId): ReadonlyArray<PluginInfo> =>

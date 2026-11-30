@@ -1,10 +1,5 @@
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
-import {
-  MessageId,
-  parseDraftPluginKey,
-  type ScopedThreadRef,
-  type TurnItemId,
-} from "@t3tools/contracts";
+import { MessageId, type ScopedThreadRef, type TurnItemId } from "@t3tools/contracts";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basename-lookup";
 import { T, useGT, useMessages } from "gt-react";
@@ -21,7 +16,7 @@ import { McpAppFrame } from "./McpAppFrame";
 import { PluginPinMenu } from "../plugins/PluginPinMenu";
 import { PluginViewPanel } from "../plugins/PluginViewPanel";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import { usePlugins } from "../../state/plugins";
+import { keptPluginId, usePlugins } from "../../state/plugins";
 import {
   readResponseSubagents,
   useAssistantMessageText,
@@ -423,15 +418,7 @@ export function PluginViewTimelineRow({
 }) {
   const ctx = use(TimelineRowCtx);
   const thread = useThreadShell(ctx.threadRef);
-  const plugins = usePlugins(ctx.activeThreadEnvironmentId);
-  // A draft shown here and kept since lives on under its own id.
-  const draft = parseDraftPluginKey(row.pluginView.pluginId);
-  const pluginId =
-    draft !== undefined &&
-    !plugins.some((plugin) => plugin.id === row.pluginView.pluginId) &&
-    plugins.some((plugin) => plugin.id === draft.pluginId)
-      ? draft.pluginId
-      : row.pluginView.pluginId;
+  const pluginId = keptPluginId(usePlugins(ctx.activeThreadEnvironmentId), row.pluginView.pluginId);
   return (
     <div className="min-w-0 px-1">
       <div className="flex justify-end">

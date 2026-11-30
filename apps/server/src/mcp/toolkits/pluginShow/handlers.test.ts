@@ -142,41 +142,43 @@ it.effect("refuses what it cannot show, saying how to fix it", () =>
   }).pipe(Effect.provide(layer)),
 );
 
-it.effect("lists the plugins this thread can use, with the ids and placements plugin_show takes", () =>
-  Effect.gen(function* () {
-    const result = yield* call({}, "plugin_list");
-    expect(result.structuredContent).toEqual({
-      plugins: [
-        {
-          pluginId: "quota",
-          name: "Quota",
-          description: "",
-          status: "on",
-          views: [
-            { viewId: "meter", title: "Meter", placements: ["chat"] },
-            { viewId: "panel", title: "Panel", placements: ["side-panel"] },
-          ],
-          agentTools: [],
-        },
-        {
-          pluginId: "off",
-          name: "Off",
-          description: "",
-          status: "turned off",
-          views: [{ viewId: "meter", title: "Meter", placements: ["chat"] }],
-          agentTools: [],
-        },
-        {
-          pluginId: "moved",
-          name: "Moved",
-          description: "",
-          status: "on",
-          views: [{ viewId: "meter", title: "Meter", placements: ["side-panel"] }],
-          agentTools: [],
-        },
-      ],
-    });
-    const one = yield* call({ pluginId: "moved" }, "plugin_list");
-    expect(one.structuredContent).toMatchObject({ plugins: [{ pluginId: "moved" }] });
-  }).pipe(Effect.provide(layer)),
+it.effect(
+  "lists the plugins this thread can use, with the ids and placements plugin_show takes",
+  () =>
+    Effect.gen(function* () {
+      const result = yield* call({}, "plugin_list");
+      expect(result.structuredContent).toEqual({
+        plugins: [
+          {
+            pluginId: "quota",
+            name: "Quota",
+            description: "",
+            status: "on",
+            views: [
+              { viewId: "meter", title: "Meter", placements: ["chat"] },
+              { viewId: "panel", title: "Panel", placements: ["side-panel"] },
+            ],
+            agentTools: [],
+          },
+          {
+            pluginId: "off",
+            name: "Off",
+            description: "",
+            status: "turned off",
+            views: [{ viewId: "meter", title: "Meter", placements: ["chat"] }],
+            agentTools: [],
+          },
+          {
+            pluginId: "moved",
+            name: "Moved",
+            description: "",
+            status: "on",
+            views: [{ viewId: "meter", title: "Meter", placements: ["side-panel"] }],
+            agentTools: [],
+          },
+        ],
+      });
+      const one = yield* call({ pluginId: "moved" }, "plugin_list");
+      expect(one.structuredContent).toMatchObject({ plugins: [{ pluginId: "moved" }] });
+    }).pipe(Effect.provide(layer)),
 );

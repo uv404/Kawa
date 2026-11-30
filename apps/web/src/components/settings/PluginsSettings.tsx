@@ -16,6 +16,7 @@ import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
+import { DraftPluginActions } from "../plugins/DraftPluginActions";
 import { formatBytes } from "../../lib/formatBytes";
 import { useProjects, useThreadShell } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -128,15 +129,7 @@ function PluginsSection({
           )}
         >
           {drafts.map((draft) => (
-            <DraftRow
-              key={draft.id}
-              environmentId={environmentId}
-              draft={draft}
-              replaces={(() => {
-                const kept = plugins?.find((plugin) => plugin.id === draftId(draft));
-                return kept && (kept.manifest?.name ?? kept.id);
-              })()}
-            />
+            <DraftRow key={draft.id} environmentId={environmentId} draft={draft} />
           ))}
         </SettingsSection>
       ) : null}
@@ -149,48 +142,14 @@ const draftId = (draft: PluginInfo) => parseDraftPluginKey(draft.id)?.pluginId ?
 function DraftRow({
   environmentId,
   draft,
-  replaces,
 }: {
   readonly environmentId: EnvironmentId;
   readonly draft: PluginInfo;
-  /** The name of the kept plugin with the same id, which keeping the draft replaces. */
-  readonly replaces: string | undefined;
 }) {
   const gt = useGT();
   const name = draft.manifest?.name ?? draftId(draft);
   const threadId = draft.draftThreadId!;
   const thread = useThreadShell(scopeThreadRef(environmentId, threadId));
-  const canManage = useAtomValue(pluginEnvironment.keepDraft.permissionAtom(environmentId));
-  const keep = useAtomCommand(pluginEnvironment.keepDraft, { label: "keep draft plugin" });
-  const discard = useAtomCommand(pluginEnvironment.discardDraft, {
-    label: "discard draft plugin",
-  });
-  const [busy, setBusy] = useState(false);
-  const confirm = async (message: string, destructive: boolean) =>
-    (await requestConfirmDialog(message, destructive ? { variant: "destructive" } : {})) ??
-    window.confirm(message);
-  const keepDraft = async () => {
-    if (
-      replaces !== undefined &&
-      !(await confirm(
-        gt("Replace the kept {name} with this draft? Its data stays.", { name: replaces }),
-        true,
-      ))
-    ) {
-      return;
-    }
-    setBusy(true);
-    await keep({ environmentId, input: { pluginId: draft.id, overwrite: replaces !== undefined } });
-    setBusy(false);
-  };
-  const discardDraft = async () => {
-    if (!(await confirm(gt("Discard the draft {name}? Its files are deleted.", { name }), true))) {
-      return;
-    }
-    setBusy(true);
-    await discard({ environmentId, input: { pluginId: draft.id } });
-    setBusy(false);
-  };
   return (
     <SettingsRow
       data-plugin-id={draft.id}
@@ -210,18 +169,7 @@ function DraftRow({
           </Link>
         )
       }
-      control={
-        canManage ? (
-          <span className="flex items-center gap-2">
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => void discardDraft()}>
-              {gt("Discard", { $context: "draft plugin" })}
-            </Button>
-            <Button size="xs" variant="outline" disabled={busy} onClick={() => void keepDraft()}>
-              {gt("Keep", { $context: "draft plugin" })}
-            </Button>
-          </span>
-        ) : undefined
-      }
+      control={<DraftPluginActions environmentId={environmentId} draft={draft} />}
     />
   );
 }

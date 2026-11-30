@@ -6,7 +6,7 @@ import { PuzzleIcon } from "lucide-react";
 import { Suspense, use, useState } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { pluginEnvironment, usePlugins } from "~/state/plugins";
+import { keptPluginId, pluginEnvironment, usePlugins } from "~/state/plugins";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
@@ -14,6 +14,7 @@ import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Spinner } from "../ui/spinner";
 import { ConnectorsNeeded, missingConnectors, useMissingMcpServers } from "./ConnectorConnect";
+import { DraftPluginActions } from "./DraftPluginActions";
 import { PluginViewContext } from "./pluginViewHooks";
 import {
   fetchPluginFile,
@@ -103,9 +104,13 @@ export function PluginViewPanel(props: {
   shown: boolean;
   input?: unknown;
 }) {
+  const gt = useGT();
   const [attempt, setAttempt] = useState(0);
+  const plugins = usePlugins(props.environmentId);
+  // A tab or chat row opened on a draft follows it once the draft is kept.
+  const pluginId = keptPluginId(plugins, props.pluginId);
   // A saved edit changes the revision, which loads the rebuilt view in place.
-  const plugin = usePlugins(props.environmentId).find((entry) => entry.id === props.pluginId);
+  const plugin = plugins.find((entry) => entry.id === pluginId);
   const revision = plugin?.revision ?? "";
   const callCommand = useAtomCommand(pluginEnvironment.call, { reportFailure: false });
   // Stable: views pass it to effect dependencies.
@@ -113,7 +118,7 @@ export function PluginViewPanel(props: {
     const result = await callCommand({
       environmentId: props.environmentId,
       input: {
-        pluginId: props.pluginId,
+        pluginId,
         method,
         input,
         ...(props.projectId === undefined ? {} : { projectId: props.projectId }),
@@ -127,7 +132,7 @@ export function PluginViewPanel(props: {
   });
   const unconnected = missingConnectors(plugin?.connectors);
   const missingMcpServers = useMissingMcpServers(props.environmentId, plugin?.manifest?.mcpServers);
-  const fetchFile = useStableCallback((url: string) => fetchPluginFile(props.pluginId, url));
+  const fetchFile = useStableCallback((url: string) => fetchPluginFile(pluginId, url));
   if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) {
     return <PluginTurnedOff forProject={!plugin.disabled} />;
   }
@@ -141,14 +146,21 @@ export function PluginViewPanel(props: {
     );
   }
   return (
-    <div
-      data-tonicode-plugin={props.pluginId}
-      className="flex min-h-0 flex-1 flex-col overflow-auto"
-    >
+    <div data-tonicode-plugin={pluginId} className="flex min-h-0 flex-1 flex-col overflow-auto">
+      {plugin?.draftThreadId !== undefined ? (
+        <div className="sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b bg-card px-3 py-1 text-muted-foreground text-xs">
+          <span className="min-w-0 truncate">
+            {gt("Draft · shows only in this thread", { $context: "draft plugin" })}
+          </span>
+          <span className="ms-auto">
+            <DraftPluginActions environmentId={props.environmentId} draft={plugin} />
+          </span>
+        </div>
+      ) : null}
       <PluginViewContext
         value={{
           environmentId: props.environmentId,
-          pluginId: props.pluginId,
+          pluginId,
           shown: props.shown,
         }}
       >
@@ -160,7 +172,7 @@ export function PluginViewPanel(props: {
           }
         >
           <LoadedPluginView
-            pluginId={props.pluginId}
+            pluginId={pluginId}
             viewId={props.viewId}
             projectId={props.projectId}
             version={`${revision}#${attempt}`}
