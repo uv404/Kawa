@@ -607,6 +607,10 @@
       "types": "./src/state/plugins.ts",
       "default": "./src/state/plugins.ts"
     },
+    "./state/connectors": {
+      "types": "./src/state/connectors.ts",
+      "default": "./src/state/connectors.ts"
+    },
     "./source-control-clients": {
       "types": "./src/sourceControlClients.ts",
       "default": "./src/sourceControlClients.ts"

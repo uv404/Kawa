@@ -16,6 +16,13 @@ import { useProjects } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { pluginEnvironment } from "../../state/plugins";
+import { useConnectors } from "../../state/connectors";
+import {
+  ConnectorConnectButton,
+  ConnectorDisconnectButton,
+  ConnectorStatusBadge,
+  missingConnectors,
+} from "../plugins/ConnectorConnect";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
@@ -44,7 +51,10 @@ export function PluginsSettingsPanel() {
           <SettingsRow title={gt("Connect an environment to see its plugins.")} />
         </SettingsSection>
       ) : (
-        <PluginsSection key={environmentId} environmentId={environmentId} projectId={projectId} />
+        <>
+          <PluginsSection key={environmentId} environmentId={environmentId} projectId={projectId} />
+          <ConnectorsSection key={`${environmentId}-connectors`} environmentId={environmentId} />
+        </>
       )}
     </SettingsPageContainer>
   );
@@ -100,6 +110,58 @@ function PluginsSection({
   );
 }
 
+function ConnectorsSection({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const connectors = useConnectors(environmentId);
+  if (connectors === null || connectors.length === 0) return null;
+  return (
+    <SettingsSection
+      title={gt("Connectors")}
+      description={gt(
+        "APIs plugins read with your credential. Each is set up once for every plugin.",
+      )}
+    >
+      {connectors.map((connector) => (
+        <SettingsRow
+          key={connector.id}
+          data-connector-id={connector.id}
+          title={connector.definition?.name ?? connector.id}
+          description={
+            connector.error !== undefined ? (
+              <span className="whitespace-pre-wrap break-words font-mono text-destructive-foreground">
+                {connector.error}
+              </span>
+            ) : (
+              connector.definition?.baseUrl
+            )
+          }
+          control={
+            <span className="flex items-center gap-3">
+              <ConnectorStatusBadge connector={connector} />
+              {connector.connected ? (
+                <>
+                  {connector.expired ? (
+                    <ConnectorConnectButton environmentId={environmentId} connector={connector} />
+                  ) : (
+                    <ConnectorConnectButton
+                      environmentId={environmentId}
+                      connector={connector}
+                      replace
+                    />
+                  )}
+                  <ConnectorDisconnectButton environmentId={environmentId} connector={connector} />
+                </>
+              ) : (
+                <ConnectorConnectButton environmentId={environmentId} connector={connector} />
+              )}
+            </span>
+          }
+        />
+      ))}
+    </SettingsSection>
+  );
+}
+
 function PluginRow({
   environmentId,
   plugin,
@@ -120,6 +182,7 @@ function PluginRow({
   const gt = useGT();
   const failed = plugin.error !== undefined;
   const name = plugin.manifest?.name ?? plugin.id;
+  const unconnected = missingConnectors(plugin.connectors);
   const canManage = useAtomValue(pluginEnvironment.setEnabled.permissionAtom(environmentId));
   const canManageProjects = useAtomValue(
     pluginEnvironment.setProjectEnabled.permissionAtom(environmentId),
@@ -179,6 +242,21 @@ function PluginRow({
         }
         control={
           <span className="flex items-center gap-3">
+            {plugin.disabled
+              ? null
+              : unconnected.map((connector) =>
+                  connector.definition ? (
+                    <ConnectorConnectButton
+                      key={connector.id}
+                      environmentId={environmentId}
+                      connector={connector}
+                    />
+                  ) : (
+                    <Badge key={connector.id} size="sm" variant="error">
+                      {gt("Needs {name}", { name: connector.id })}
+                    </Badge>
+                  ),
+                )}
             {size === null ? null : (
               <Tooltip>
                 <TooltipTrigger

@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ConnectorInfo } from "./connector.ts";
 
 export const PLUGIN_MANIFEST_FILE_NAME = "plugin.json";
 
@@ -44,6 +45,8 @@ export const PluginManifest = Schema.Struct({
   /** Path of the server entry, relative to the plugin folder. Default-exports `(api) => methods`. */
   server: Schema.optionalKey(TrimmedNonEmptyString),
   views: Schema.optionalKey(Schema.Array(PluginView)),
+  /** Connector ids from `connectors/` this plugin's server code calls. */
+  connectors: Schema.optionalKey(Schema.Array(KebabCaseId)),
 });
 export type PluginManifest = typeof PluginManifest.Type;
 
@@ -69,6 +72,8 @@ export const PluginInfo = Schema.Struct({
   /** Turned off in the Plugins tab: listed, but none of its views or server code run. */
   disabled: Schema.optional(Schema.Boolean),
   disabledIn: Schema.optionalKey(Schema.Array(ProjectId)),
+  /** Status of each connector the manifest names, so views and Settings show Connect. */
+  connectors: Schema.optionalKey(Schema.Array(ConnectorInfo)),
 });
 export type PluginInfo = typeof PluginInfo.Type;
 

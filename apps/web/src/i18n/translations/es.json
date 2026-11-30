@@ -13078,5 +13078,32 @@
   "c83e965cbf2a0693": "Selecciona un proyecto para ver sus habilidades.",
   "8b240110d4e5cb76": "¿Guardar los cambios de {name} en este entorno?",
   "9fdb15158054a780": "Contenido del archivo de la habilidad",
-  "94cfd068303fa31e": "claude code habilidad instrucciones SKILL.md contexto tokens"
+  "94cfd068303fa31e": "claude code habilidad instrucciones SKILL.md contexto tokens",
+  "dabdc14ab9a854f1": "Reemplazar credencial",
+  "2cf284a7b130b411": "Iniciar sesión de nuevo",
+  "73334247c45f071f": "Conectar {name}",
+  "0006c9c440431ec5": "No válido",
+  "df1639c09442cce3": "Sesión cerrada",
+  "077a2496e8283c03": "Conectado",
+  "266034af3c21d747": "No conectado",
+  "9b8bcb35bdfd2ec4": "¿Desconectar {name}? Se eliminará su credencial guardada.",
+  "c291bdeadbb22b96": "Desconectar",
+  "345c676e8d2b2820": "Conéctate para ver esta vista",
+  "b2be11f51596014c": "Este plugin lee datos mediante conectores que requieren tu inicio de sesión.",
+  "fabd820b9c69f96c": "Necesita {name}",
+  "608910e359cb6793": "Se guarda en el almacén de secretos de este equipo. Los plugins llaman a la API a través de Tonicode y nunca la ven.",
+  "81f4dd9973774d67": "Contraseña",
+  "0838429cb8f0c5f1": "Abrir la página de inicio de sesión",
+  "4d2282fa2384bc85": "Después de iniciar sesión, copia el encabezado Cookie de la solicitud desde las herramientas para desarrolladores del navegador (pestaña Red) y pégalo aquí.",
+  "03bc556eaedbec2a": "Cookie",
+  "43897f5bc2c1e321": "Conectores",
+  "3ecb65d8aa68bcfb": "API que los plugins leen con tu credencial. Cada una se configura una vez para todos los plugins.",
+  "84ea0909cc5345b0": [
+    "Conectar ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ]
 }

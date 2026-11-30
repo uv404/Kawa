@@ -13083,5 +13083,32 @@
   "c83e965cbf2a0693": "Wähle ein Projekt aus, um seine Skills anzuzeigen.",
   "8b240110d4e5cb76": "Änderungen an {name} in dieser Umgebung speichern?",
   "9fdb15158054a780": "Inhalt der Skill-Datei",
-  "94cfd068303fa31e": "claude code skill anweisungen SKILL.md kontext token"
+  "94cfd068303fa31e": "claude code skill anweisungen SKILL.md kontext token",
+  "dabdc14ab9a854f1": "Zugangsdaten ersetzen",
+  "2cf284a7b130b411": "Erneut anmelden",
+  "73334247c45f071f": "{name} verbinden",
+  "0006c9c440431ec5": "Ungültig",
+  "df1639c09442cce3": "Abgemeldet",
+  "077a2496e8283c03": "Verbunden",
+  "266034af3c21d747": "Nicht verbunden",
+  "9b8bcb35bdfd2ec4": "{name} trennen? Die gespeicherten Zugangsdaten werden gelöscht.",
+  "c291bdeadbb22b96": "Trennen",
+  "345c676e8d2b2820": "Verbinde dich, um diese Ansicht zu sehen",
+  "b2be11f51596014c": "Dieses Plugin liest Daten über Connectors, für die du dich anmelden musst.",
+  "fabd820b9c69f96c": "Benötigt {name}",
+  "608910e359cb6793": "Im Geheimnisspeicher dieses Computers gespeichert. Plugins rufen die API über Tonicode auf und sehen sie nie.",
+  "81f4dd9973774d67": "Passwort",
+  "0838429cb8f0c5f1": "Anmeldeseite öffnen",
+  "4d2282fa2384bc85": "Kopiere nach der Anmeldung den Cookie-Request-Header aus den Entwicklertools deines Browsers (Tab „Netzwerk“) und füge ihn hier ein.",
+  "03bc556eaedbec2a": "Cookie",
+  "43897f5bc2c1e321": "Connectors",
+  "3ecb65d8aa68bcfb": "APIs, die Plugins mit deinen Zugangsdaten lesen. Jede wird einmal für alle Plugins eingerichtet.",
+  "84ea0909cc5345b0": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " verbinden"
+  ]
 }

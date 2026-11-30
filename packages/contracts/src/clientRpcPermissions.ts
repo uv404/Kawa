@@ -120,6 +120,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.pluginsSetEnabled]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsSetProjectEnabled]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsDelete]: AuthTerminalOperateScope,
+  // A credential lets plugin code act as the user on that API.
+  [WS_METHODS.connectorsSet]: AuthTerminalOperateScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 

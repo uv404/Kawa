@@ -45,3 +45,9 @@ Key-value storage is in `plugin-storage.sqlite`, not `statev2.sqlite`. Upstream 
 Server code publishes with `api.publish(channel, value)`; a view reads it with `useChannel` from the shared `tonicode` module, or polls with `useRefresh` (30 s floor). Both run only while the view is shown and the window is visible, and the channel subscription drops at once on unmount (`idleTtlMs: 0`), so hidden views cost no wire traffic. The host keeps only each channel's last value and sends it at most four times a second per viewer; a burst collapses into one send. Hooks come from a module rather than view props because React's rules reject hooks passed as values.
 
 `PubSub.publishUnsafe` ignores the sliding strategy and drops the new item when full, so channels publish a void signal and viewers read the last value when they send.
+
+## Connector credentials never reach plugin code
+
+`api.connectors.fetch(id, path, init)` is answered on the main side: the worker sends the request, the host adds the credential from the secret store (`connector-<id>`) and returns status, headers and body. The path is resolved under the connector's `baseUrl` and refused if it leaves that origin or base path, since any other URL would receive the user's credential. `Set-Cookie` and `WWW-Authenticate` are dropped from responses, and a plugin header with the auth header's name is replaced. A plugin may only call connectors it names in `"connectors"`. Each plugin's connector status rides on its entry in the plugin list rather than a stream of its own, so the Connect state in views and Settings follows connect and disconnect at once.
+
+`browser` auth takes a Cookie header the user pastes after signing in at `loginUrl`; a 401 or 403 marks it signed out until they paste a fresh one. Capturing the cookie from the preview browser was left for later.

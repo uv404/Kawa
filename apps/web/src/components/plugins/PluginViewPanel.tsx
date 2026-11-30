@@ -13,6 +13,7 @@ import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Spinner } from "../ui/spinner";
+import { ConnectorsNeeded, missingConnectors } from "./ConnectorConnect";
 import { PluginViewContext } from "./pluginViewHooks";
 import { pluginViewLoad, type PluginCall } from "./pluginViews";
 
@@ -116,8 +117,12 @@ export function PluginViewPanel(props: {
     }
     return result.value;
   });
+  const unconnected = missingConnectors(plugin?.connectors);
   if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) {
     return <PluginTurnedOff forProject={!plugin.disabled} />;
+  }
+  if (unconnected.length > 0) {
+    return <ConnectorsNeeded environmentId={props.environmentId} missing={unconnected} />;
   }
   return (
     <div
