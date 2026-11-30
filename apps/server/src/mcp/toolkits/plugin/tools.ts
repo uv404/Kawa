@@ -25,11 +25,11 @@ const PluginId = Schema.String.annotate({
 const PluginDraftTool = Tool.make("plugin_draft", {
   ...shared,
   description:
-    "Start or reopen this thread's draft of a Tonicode plugin. Returns the folder to write it in (a copy of the kept plugin with this id, if any) and the pluginId to pass to the other plugin tools. A draft shows only in this thread until the user keeps it.",
+    "Start or reopen this thread's draft of a Tonicode plugin. Returns the folder to write it in (a copy of the kept plugin with this id, if any), the pluginId to pass to the other plugin tools, and the guide to building it. A draft shows only in this thread until the user keeps it.",
   parameters: Schema.Struct({
     pluginId: Schema.String.annotate({ description: 'Kebab-case id, such as "team-board".' }),
   }),
-  success: Schema.Struct({ pluginId: Schema.String, folder: Schema.String }),
+  success: Schema.Struct({ pluginId: Schema.String, folder: Schema.String, guide: Schema.String }),
 })
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);

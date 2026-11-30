@@ -1,4 +1,5 @@
 import { OrchestratorMcpFailure, type PluginError } from "@t3tools/contracts";
+import { PLUGIN_AUTHORING_GUIDE } from "@t3tools/shared/pluginAuthoring";
 import * as Effect from "effect/Effect";
 
 import * as PluginCheck from "../../../plugins/pluginCheck.ts";
@@ -20,7 +21,10 @@ export const layer = McpToolAccess.toLayer(PluginToolkit, {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const { thread } = yield* McpInvocationContext.requireThreadScope(scope, "plugin_draft");
       const host = yield* PluginHost.PluginHost;
-      return yield* host.createDraft(thread.threadId, pluginId).pipe(Effect.mapError(failure));
+      const draft = yield* host
+        .createDraft(thread.threadId, pluginId)
+        .pipe(Effect.mapError(failure));
+      return { ...draft, guide: PLUGIN_AUTHORING_GUIDE };
     }),
   ),
   plugin_check: McpToolAccess.reads(({ pluginId }) =>

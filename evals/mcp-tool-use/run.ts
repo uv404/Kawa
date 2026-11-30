@@ -49,6 +49,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
+import { PLUGIN_AUTHORING_GUIDE } from "@t3tools/shared/pluginAuthoring";
 import { THEME_GUIDE } from "@t3tools/shared/themeCss";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
@@ -1832,6 +1833,7 @@ const withProductFields = (name: string, value: unknown, child: boolean): unknow
   if (!isRecord(value)) return value;
   // The guide is the checkout's text, so a case's mock cannot go stale.
   if (name === "t3_theme_read") return { ...value, guide: THEME_GUIDE };
+  if (name === "plugin_draft") return { ...value, guide: PLUGIN_AUTHORING_GUIDE };
   const linked = (thread: unknown, idKey = "threadId") => {
     if (!isRecord(thread) || thread.link !== undefined) return thread;
     const id = thread[idKey] ?? thread.id;

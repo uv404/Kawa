@@ -77,3 +77,7 @@ Each `agentTools` entry becomes the MCP tool `<pluginId>__<name>` without starti
 ## MCP connectors are names in the shared MCP server list
 
 A plugin lists servers in `"mcpServers"` by their name in Claude Code's config, the same list the Settings MCP servers page edits, and calls them with `api.mcp.tools(server)` and `api.mcp.call(server, tool, args)`. The launch (with its env and header secrets) is resolved and run on the main side, so the plugin never sees it. A server missing from the list shows **Needs <name> · Add it** in the view and Settings, which opens the MCP servers page; a server that fails to connect fails that call with text, and the view decides how to show it.
+
+## The authoring guide comes with `plugin_draft`
+
+How to build a plugin is text in `packages/shared/src/pluginAuthoring.ts`, returned by `plugin_draft` rather than installed as a skill. Skills belong to each provider (Claude Code owns its own), while the tool result reaches every provider and costs context only in a thread that starts a draft. The always-loaded agent instructions carry one line: one-off pictures use `html_render`; live or kept UI is a draft plugin.

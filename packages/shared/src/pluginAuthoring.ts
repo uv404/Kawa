@@ -1,0 +1,46 @@
+/**
+ * How to build a Tonicode plugin, returned by `plugin_draft` so an agent reads it only when it
+ * starts one. Model-facing text: change it with the plugin evals in `evals/mcp-tool-use`.
+ */
+export const PLUGIN_AUTHORING_GUIDE = `# Building a Tonicode plugin
+
+A draft shows only in this thread until the user keeps it. Pass the returned pluginId to every plugin tool.
+
+## Steps
+
+1. Write plugin.json and the files it names in the returned folder (reference below).
+2. Run plugin_check. Done when it reports "No errors or warnings."
+3. Run plugin_call on each server method a view or agent tool uses, including every connector call. Done when each returns real data.
+4. Run plugin_preview for each placement the view allows, with no input, at its real size (side-panel 400×700, chat 720×480, page 1100×800, home-widget 360×200, status-item 240×32). Done when every report shows "None." under View errors, Console errors and warnings, Failed data calls and Layout warnings.
+5. Show a chat view with plugin_show, and tell the user the draft stays in this thread until they keep it (Pin, or Settings > Plugins > Keep).
+
+Fix and repeat a step until it is done; read reports as text, never the screenshot.
+
+## plugin.json
+
+{ "id": "<folder name>", "name": "...", "description": "...", "version": "1.0.0",
+  "server": "server/index.ts",
+  "views": [{ "id": "board", "title": "Board", "icon": "<lucide name>", "entry": "views/Board.tsx", "placements": ["chat", "side-panel"] }],
+  "agentTools": [{ "name": "add_card", "description": "One line.", "input": { "type": "object", "properties": {}, "required": [] } }],
+  "commandPaletteActions": [{ "id": "refresh", "title": "Refresh board" }],
+  "connectors": ["<connector id>"], "mcpServers": ["<server name>"] }
+
+Only "id", "name", "description" and "version" are required. Agent tools and palette actions call the server method of the same name.
+
+## Server code
+
+\`export default (api) => ({ method: async (input, { progress }) => result })\`, run in a worker thread.
+- api.storage.plugin / .project(id) / .thread(id): get, set, delete, keys, readFile, writeFile, listFiles, fileUrl. Large data goes in storage files; return a fileUrl, not the data.
+- api.publish(channel, value) pushes to views that use useChannel(channel).
+- api.connectors.fetch(id, path, init) calls a connector's API; the host adds the credential. api.mcp.tools(server) and api.mcp.call(server, tool, args) call MCP servers. api.tonicode.projects(), threads(), issues(), pullRequests() read the app's data.
+- api.spawn(...) starts processes that are stopped with the plugin; use it for every child process.
+- Agent tools get progress(text) and stop after 3 minutes; longer work belongs in a workflow.
+- Prefer, in order: the shared runtime and api, Node built-ins, then an npm package (with package-lock.json, pure JavaScript, small node_modules).
+
+## Views
+
+A view default-exports a React component with props { call, fetchFile, input }. call(method, input) runs a server method. input is undefined outside chat, so render well with none, and show a loading state while data loads.
+- Import shared modules instead of bundling them: react, tonicode (useChannel, useRefresh), tonicode/ui (Button, Badge, Table, Select, Dialog, ChartContainer and the app's other components, cn), lucide-react, recharts, @dnd-kit/*.
+- Style with the app's Tailwind classes and var(--…) tokens so light and dark both work.
+- Charts: Recharts 3 inside ChartContainer with a height class (h-40), config colours var(--chart-1) … var(--chart-5), series as fill="var(--color-<key>)".
+`;
