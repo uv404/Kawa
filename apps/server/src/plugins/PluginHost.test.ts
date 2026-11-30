@@ -153,6 +153,24 @@ describe("PluginHost", () => {
       const live = yield* host.buildView("live-demo", "live");
       expect(live).toContain('globalThis.__tonicodePluginRuntime["tonicode"]');
 
+      yield* fs.copy(
+        path.join(import.meta.dirname, "../../test/fixtures/plugins/kitchen-sink"),
+        path.join(pluginsDir, "kitchen-sink"),
+      );
+      const board = yield* host.buildView("kitchen-sink", "board");
+      for (const shared of [
+        "tonicode/ui",
+        "recharts",
+        "@dnd-kit/core",
+        "@dnd-kit/sortable",
+        "@dnd-kit/utilities",
+        "lucide-react",
+      ]) {
+        expect(board).toContain(`globalThis.__tonicodePluginRuntime[${JSON.stringify(shared)}]`);
+      }
+      // Shared, not bundled: the view carries none of the libraries' own code.
+      expect(board).not.toContain("recharts-surface");
+
       const result = yield* host.call({
         pluginId: "hello",
         method: "greet",

@@ -90,8 +90,10 @@ const detailOf = (cause: unknown) => {
 };
 
 // Modules a view shares with the host instead of bundling its own copy.
-// `tonicode` holds the view hooks (`useChannel`, `useRefresh`).
-const SHARED_RUNTIME_MODULES = /^(?:react|react\/jsx-runtime|react-dom|tonicode)$/;
+// `tonicode` holds the view hooks (`useChannel`, `useRefresh`); `tonicode/ui` the app's components
+// and chart wrapper. The client loads the heavy ones only when a view imports them.
+const SHARED_RUNTIME_MODULES =
+  /^(?:react|react\/jsx-runtime|react-dom|tonicode|tonicode\/ui|lucide-react|recharts|@dnd-kit\/(?:core|sortable|utilities|modifiers))$/;
 const SHARED_RUNTIME_NAMESPACE = "tonicode-runtime";
 const sharedRuntimeModules: Esbuild.Plugin = {
   name: "tonicode-shared-runtime",

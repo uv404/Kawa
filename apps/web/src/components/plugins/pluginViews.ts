@@ -25,19 +25,43 @@ export type PluginViewLoad =
   | { readonly ok: false; readonly error: string };
 
 declare global {
-  var __tonicodePluginRuntime: Readonly<Record<string, unknown>> | undefined;
+  var __tonicodePluginRuntime: Record<string, unknown> | undefined;
 }
 
-// shortcut: shares only react and react-dom; add components/ui, cn, lucide, dnd-kit and recharts
-// as lazy slots (#26) when a plugin needs them.
-const installSharedRuntime = () => {
-  globalThis.__tonicodePluginRuntime ??= {
+// Heavy modules a view can import, loaded the first time a view imports one.
+const LAZY_SHARED_MODULES: Readonly<Record<string, () => Promise<unknown>>> = {
+  "tonicode/ui": () => import("./pluginUiModule"),
+  "lucide-react": () => import("lucide-react"),
+  recharts: () => import("recharts"),
+  "@dnd-kit/core": () => import("@dnd-kit/core"),
+  "@dnd-kit/sortable": () => import("@dnd-kit/sortable"),
+  "@dnd-kit/utilities": () => import("@dnd-kit/utilities"),
+  "@dnd-kit/modifiers": () => import("@dnd-kit/modifiers"),
+};
+
+/** Shared modules a built view reads; the server bundles each import as a runtime lookup. */
+export function sharedModulesOf(source: string): ReadonlyArray<string> {
+  const names = new Set<string>();
+  for (const match of source.matchAll(/__tonicodePluginRuntime\[("(?:[^"\\]|\\.)*")\]/g)) {
+    names.add(JSON.parse(match[1]!) as string);
+  }
+  return [...names];
+}
+
+async function installSharedRuntime(source: string) {
+  const runtime = (globalThis.__tonicodePluginRuntime ??= {
     react: React,
     "react/jsx-runtime": JsxRuntime,
     "react-dom": ReactDOM,
     tonicode: { useChannel: usePluginChannel, useRefresh: usePluginRefresh },
-  };
-};
+  });
+  await Promise.all(
+    sharedModulesOf(source).map(async (name) => {
+      const load = LAZY_SHARED_MODULES[name];
+      if (load && !(name in runtime)) runtime[name] = await load();
+    }),
+  );
+}
 
 async function fetchFromServer(path: string, searchParams?: Record<string, string>) {
   // The resolver sets `pathname`, which escapes a `?` in the path to %3F.
@@ -72,7 +96,7 @@ async function loadPluginView(
     );
     const source = await response.text();
     if (!response.ok) return { ok: false, error: source };
-    installSharedRuntime();
+    await installSharedRuntime(source);
     const moduleUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
     const module = (await import(/* @vite-ignore */ moduleUrl)) as { default?: unknown };
     URL.revokeObjectURL(moduleUrl);
