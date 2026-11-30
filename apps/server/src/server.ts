@@ -121,6 +121,7 @@ import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
 import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as PluginData from "./plugins/PluginData.ts";
+import * as PluginEvents from "./plugins/PluginEvents.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
 import * as PluginMcp from "./plugins/PluginMcp.ts";
 import * as PluginStorage from "./plugins/PluginStorage.ts";
@@ -749,6 +750,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
   PluginStorage.layerDeletionCleanup,
+  PluginEvents.layer,
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),
