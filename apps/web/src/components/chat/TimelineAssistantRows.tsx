@@ -1,19 +1,27 @@
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
-import { MessageId, type TurnItemId } from "@t3tools/contracts";
+import {
+  MessageId,
+  parseDraftPluginKey,
+  type ScopedThreadRef,
+  type TurnItemId,
+} from "@t3tools/contracts";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basename-lookup";
 import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
-import { GitForkIcon, ReplyIcon } from "lucide-react";
+import { GitForkIcon, ReplyIcon, RadioIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
+import { PluginPinMenu } from "../plugins/PluginPinMenu";
 import { PluginViewPanel } from "../plugins/PluginViewPanel";
+import { useComposerDraftStore } from "../../composerDraftStore";
+import { usePlugins } from "../../state/plugins";
 import {
   readResponseSubagents,
   useAssistantMessageText,
@@ -380,6 +388,30 @@ export function HtmlRenderTimelineRow({
         threadRef={ctx.threadRef ?? undefined}
         onFullscreenChange={onFullscreenChange}
       />
+      {ctx.threadRef ? (
+        <MakeItLiveButton threadRef={ctx.threadRef} title={row.htmlRender.title} />
+      ) : null}
+    </div>
+  );
+}
+
+// Sent to the agent, so it stays English.
+const makeItLivePrompt = (title: string) =>
+  `Make "${title}" above live: rebuild it as a draft plugin view (plugin_draft) that loads its data from a real source instead of values baked into the page. Check it with plugin_check and plugin_preview until both are clean, then show it here with plugin_show.`;
+
+function MakeItLiveButton(props: { readonly threadRef: ScopedThreadRef; readonly title: string }) {
+  const gt = useGT();
+  const setPrompt = useComposerDraftStore((store) => store.setPrompt);
+  return (
+    <div className="mt-1 flex justify-end">
+      <Button
+        size="xs"
+        variant="ghost"
+        onClick={() => setPrompt(props.threadRef, makeItLivePrompt(props.title))}
+      >
+        <RadioIcon className="size-3.5" aria-hidden />
+        {gt("Make it live", { $context: "turn a one-off HTML picture into a live plugin view" })}
+      </Button>
     </div>
   );
 }
@@ -391,13 +423,29 @@ export function PluginViewTimelineRow({
 }) {
   const ctx = use(TimelineRowCtx);
   const thread = useThreadShell(ctx.threadRef);
+  const plugins = usePlugins(ctx.activeThreadEnvironmentId);
+  // A draft shown here and kept since lives on under its own id.
+  const draft = parseDraftPluginKey(row.pluginView.pluginId);
+  const pluginId =
+    draft !== undefined &&
+    !plugins.some((plugin) => plugin.id === row.pluginView.pluginId) &&
+    plugins.some((plugin) => plugin.id === draft.pluginId)
+      ? draft.pluginId
+      : row.pluginView.pluginId;
   return (
     <div className="min-w-0 px-1">
+      <div className="flex justify-end">
+        <PluginPinMenu
+          environmentId={ctx.activeThreadEnvironmentId}
+          pluginId={pluginId}
+          viewId={row.pluginView.viewId}
+        />
+      </div>
       {/* Capped so a tall view scrolls inside its row instead of stretching the thread. */}
       <div className="flex max-h-[min(640px,70vh)] min-h-12 flex-col overflow-hidden rounded-xl border bg-card">
         <PluginViewPanel
           environmentId={ctx.activeThreadEnvironmentId}
-          pluginId={row.pluginView.pluginId}
+          pluginId={pluginId}
           viewId={row.pluginView.viewId}
           projectId={thread?.projectId}
           input={row.pluginView.input}
