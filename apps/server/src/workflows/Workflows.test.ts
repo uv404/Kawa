@@ -57,6 +57,7 @@ import {
 } from "./WorkflowForge.ts";
 import { issueReference, noteReference } from "./runReferences.ts";
 import { agent, ask } from "./workflowAgent.ts";
+import { CONTINUE_ASK_EVERY, continueThread } from "./builtIn.ts";
 import * as Workflows from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import type { WorkflowRun, WorkflowRunStatus } from "./WorkflowStore.ts";
@@ -1044,6 +1045,7 @@ const harness = Effect.fnUntraced(function* (store?: typeof WorkflowStore.layer)
     ...pooled,
     about,
     aboutFinder,
+    continueThread,
   ];
   const engineOf = (registered: typeof all) =>
     WorkflowEngine.layer(registered, store).pipe(
@@ -3323,6 +3325,81 @@ it.effect("a thread lists the runs it started, even one about something else", (
           ended.runs.map((run) => [run.runId, run.status]),
           [[started.runId, "cancelled"]],
         );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("continue wakes the thread that started it after its delay, with its prompt", () =>
+  Effect.gen(function* () {
+    const { boot, agents } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const refused = yield* workflows
+          .start("continue", { prompt: "check" }, { idempotencyKey: "none" })
+          .pipe(Effect.flip);
+        assert.include(refused.message, "Give a `delay`, a `signal`, or both");
+        const { runId } = yield* workflows.start(
+          "continue",
+          { prompt: "Check the job again", delay: "20 minutes" },
+          { idempotencyKey: "c1", thread: "thread-9" },
+        );
+        yield* workflows.waitFor(runId, status("waiting"));
+        const turn = yield* agents.started(runId, "turn-1/0");
+        assert.equal(turn.thread, "thread-9");
+        assert.equal(turn.prompt, "Check the job again");
+        yield* agents.end(runId, "turn-1/0", { reply: "still running" });
+        yield* workflows.waitFor(runId, status("completed"));
+
+        const orphan = yield* workflows.start(
+          "continue",
+          { prompt: "check", delay: "1 minute" },
+          { idempotencyKey: "c2" },
+        );
+        const stopped = yield* workflows.waitFor(orphan.runId, status("stopped"));
+        assert.include(stopped.detail ?? "", "no thread to continue");
+
+        // A person stopping the turn it started stops it too.
+        const interrupted = yield* workflows.start(
+          "continue",
+          { prompt: "check", delay: "1 minute", repeat: true },
+          { idempotencyKey: "c3", thread: "thread-9" },
+        );
+        yield* agents.started(interrupted.runId, "turn-1/0");
+        yield* agents.end(interrupted.runId, "turn-1/0", { ending: "stopped" });
+        yield* workflows.waitFor(interrupted.runId, status("stopped"));
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("continue wakes on its signal, asks past its limit, and a cancel ends its wait", () =>
+  Effect.gen(function* () {
+    const { boot, agents } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start(
+          "continue",
+          { prompt: "CI finished, look at it", signal: "ci", repeat: true, thread: "thread-3" },
+          { idempotencyKey: "s1" },
+        );
+        for (let wake = 1; wake <= CONTINUE_ASK_EVERY; wake++) {
+          yield* workflows.signal(
+            { workflow: "continue", channel: "ci" },
+            {},
+            { id: `ci-${wake}` },
+          );
+          assert.equal((yield* agents.started(runId, `turn-${wake}/0`)).thread, "thread-3");
+          yield* agents.end(runId, `turn-${wake}/0`, {});
+        }
+        const asked = `keep-going-${CONTINUE_ASK_EVERY}`;
+        yield* workflows.waitFor(runId, (run) => run.detail === asked);
+        yield* workflows.signal({ runId, wait: asked }, { choice: "Keep going" }, { id: "k" });
+        yield* workflows.waitFor(runId, (run) => run.detail === `wake-${CONTINUE_ASK_EVERY + 1}`);
+        yield* workflows.cancel(runId);
+        yield* workflows.waitFor(runId, status("cancelled"));
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
