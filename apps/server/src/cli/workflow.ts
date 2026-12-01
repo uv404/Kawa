@@ -78,6 +78,8 @@ const startCommand = Command.make("start", {
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const input = yield* jsonArgument(flags.input, "--input");
+      // An agent starts runs through this command; its thread lists what it started.
+      const thread = (yield* HostProcess.Environment).T3CODE_THREAD_ID?.trim();
       if (flags.key.trim() === "") {
         return yield* new ThreadUsageError({ detail: "--key cannot be blank." });
       }
@@ -86,7 +88,13 @@ const startCommand = Command.make("start", {
         Effect.fn("cli.workflow.start")(function* (tools) {
           const started = yield* tools.call(
             "t3_workflow",
-            { action: "start", workflow: flags.workflow, input, idempotencyKey: flags.key },
+            {
+              action: "start",
+              workflow: flags.workflow,
+              input,
+              idempotencyKey: flags.key,
+              ...(thread ? { thread } : {}),
+            },
             RunResult,
           );
           yield* printRun(started, flags.json);

@@ -28,6 +28,7 @@ import * as Stream from "effect/Stream";
 import { DurableDeferred, WorkflowEngine } from "effect/workflow";
 import {
   DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
+  WorkflowReferenceKind,
   type WorkflowRunsUpdate,
   workflowQuestionKey,
 } from "@t3tools/contracts";
@@ -48,7 +49,13 @@ import {
   type Woke,
   type WorkflowDefinition,
 } from "./workflow.ts";
-import { issueReference, noteFor, stepReferences, subjectSet } from "./runReferences.ts";
+import {
+  issueReference,
+  noteFor,
+  stepReferences,
+  subjectSet,
+  threadReference,
+} from "./runReferences.ts";
 import { forStep, KeyValues, layerKeyValues, EngineLink, layerEngineLink } from "./stepServices.ts";
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import { answerProblem, settleTurn, TurnEnd, TurnWatch } from "./workflowAgent.ts";
@@ -344,6 +351,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       if (holder !== undefined && holder.run_id !== runId) return yield* other(holder);
       if (earlier === undefined && options.subject !== undefined) {
         yield* subjectSet(store, runId, options.subject);
+      }
+      if (earlier === undefined && options.thread !== undefined) {
+        yield* noteFor(store, runId, null, threadReference(options.thread));
       }
       yield* withEngine(engine.execute(payload, { discard: true }));
       if (options.parent !== undefined) {
@@ -1314,6 +1324,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         ...(identity === undefined
           ? []
           : yield* store.runsWhere({ subject: { kind: identity.kind, key: identity.key } })),
+        // A thread also lists the runs it started.
+        ...(yield* store.runsWhere({
+          startedBy: { kind: WorkflowReferenceKind.thread, key: item.subject },
+        })),
       ];
       const runs = [...new Map(found.map((row) => [row.run_id, row])).values()]
         .toSorted((left, right) =>
