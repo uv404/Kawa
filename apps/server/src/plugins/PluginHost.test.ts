@@ -1145,6 +1145,7 @@ describe("PluginHost", () => {
         let answerAfter = Duration.seconds(2);
         yield* host.provideApi("ui", (_op, args) =>
           Queue.offer(asked, args).pipe(
+            // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- the live plugin worker must wait past its execution deadline
             Effect.andThen(Effect.sleep(answerAfter)),
             Effect.as({ status: "submitted", value: "b" }),
             Effect.onInterrupt(() => Deferred.succeed(stopped, undefined)),
