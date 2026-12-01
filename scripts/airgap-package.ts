@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - A sequential build runner over the release scripts.
+// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalFetch:off - A sequential build runner over the release scripts.
 /**
  * Tonicode airgap: builds the offline transfer package with `T3CODE_AIRGAP=1`.
  * Run it in WSL (Linux runtime), then on Windows (installer, Windows `t3`), with the same `--out`.
@@ -13,7 +13,7 @@ import * as NodeUtil from "node:util";
 
 import rootPackageJson from "../package.json" with { type: "json" };
 import desktopPackageJson from "../apps/desktop/package.json" with { type: "json" };
-import { previewBrowserRelease } from "../apps/server/src/preview/PreviewBrowser.ts";
+import { previewBrowserRelease } from "../apps/server/src/preview/previewBrowserRelease.ts";
 
 function fail(message: string): never {
   console.error(`[airgap-package] ${message}`);
