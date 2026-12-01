@@ -10,6 +10,7 @@ import {
   type ManagedPolicyDocument,
   type ManagedUpdatesMode,
 } from "@t3tools/contracts";
+import { AirgapConfig } from "@t3tools/shared/airgap";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -49,7 +50,16 @@ function resolveUpdatePolicy(document: ManagedPolicyDocument | undefined): Updat
 
 const { logInfo, logError } = DesktopObservability.makeComponentLogger("desktop-update-policy");
 
+export const airgapUpdatePolicy: UpdatePolicy = {
+  mode: "off",
+  feedUrl: undefined,
+  allowNightly: false,
+  message: "Updates are off in this airgapped build. Your administrator installs new versions.",
+};
+
 const make = Effect.gen(function* () {
+  // Airgapped builds never reach an update feed, whatever a managed policy says.
+  if (yield* AirgapConfig) return airgapUpdatePolicy;
   return yield* (yield* DesktopManagedPolicy.DesktopManagedPolicy).read.pipe(
     Effect.map((found) => ({
       source: found?.source,
