@@ -19,6 +19,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import * as NodeCrypto from "node:crypto";
 
 import * as ServerConfig from "../config.ts";
+import { resolveOfflineBrowserArchive } from "./previewBrowserOffline.ts";
 import { openZipArchive } from "../zipArchive.ts";
 
 // Update the version, sizes and hashes from each chrome-headless-shell zip listed at
@@ -73,9 +74,11 @@ export interface PreviewBrowserRelease {
   readonly url: string;
   readonly bytes: number;
   readonly sha256: string;
+  /** Install from this zip on disk instead of `url`. */
+  readonly localArchive?: string;
 }
 
-const previewBrowserRelease = (
+export const previewBrowserRelease = (
   platform: NodeJS.Platform,
   arch: NodeJS.Architecture,
 ): PreviewBrowserRelease | null => {
@@ -196,6 +199,17 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
 
   const download = Effect.fn("PreviewBrowser.download")(
     function* (release: PreviewBrowserRelease, archivePath: string) {
+      if (release.localArchive !== undefined) {
+        const localArchive = release.localArchive;
+        if (!(yield* fs.exists(localArchive).pipe(Effect.orElseSucceed(() => false)))) {
+          return yield* new PreviewBrowserInstallError({
+            detail: `This build has no internet access and no headless browser. Copy ${path.basename(localArchive)} from the offline package to ${localArchive}.`,
+          });
+        }
+        return yield* verifiedCopy(release, fs.stream(localArchive), archivePath).pipe(
+          Effect.mapError(wrapFailure(`Could not read the browser archive at ${localArchive}.`)),
+        );
+      }
       const response = yield* http
         .execute(HttpClientRequest.get(release.url))
         .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
@@ -210,29 +224,7 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
           detail: "The download size did not match the pinned release.",
         });
       }
-      const hash = NodeCrypto.createHash("sha256");
-      yield* response.stream.pipe(
-        Stream.tap((chunk) =>
-          Effect.suspend(() => {
-            progress.downloadedBytes += chunk.byteLength;
-            if (progress.downloadedBytes > release.bytes) {
-              return Effect.fail(
-                new PreviewBrowserInstallError({
-                  detail: "The download was larger than the pinned release.",
-                }),
-              );
-            }
-            hash.update(chunk);
-            return Effect.void;
-          }),
-        ),
-        Stream.run(fs.sink(archivePath, { flag: "wx", mode: 0o600 })),
-      );
-      if (progress.downloadedBytes !== release.bytes || hash.digest("hex") !== release.sha256) {
-        return yield* new PreviewBrowserInstallError({
-          detail: "The download failed its size or SHA-256 check. Nothing was installed.",
-        });
-      }
+      return yield* verifiedCopy(release, response.stream, archivePath);
     },
     Effect.timeout(DOWNLOAD_TIMEOUT),
     Effect.mapError(
@@ -241,6 +233,36 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
       ),
     ),
   );
+
+  const verifiedCopy = Effect.fn("PreviewBrowser.verifiedCopy")(function* (
+    release: PreviewBrowserRelease,
+    source: Stream.Stream<Uint8Array, unknown>,
+    archivePath: string,
+  ) {
+    const hash = NodeCrypto.createHash("sha256");
+    yield* source.pipe(
+      Stream.tap((chunk) =>
+        Effect.suspend(() => {
+          progress.downloadedBytes += chunk.byteLength;
+          if (progress.downloadedBytes > release.bytes) {
+            return Effect.fail(
+              new PreviewBrowserInstallError({
+                detail: "The download was larger than the pinned release.",
+              }),
+            );
+          }
+          hash.update(chunk);
+          return Effect.void;
+        }),
+      ),
+      Stream.run(fs.sink(archivePath, { flag: "wx", mode: 0o600 })),
+    );
+    if (progress.downloadedBytes !== release.bytes || hash.digest("hex") !== release.sha256) {
+      return yield* new PreviewBrowserInstallError({
+        detail: "The browser archive failed its size or SHA-256 check. Nothing was installed.",
+      });
+    }
+  });
 
   const extract = Effect.fn("PreviewBrowser.extract")(
     function* (release: PreviewBrowserRelease, archivePath: string, destination: string) {
@@ -442,6 +464,15 @@ export const layer = Layer.effect(
   PreviewBrowser,
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
-    return yield* makePreviewBrowser({ baseDir: config.baseDir });
+    const release = previewBrowserRelease(
+      yield* HostProcess.Platform,
+      yield* HostProcess.Architecture,
+    );
+    const localArchive =
+      release && (yield* resolveOfflineBrowserArchive(config.baseDir, release.platform));
+    return yield* makePreviewBrowser({
+      baseDir: config.baseDir,
+      ...(release && localArchive ? { release: { ...release, localArchive } } : {}),
+    });
   }),
 );

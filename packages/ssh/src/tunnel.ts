@@ -29,6 +29,7 @@ import { HttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as SshAuth from "./auth.ts";
+import { stageOfflineRuntime, type OfflineRuntimeArchive } from "./offlineRuntime.ts";
 import {
   baseSshArgs,
   buildSshHostSpecEffect,
@@ -112,6 +113,8 @@ export interface RemoteT3RunnerOptions {
   readonly nodeEngineRange?: string | null;
   readonly archiveVersion?: string | null;
   readonly releaseBaseUrl?: string | null;
+  /** Airgap: install from this local archive over SSH instead of downloading. See offlineRuntime.ts. */
+  readonly offlineArchive?: OfflineRuntimeArchive | null;
 }
 
 export interface SshEnvironmentManagerOptions {
@@ -545,6 +548,7 @@ if ! t3_runtime_ready; then
   T3_STAGING="$(mktemp -d "$HOME/.t3/runtime/versions/.staging-XXXXXX")"
   trap 'rm -rf "$T3_STAGING" "$T3_LOCK"' EXIT
   t3_fetch() {
+    case "$1" in file://*) cp "\${1#file://}" "$2" || exit 1; return ;; esac
     if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 30 --max-time "$3" "$1" -o "$2"
     elif command -v wget >/dev/null 2>&1; then wget -q --timeout=30 --tries=1 "$1" -O "$2"
     else printf 'Remote host needs curl or wget to download %s.\\n' "$T3_ARCHIVE" >&2; exit 1
@@ -1980,7 +1984,11 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
       key: input.key,
       target: input.resolvedTarget,
       operation: (authOptions) =>
-        launchOrReuseRemoteServer(input.resolvedTarget, authOptions, input.runner, launcherId),
+        stageOfflineRuntime(input.resolvedTarget, authOptions, input.runner).pipe(
+          Effect.flatMap((runner) =>
+            launchOrReuseRemoteServer(input.resolvedTarget, authOptions, runner, launcherId),
+          ),
+        ),
     });
     const remotePort = remoteLaunch.remotePort;
     yield* Effect.logDebug("ssh.environment.remotePort.ready", {

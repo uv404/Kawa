@@ -38,6 +38,8 @@ export interface RunSshCommandOptions extends SshAuthOptions {
   readonly preHostArgs?: ReadonlyArray<string>;
   readonly remoteCommandArgs?: ReadonlyArray<string>;
   readonly stdin?: string;
+  /** Streams this local file to the remote command instead of `stdin`. */
+  readonly stdinFile?: string;
   readonly timeoutMs?: number;
   /** Keep the end of long failed-command stdout, where the final cause usually is. */
   readonly keepErrorOutputTail?: boolean;
@@ -293,7 +295,10 @@ const runSshCommandInScope = Effect.fn("ssh/command.runSshCommand.inScope")(func
         extendEnv: true,
         forceKillAfter: "1 second",
         stdin: {
-          stream: stdinStream(input.stdin),
+          stream:
+            input.stdinFile === undefined
+              ? stdinStream(input.stdin)
+              : (yield* FileSystem.FileSystem).stream(input.stdinFile),
           endOnDone: true,
         },
       }),
