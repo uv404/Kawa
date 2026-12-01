@@ -97,6 +97,7 @@ function PluginsSection({
   const canImport = useAtomValue(pluginEnvironment.importZip.permissionAtom(environmentId));
   return (
     <>
+      <PluginMarketplaceSection environmentId={environmentId} plugins={plugins ?? []} />
       <SettingsSection
         {...searchableSetting("plugins")}
         headerAction={canImport ? <PluginImportButtons environmentId={environmentId} /> : null}
@@ -127,7 +128,11 @@ function PluginsSection({
                   projects={projects}
                   projectId={projectId}
                   size={
-                    bytes !== undefined ? formatBytes(bytes) : diskUse.error === null ? "…" : null
+                    bytes !== undefined
+                      ? formatBytes(bytes)
+                      : diskUse.data === null && diskUse.error === null
+                        ? "…"
+                        : null
                   }
                 />
               );
@@ -144,7 +149,6 @@ function PluginsSection({
             plugin={plugin}
           />
         ))}
-      <PluginMarketplaceSection environmentId={environmentId} plugins={plugins ?? []} />
       {drafts.length > 0 ? (
         <SettingsSection
           title={gt("Drafts")}
