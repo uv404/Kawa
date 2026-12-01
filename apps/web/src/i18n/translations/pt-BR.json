@@ -13175,5 +13175,7 @@
   "7e4b78f67058b77d": "Excluir todos os rascunhos que ninguém alterou na última semana?",
   "425ecb6976b1333e": "Nenhum rascunho tem mais de uma semana.",
   "1b020cd7b931f33e": "{count, plural, one {{count} rascunho removido} other {{count} rascunhos removidos}}.",
-  "7168b321a56c6d15": "Um rascunho aparece só na conversa que o criou. Mantenha-o para usá-lo em todo lugar. Os rascunhos ocupam {size}."
+  "7168b321a56c6d15": "Um rascunho aparece só na conversa que o criou. Mantenha-o para usá-lo em todo lugar. Os rascunhos ocupam {size}.",
+  "7394c6df9bf0d23c": "Cancelar",
+  "0a16760166872f96": "Este formulário não pode ser exibido. Cancele-o para que o agente possa continuar."
 }

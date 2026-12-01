@@ -685,6 +685,22 @@ describe("PluginHost", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live("the ask-user fixture checks clean and builds its form view", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { pluginsDir } = yield* ServerConfig.ServerConfig;
+      const host = yield* PluginHost.PluginHost;
+      yield* fs.makeDirectory(pluginsDir, { recursive: true });
+      yield* fs.copy(
+        path.join(import.meta.dirname, "../../test/fixtures/plugins/ask-user"),
+        path.join(pluginsDir, "ask-user"),
+      );
+      expect((yield* host.check("ask-user")).findings).toEqual([]);
+      expect(yield* host.buildView("ask-user", "choice-form")).toContain("choice-form");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("saves declared settings after checking them, and server code reads them", () =>
     Effect.gen(function* () {
       const host = yield* PluginHost.PluginHost;
@@ -1107,6 +1123,51 @@ describe("PluginHost", () => {
           Effect.repeat({ until: (isDead) => isDead, times: 100 }),
         );
         expect(dead()).toBe(true);
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.live(
+    "a tool waiting on the user gets its thread, outlives the time limit, and stops with its turn",
+    () =>
+      Effect.gen(function* () {
+        yield* writePlugin("asker", {
+          "plugin.json": manifest("asker", {
+            server: "server.mjs",
+            agentTools: [{ name: "ask", description: "Asks the user." }],
+          }),
+          "server.mjs": `export default (api) => ({
+  ask: (_input, { threadId }) => api.ui.requestInput({ threadId, rendererId: "form", title: "Pick" }),
+});`,
+        });
+        const host = yield* PluginHost.PluginHost;
+        const asked = yield* Queue.unbounded<unknown>();
+        const stopped = yield* Deferred.make<void>();
+        let answerAfter = Duration.seconds(2);
+        yield* host.provideApi("ui", (_op, args) =>
+          Queue.offer(asked, args).pipe(
+            Effect.andThen(Effect.sleep(answerAfter)),
+            Effect.as({ status: "submitted", value: "b" }),
+            Effect.onInterrupt(() => Deferred.succeed(stopped, undefined)),
+          ),
+        );
+        const call = host.callAgentTool({
+          pluginId: "asker",
+          tool: "ask",
+          input: {},
+          threadId: "thread-1",
+        });
+        // Answered after 2 s, past the 1.5 s limit: time waiting on the user does not count.
+        expect(yield* call).toEqual({ status: "submitted", value: "b" });
+        expect(yield* Queue.take(asked)).toMatchObject({
+          threadId: "thread-1",
+          rendererId: "form",
+        });
+
+        answerAfter = Duration.minutes(5);
+        const fiber = yield* Effect.forkChild(call);
+        yield* Queue.take(asked);
+        yield* Fiber.interrupt(fiber);
+        yield* Deferred.await(stopped);
       }).pipe(Effect.provide(layerTest)),
   );
 

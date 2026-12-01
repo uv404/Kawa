@@ -182,6 +182,35 @@ export function toolCallDisplayFindings(manifest: {
   ]);
 }
 
+export function pendingInteractionFindings(manifest: {
+  readonly views?: ReadonlyArray<{ readonly id: string }>;
+  readonly pendingInteractions?: ReadonlyArray<{
+    readonly renderer: string;
+    readonly view: string;
+  }>;
+}): ReadonlyArray<PluginCheckFinding> {
+  return (manifest.pendingInteractions ?? []).flatMap((entry, index, all) => [
+    ...(manifest.views?.some((view) => view.id === entry.view)
+      ? []
+      : [
+          {
+            level: "error" as const,
+            where: `pendingInteractions[${index}].view`,
+            message: `"${entry.view}" is not in "views".`,
+          },
+        ]),
+    ...(all.findIndex((other) => other.renderer === entry.renderer) === index
+      ? []
+      : [
+          {
+            level: "error" as const,
+            where: `pendingInteractions[${index}].renderer`,
+            message: `"${entry.renderer}" is listed twice.`,
+          },
+        ]),
+  ]);
+}
+
 const SETTING_TEXT_MAX_LENGTH = 10_000;
 
 /** Why a value cannot be saved for this setting, or undefined when it can. */

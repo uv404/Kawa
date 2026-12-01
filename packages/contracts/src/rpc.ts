@@ -19,6 +19,9 @@ import {
 import {
   PluginCallInput,
   PluginChannelInput,
+  PluginInteraction,
+  PluginInteractionsInput,
+  PluginRespondInteractionInput,
   PluginDeleteInput,
   PluginKeepDraftInput,
   PluginDiskUse,
@@ -581,6 +584,8 @@ export const WS_METHODS = {
   pluginsDiscardDraft: "plugins.discardDraft",
   pluginsRemoveOldDrafts: "plugins.removeOldDrafts",
   pluginsChannel: "plugins.channel",
+  pluginsInteractions: "plugins.interactions",
+  pluginsRespondInteraction: "plugins.respondInteraction",
   pluginsExport: "plugins.export",
   pluginsImport: "plugins.import",
   pluginsAddConnector: "plugins.addConnector",
@@ -1953,6 +1958,18 @@ const WsPluginsChannelRpc = Rpc.make(WS_METHODS.pluginsChannel, {
   stream: true,
 });
 
+const WsPluginsInteractionsRpc = Rpc.make(WS_METHODS.pluginsInteractions, {
+  payload: PluginInteractionsInput,
+  success: Schema.Array(PluginInteraction),
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsPluginsRespondInteractionRpc = Rpc.make(WS_METHODS.pluginsRespondInteraction, {
+  payload: PluginRespondInteractionInput,
+  error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
+});
+
 const WsPluginsExportRpc = Rpc.make(WS_METHODS.pluginsExport, {
   payload: PluginExportInput,
   success: PluginExportResult,
@@ -2933,6 +2950,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsDiscardDraftRpc,
   WsPluginsRemoveOldDraftsRpc,
   WsPluginsChannelRpc,
+  WsPluginsInteractionsRpc,
+  WsPluginsRespondInteractionRpc,
   WsPluginsExportRpc,
   WsPluginsImportRpc,
   WsPluginsAddConnectorRpc,

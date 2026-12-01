@@ -125,6 +125,7 @@ import * as PluginData from "./plugins/PluginData.ts";
 import * as PluginDistribution from "./plugins/PluginDistribution.ts";
 import * as PluginEvents from "./plugins/PluginEvents.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
+import * as PluginInteractions from "./plugins/PluginInteractions.ts";
 import * as PluginMcp from "./plugins/PluginMcp.ts";
 import * as PluginStorage from "./plugins/PluginStorage.ts";
 import * as PluginPreview from "./plugins/PluginPreview.ts";
@@ -902,6 +903,8 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
       Layer.provide(ProcessRunner.layer),
     ),
   ),
+  // Forms plugin server code waits on; registers `api.ui` with the host below.
+  Layer.provideMerge(PluginInteractions.layer),
   // One worker per plugin, shared by the view route and every WebSocket connection.
   Layer.provideMerge(
     PluginHost.layer.pipe(

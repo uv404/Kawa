@@ -109,7 +109,12 @@ export const callAgentTool = Effect.fn("PluginAgentTools.callAgentTool")(functio
       : undefined;
   return yield* host
     .callAgentTool(
-      { pluginId: entry.pluginId, tool: entry.tool.name, input: payload ?? {} },
+      {
+        pluginId: entry.pluginId,
+        tool: entry.tool.name,
+        input: payload ?? {},
+        threadId: scope.value.thread.threadId,
+      },
       onProgress,
     )
     .pipe(

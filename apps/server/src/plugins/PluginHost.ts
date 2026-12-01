@@ -11,6 +11,7 @@ import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -58,11 +59,12 @@ import * as Connectors from "./Connectors.ts";
 import * as PluginStorage from "./PluginStorage.ts";
 import * as PluginToolInput from "./pluginToolInput.ts";
 
-/** Answers one `api.<namespace>.<op>(args)` call; `manifest` is the calling plugin's. */
+/** Answers one `api.<namespace>.<op>(args)` call; `manifest` and `pluginId` (a draft's key) are the caller's. */
 export type PluginApiHandler = (
   op: string,
   args: unknown,
   manifest: PluginManifest,
+  pluginId: string,
 ) => Effect.Effect<unknown, string>;
 
 export class PluginHost extends Context.Service<
@@ -137,6 +139,8 @@ export class PluginHost extends Context.Service<
         readonly tool: string;
         readonly input: unknown;
         readonly projectId?: ProjectId;
+        /** The calling thread; server code gets it as `threadId` in the method's context. */
+        readonly threadId?: string;
       },
       onProgress?: (message: string) => void,
     ) => Effect.Effect<unknown, PluginError>;
@@ -313,6 +317,7 @@ const api = {
     issues: (input = {}) => request("tonicode.issues", input),
     pullRequests: (input = {}) => request("tonicode.pullRequests", input),
   },
+  ui: { requestInput: (input) => request("ui.requestInput", input) },
   on: (name, handler) => {
     if (typeof handler !== "function") throw new TypeError("api.on(name, handler) needs a function");
     const key = String(name);
@@ -393,7 +398,8 @@ parentPort.on("message", async (request) => {
     }
     const progress = (text) =>
       parentPort.postMessage({ type: "progress", id: request.id, message: String(text) });
-    const value = await methods[request.method](request.input, { progress });
+    const context = request.threadId === undefined ? { progress } : { progress, threadId: request.threadId };
+    const value = await methods[request.method](request.input, context);
     parentPort.postMessage({ type: "reply", id: request.id, ok: true, value });
   } catch (error) {
     parentPort.postMessage({ type: "reply", id: request.id, ok: false, error: message(error) });
@@ -473,6 +479,8 @@ interface PluginWorker {
   readonly progress: Map<number, (message: string) => void>;
   /** Processes the plugin started with `api.spawn`, killed when the worker ends. */
   readonly children: Set<number>;
+  /** `api.ui.*` calls waiting on the user; interrupted when the worker ends. */
+  readonly userWaits: Set<Fiber.Fiber<unknown, unknown>>;
   /** Event names the server code subscribed to with `api.on`. */
   readonly events: Set<string>;
   nextId: number;
@@ -655,6 +663,8 @@ export const make = Effect.fn("PluginHost.make")(function* (
       }
     }
     worker.children.clear();
+    for (const fiber of worker.userWaits) runFork(Fiber.interrupt(fiber));
+    worker.userWaits.clear();
     worker.progress.clear();
     const error = new PluginError({ pluginId, reason: "server-failed", detail: reason });
     Deferred.doneUnsafe(worker.ready, Effect.fail(error));
@@ -697,7 +707,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
         const dot = op.indexOf(".");
         const provider = dot > 0 ? apiProviders.get(op.slice(0, dot)) : undefined;
         if (!provider) return yield* Effect.fail(`Unknown plugin API "${op}"`);
-        return yield* provider(op.slice(dot + 1), args, manifest);
+        return yield* provider(op.slice(dot + 1), args, manifest, pluginId);
       }
     }
   });
@@ -747,6 +757,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
       pending: new Map(),
       progress: new Map(),
       children: new Set(),
+      userWaits: new Set(),
       events: new Set(),
       nextId: 0,
     };
@@ -761,7 +772,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
         return;
       }
       if (message.type === "api") {
-        runFork(
+        const fiber = runFork(
           handleApi(pluginId, message.op, message.args).pipe(
             Effect.match({
               onSuccess: (value) => ({ type: "api-reply", id: message.id, ok: true, value }),
@@ -774,6 +785,10 @@ export const make = Effect.fn("PluginHost.make")(function* (
             Effect.ignore,
           ),
         );
+        if (message.op.startsWith("ui.")) {
+          worker.userWaits.add(fiber);
+          fiber.addObserver(() => worker.userWaits.delete(fiber));
+        }
         return;
       }
       if (message.type === "storage") {
@@ -1307,6 +1322,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
       readonly timeout: Duration.Input;
       readonly timeoutDetail?: string;
       readonly onProgress?: (message: string) => void;
+      readonly threadId?: string;
     },
   ) {
     const worker =
@@ -1315,29 +1331,30 @@ export const make = Effect.fn("PluginHost.make")(function* (
         Effect.flatMap(({ file }) => startWorker(pluginId, file, requiredMethods(manifest))),
       ));
     const id = worker.nextId++;
-    return yield* Effect.callback<unknown, PluginError>((resume) => {
+    const reply = Effect.callback<unknown, PluginError>((resume) => {
       worker.pending.set(id, resume);
       if (options.onProgress) worker.progress.set(id, options.onProgress);
-      worker.thread.postMessage({ id, method, input });
+      worker.thread.postMessage({ id, method, input, threadId: options.threadId });
       return Effect.sync(() => {
         worker.pending.delete(id);
         worker.progress.delete(id);
       });
-    }).pipe(
-      Effect.timeoutOrElse({
-        duration: options.timeout,
-        orElse: () => {
-          stopWorker(pluginId, worker, `A call to ${method} did not answer in time`);
-          return Effect.fail(
-            new PluginError({
-              pluginId,
-              reason: "timeout",
-              ...(options.timeoutDetail ? { detail: options.timeoutDetail } : {}),
-            }),
-          );
-        },
-      }),
+    });
+    // Waiting on the user (api.ui.requestInput) does not count; the limit restarts after it.
+    const expired = Effect.sleep(options.timeout).pipe(
+      Effect.repeat({ while: () => worker.userWaits.size > 0 }),
     );
+    const answer = yield* Effect.raceFirst(
+      Effect.asSome(reply),
+      Effect.as(expired, Option.none<unknown>()),
+    );
+    if (Option.isSome(answer)) return answer.value;
+    stopWorker(pluginId, worker, `A call to ${method} did not answer in time`);
+    return yield* new PluginError({
+      pluginId,
+      reason: "timeout",
+      ...(options.timeoutDetail ? { detail: options.timeoutDetail } : {}),
+    });
   });
 
   const callAgentTool = Effect.fn("PluginHost.callAgentTool")(function* (
@@ -1346,6 +1363,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
       readonly tool: string;
       readonly input: unknown;
       readonly projectId?: ProjectId;
+      readonly threadId?: string;
     },
     onProgress?: (message: string) => void,
   ) {
@@ -1372,6 +1390,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
         timeout: agentToolTimeLimit,
         timeoutDetail: `${tool.name} ran past the ${Duration.format(agentToolTimeLimit)} limit and was stopped. Longer work belongs in a workflow.`,
         ...(onProgress ? { onProgress } : {}),
+        ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
       },
     ).pipe(
       // A stopped turn ends the worker, which is the only way to stop code stuck in a loop.
@@ -1775,6 +1794,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
       }
       findings.push(...PluginCheck.agentToolFindings(pluginId, manifest.success.agentTools ?? []));
       findings.push(...PluginCheck.toolCallDisplayFindings(manifest.success));
+      findings.push(...PluginCheck.pendingInteractionFindings(manifest.success));
       findings.push(...PluginCheck.settingsFindings(manifest.success));
       const methods = requiredMethods(manifest.success);
       if (methods.length > 0 && server === undefined) {

@@ -135,6 +135,7 @@ import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as PluginDistribution from "./plugins/PluginDistribution.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
+import * as PluginInteractions from "./plugins/PluginInteractions.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
@@ -1494,6 +1495,7 @@ export const layerWsRpc = (
       const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
       const pluginHost = yield* PluginHost.PluginHost;
+      const pluginInteractions = yield* PluginInteractions.PluginInteractions;
       const pluginDistribution = yield* PluginDistribution.PluginDistribution;
       const mcpSignIn = yield* McpSignIn.McpSignIn;
       const claudeMcpServers = yield* ClaudeMcpServers.ClaudeMcpServers;
@@ -2728,6 +2730,8 @@ export const layerWsRpc = (
         [WS_METHODS.pluginsDiscardDraft]: (input) => pluginHost.discardDraft(input.pluginId),
         [WS_METHODS.pluginsRemoveOldDrafts]: () => pluginHost.removeOldDrafts(),
         [WS_METHODS.pluginsChannel]: (input) => pluginHost.channel(input),
+        [WS_METHODS.pluginsInteractions]: (input) => pluginInteractions.forThread(input),
+        [WS_METHODS.pluginsRespondInteraction]: (input) => pluginInteractions.respond(input),
         [WS_METHODS.pluginsExport]: (input) =>
           pluginDistribution
             .exportZip(input.pluginId)
@@ -3874,6 +3878,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const pluginHost = yield* PluginHost.PluginHost;
+    const pluginInteractions = yield* PluginInteractions.PluginInteractions;
     const pluginDistribution = yield* PluginDistribution.PluginDistribution;
     const sql = yield* SqlClient.SqlClient;
     return HttpRouter.add(
@@ -3993,6 +3998,7 @@ export const layer = Layer.unwrap(
               Layer.provide(
                 Layer.mergeAll(
                   Layer.succeed(PluginHost.PluginHost, pluginHost),
+                  Layer.succeed(PluginInteractions.PluginInteractions, pluginInteractions),
                   Layer.succeed(PluginDistribution.PluginDistribution, pluginDistribution),
                 ),
               ),
