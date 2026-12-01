@@ -95,6 +95,10 @@
       "types": "./src/observability.ts",
       "import": "./src/observability.ts"
     },
+    "./airgap": {
+      "types": "./src/airgap.ts",
+      "import": "./src/airgap.ts"
+    },
     "./otelEnvironment": {
       "types": "./src/otelEnvironment.ts",
       "import": "./src/otelEnvironment.ts"
