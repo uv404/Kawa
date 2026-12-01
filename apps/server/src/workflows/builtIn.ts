@@ -56,13 +56,15 @@ export const continueThread = workflow(
     yield* title(`Continue: ${payload.prompt}`);
     // Lists the run on the thread it wakes, which is not always the one that started it.
     yield* subject({ threadId: thread });
+    // `Delay` already checked that it parses as a duration.
+    const delay = payload.delay as Duration.Input | undefined;
     for (let wake = 1; ; wake++) {
-      if (payload.signal === undefined) yield* sleep(`wake-${wake}`, payload.delay!);
+      if (payload.signal === undefined) yield* sleep(`wake-${wake}`, delay!);
       else {
         yield* wait(`wake-${wake}`, {
           returns: Schema.Json,
           channel: payload.signal,
-          ...(payload.delay === undefined ? {} : { timeout: payload.delay }),
+          ...(delay === undefined ? {} : { timeout: delay }),
         });
       }
       const turn = yield* agent.try(`turn-${wake}`, {

@@ -170,9 +170,9 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
     ),
   );
 
-  const verifiedCopy = Effect.fn("PreviewBrowser.verifiedCopy")(function* (
+  const verifiedCopy = Effect.fn("PreviewBrowser.verifiedCopy")(function* <E>(
     release: PreviewBrowserRelease,
-    source: Stream.Stream<Uint8Array, unknown>,
+    source: Stream.Stream<Uint8Array, E>,
     archivePath: string,
   ) {
     const hash = NodeCrypto.createHash("sha256");
