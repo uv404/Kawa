@@ -28,6 +28,7 @@ import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
+import { ThreadWorkflowRunsPanel } from "./ThreadWorkflowRunsPanel";
 import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
@@ -313,6 +314,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
 
               {density === "full" && !props.draftId && visible.automations ? (
                 <ThreadAutomationsPanel
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                />
+              ) : null}
+
+              {density === "full" && !props.draftId && visible.automations ? (
+                <ThreadWorkflowRunsPanel
                   environmentId={props.environmentId}
                   threadId={props.threadId}
                 />

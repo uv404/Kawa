@@ -575,18 +575,18 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta link another machine vps peer agents work there delegate")],
   },
   {
-    id: "workflows-beta",
+    id: "workflows",
     title: msg("Workflows"),
-    to: "/settings/labs",
+    to: "/settings/threads",
     scope: "environment",
-    searchTerms: [msg("beta workflow durable runs automation steps schedule webhook folder")],
+    searchTerms: [msg("workflow durable runs automation steps schedule webhook folder")],
   },
   {
     id: "workflow-skipped-runs",
     title: msg("Skipped runs kept"),
-    to: "/settings/labs",
+    to: "/settings/threads",
     // Shown only while workflows are on, so search lands on the switch that turns them on.
-    targetId: "workflows-beta",
+    targetId: "workflows",
     scope: "environment",
     searchTerms: [msg("workflow history retention delete old skipped runs webhook")],
   },

@@ -264,3 +264,23 @@ it.effect("list --tag and questions --kind ask the server for only those", () =>
     assert.include((yield* TestConsole.logLines).join("\n"), "run-1  wanted  feature");
   }),
 );
+
+it.effect("start from an agent's shell names the agent's thread, which lists the run", () =>
+  Effect.gen(function* () {
+    const args = ["start", "review", "--key", "pr-1", "--json"];
+    const fromThread = yield* runCli(args, serving("running"), { T3CODE_THREAD_ID: "thread-7" });
+    assert.deepStrictEqual(fromThread.calls, [
+      {
+        action: "start",
+        workflow: "review",
+        input: {},
+        idempotencyKey: "pr-1",
+        thread: "thread-7",
+      },
+    ]);
+    const outside = yield* runCli(args, serving("running"));
+    assert.deepStrictEqual(outside.calls, [
+      { action: "start", workflow: "review", input: {}, idempotencyKey: "pr-1" },
+    ]);
+  }),
+);

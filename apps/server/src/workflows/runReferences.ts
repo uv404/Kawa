@@ -53,6 +53,13 @@ export const subjectSet = (
 ): Effect.Effect<void> =>
   Effect.andThen(store.runSubject(runId, subject), noteFor(store, runId, null, subject));
 
+export const threadReference = (threadId: string): ReferenceInput => ({
+  kind: WorkflowReferenceKind.thread,
+  key: threadId,
+  address: { threadId },
+  title: "",
+});
+
 export const stepReferences = (
   store: WorkflowStore["Service"],
   runId: string,

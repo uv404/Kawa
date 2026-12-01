@@ -417,6 +417,8 @@ export class WorkflowStore extends Context.Service<
       readonly tag?: string | undefined;
       /** Runs about this: the subject's kind and key, or text that is its web address or key. */
       readonly subject?: { readonly kind: string; readonly key: string } | string | undefined;
+      /** Runs that what started them noted touching this, such as the thread that started them. */
+      readonly startedBy?: { readonly kind: string; readonly key: string } | undefined;
     }) => Effect.Effect<ReadonlyArray<RunSummaryRow>>;
     readonly triggerNext: (triggerId: string) => Effect.Effect<string | undefined>;
     readonly triggerSet: (triggerId: string, nextAt: string) => Effect.Effect<void>;
@@ -1428,6 +1430,16 @@ export const make = Effect.gen(function* () {
           : typeof filter.subject === "string"
             ? [sql`(subject_url = ${filter.subject} OR subject_key = ${filter.subject})`]
             : [sql`subject_kind = ${filter.subject.kind} AND subject_key = ${filter.subject.key}`]),
+        // shortcut: a primary-key lookup per run, so a scan of runs; index references by (kind, key) if histories grow large.
+        ...(filter.startedBy === undefined
+          ? []
+          : [
+              sql`EXISTS (
+                SELECT 1 FROM workflow_run_references x
+                WHERE x.run_id = r.run_id AND x.kind = ${filter.startedBy.kind}
+                  AND x.key = ${filter.startedBy.key} AND x.origin = 'trigger'
+              )`,
+            ]),
         ...(filter.kind === undefined
           ? []
           : [

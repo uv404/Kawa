@@ -3278,6 +3278,56 @@ it.effect("an item finds its runs past the newest 500 runs of every subject", ()
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a thread lists the runs it started, even one about something else", () =>
+  Effect.gen(function* () {
+    const { boot } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const issue = {
+          projectId: "p1",
+          tracker: "github",
+          host: "github.com",
+          scope: "acme/app",
+          key: "500",
+          url: "https://github.com/acme/app/issues/500",
+        };
+        const started = yield* workflows.start(
+          "about",
+          { subjects: [issue] },
+          { idempotencyKey: "from-thread", thread: "thread-9" },
+        );
+        const elsewhere = yield* workflows.start(
+          "about",
+          { subjects: [] },
+          { idempotencyKey: "from-nowhere" },
+        );
+        // Started again under its key, by another thread, it stays the first thread's.
+        yield* workflows.start(
+          "about",
+          { subjects: [issue] },
+          { idempotencyKey: "from-thread", thread: "thread-10" },
+        );
+        yield* workflows.waitFor(started.runId, status("waiting"));
+        yield* workflows.waitFor(elsewhere.runId, status("waiting"));
+        const listed = yield* workflows.about({ subject: "thread-9" });
+        assert.deepStrictEqual(
+          listed.runs.map((run) => run.runId),
+          [started.runId],
+        );
+        assert.deepStrictEqual((yield* workflows.about({ subject: "thread-10" })).runs, []);
+        // Ended, it stays listed.
+        yield* workflows.cancel(started.runId);
+        const ended = yield* workflows.about({ subject: "thread-9" });
+        assert.deepStrictEqual(
+          ended.runs.map((run) => [run.runId, run.status]),
+          [[started.runId, "cancelled"]],
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a workflow can take an agent's failure as an answer and go on", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();

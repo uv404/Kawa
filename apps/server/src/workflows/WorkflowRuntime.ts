@@ -781,7 +781,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
 });
 
 /**
- * Workflows behind the Labs switch. While off, `runtime` is not run: no definition file loads and
+ * Workflows behind their settings switch. While off, `runtime` is not run: no definition file loads and
  * no engine runs, and every request is refused. Turning on runs it in a scope of its own, which
  * turning off closes; runs stay stored and go on once it is on again. `where` is as for `make`.
  */
