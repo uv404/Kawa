@@ -34,7 +34,7 @@ Views, slots, agent tools, connectors, skills and workflows are listed in the ma
 
 ## A view in chat is a tool call
 
-The agent places a view in its thread with `plugin_show`, whose small result (plugin, view, and up to 4 KB of JSON `input`) is stored on the thread's tool call like `html_render`'s. The thread needs no new record and the websocket carries nothing new per message; clients turn the stored result into a row, and the view loads like any other placement. The input is capped because every stored tool result shares one metadata budget, so a view that needs more data loads it through its own server code.
+The agent places a view in its thread with `plugin_show`, whose small result (plugin, view, and up to 4 KB of JSON `input`) is stored on the thread's tool call like `html_render`'s. The thread needs no new record and the websocket carries nothing new per message; clients turn the stored result into a row, and the view loads like any other placement. The input is capped because every stored tool result shares one metadata budget, so a view that needs more data loads it through its own server code. Pinning the view from chat saves that input in the plugin's settings record, and the view gets it wherever it is placed; a placement that passes its own input, like a tool call display, keeps it.
 
 A plugin can also show calls of its own agent tools with one of its views (`toolCallDisplays`). Only its own: restyling MCP or built-in tools by name would need conflict rules between plugins. The default row is the fallback whenever the view is off, loading, missing or throws, so a broken display never hides what the agent did.
 
@@ -48,7 +48,7 @@ One raw recursive `fs.watch` on the plugins folder only marks plugins dirty. Aft
 
 ## Draft state is the folder's location
 
-A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the folder. A flag in `plugin.json` or a database row could disagree with the folder after a crash or a manual copy, and would leak thread ids into exports. Everything else addresses a draft as `<id>@<threadId>`, so a draft copy of a kept plugin gets its own worker, build cache and storage while the kept one keeps running. The copy starts with empty storage rather than reading the kept plugin's; it can never change the kept plugin's data, and its storage is dropped on Keep or Discard. MCP tool names cannot hold that key, so a draft's agent tools share the kept plugin's names and resolve to the draft only in its own thread.
+A draft lives in `plugins/.drafts/<threadId>/<id>/`, and keeping it moves the folder. A flag in `plugin.json` or a database row could disagree with the folder after a crash or a manual copy, and would leak thread ids into exports. Everything else addresses a draft as `<id>@<threadId>`, so a draft copy of a kept plugin gets its own worker, build cache and storage while the kept one keeps running. The copy starts with empty storage rather than reading the kept plugin's; it can never change the kept plugin's data, and its storage is dropped on Keep or Discard. MCP tool names cannot hold that key, so a draft's agent tools share the kept plugin's names and resolve to the draft only in its own thread. Deleting a thread deletes its drafts, and each start removes drafts of threads that no longer exist, so a deletion while the server was down is caught up.
 
 ## On/off and origin live in server settings, not the folder
 
@@ -84,7 +84,7 @@ Server code publishes with `api.publish(channel, value)`; a view reads it with `
 
 ## Agent tools are listed from the manifest and hidden, not removed
 
-Each `agentTools` entry becomes the MCP tool `<pluginId>__<name>` without starting the plugin, so listing tools costs nothing. MCP has no way to remove a tool, so a plugin that is turned off or deleted keeps its registration and fails its visibility check, which also makes calls to it fail as not found. Cancel and the time limit end the plugin's worker, the only way to stop code stuck in a loop, along with what it started through `api.spawn`.
+Each `agentTools` entry becomes the MCP tool `<pluginId>__<name>` without starting the plugin, so listing tools costs nothing. MCP has no way to remove a tool, so a plugin that is turned off or deleted keeps its registration and fails its visibility check, which also makes calls to it fail as not found. Turning it off for one project hides its tools from that project's threads the same way: `/mcp` resolves the calling thread's project per request. Cancel and the time limit end the plugin's worker, the only way to stop code stuck in a loop, along with what it started through `api.spawn`.
 
 ## Connector credentials never reach plugin code
 
@@ -102,7 +102,7 @@ A plugin lists the skills it needs in `"skills"`. Loading a plugin or connecting
 
 ## MCP connectors are names in the shared MCP server list
 
-A plugin lists servers in `"mcpServers"` by their name in Claude Code's config, the same list the Settings MCP servers page edits, and calls them with `api.mcp.tools(server)` and `api.mcp.call(server, tool, args)`. The launch (with its env and header secrets) is resolved and run on the main side, so the plugin never sees it. A server missing from the list shows **Needs <name> · Add it** in the view and Settings, which opens the MCP servers page; a server that fails to connect fails that call with text, and the view decides how to show it.
+A plugin lists servers in `"mcpServers"` by their name in Claude Code's config, the same list the Settings MCP servers page edits, and calls them with `api.mcp.tools(server, { projectId })` and `api.mcp.call(server, tool, args, { projectId })`; a project adds its `.mcp.json` and local servers, as it does for Claude Code. Plugin server code does not know which project a call is for, so the view passes it. The launch (with its env and header secrets) is resolved and run on the main side, so the plugin never sees it. One running server per launch serves every call until it sits idle for a few minutes; one that fails or hangs is dropped and started again on the next call. A server missing from the list shows **Needs <name> · Add it** in the view and Settings, which opens the MCP servers page; a server that fails to connect fails that call with text, and the view decides how to show it.
 
 ## The authoring guide comes with `plugin_draft`
 
@@ -110,4 +110,4 @@ How to build a plugin is text in `packages/shared/src/pluginAuthoring.ts`, retur
 
 ## Events notify; they never wait
 
-Server code subscribes with `api.on(name, handler)` (`thread.created`, `thread.deleted`, `turn.finished`). The host follows live application events and only posts a message to each subscribed worker: it never waits for a handler, and a handler's result or error stays in the worker, so a slow or broken plugin cannot delay or change Tonicode. `turn.finished` is a run reaching a terminal status; runs are updated again after they end, so recent run ids are de-duplicated. Events reach only server code that is already running.
+Server code subscribes with `api.on(name, handler)` (`thread.created`, `thread.deleted`, `turn.finished`). The host follows live application events and only posts a message to each subscribed worker: it never waits for a handler, and a handler's result or error stays in the worker, so a slow or broken plugin cannot delay or change Tonicode. `turn.finished` is a run reaching a terminal status; runs are updated again after they end, so recent run ids are de-duplicated. Server code subscribes when it starts, so a plugin lists the events it handles in `"events"` in `plugin.json`, and the host starts its server code to deliver one when nothing of it is running, as it does for agent tools. Each delivery waits for the worker to finish starting, because its `api.on` subscriptions are only known then, and the event stream forks each emit so a slow start holds up nobody.

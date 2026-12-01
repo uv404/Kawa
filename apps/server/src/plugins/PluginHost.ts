@@ -5,6 +5,7 @@ import * as NodeURL from "node:url";
 import * as NodeWorkerThreads from "node:worker_threads";
 
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -12,6 +13,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as PubSub from "effect/PubSub";
@@ -47,6 +49,7 @@ import {
   ThreadId,
   type PluginViewPlacement,
 } from "@t3tools/contracts";
+import { PLUGIN_SHOW_MAX_INPUT_BYTES } from "@t3tools/shared/toolOutput";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { resolveClaudeUserConfigDir } from "../provider/ClaudeSkillSettings.ts";
@@ -162,6 +165,8 @@ export class PluginHost extends Context.Service<
     }) => Effect.Effect<void, PluginError>;
     /** Deletes a draft with its build cache and scratch storage. */
     readonly discardDraft: (key: string) => Effect.Effect<void, PluginError>;
+    /** Deletes drafts with no file changed in a week; returns how many. */
+    readonly removeOldDrafts: () => Effect.Effect<number>;
     /** Deletes every draft a thread owns; called when the thread is deleted, not archived. */
     readonly removeThreadDrafts: (threadId: string) => Effect.Effect<void, PluginError>;
     /** Rebuilds the plugin and stops its worker thread, so the next call runs fresh code. */
@@ -172,8 +177,9 @@ export class PluginHost extends Context.Service<
      */
     readonly provideApi: (namespace: string, handler: PluginApiHandler) => Effect.Effect<void>;
     /**
-     * Sends an event to the running server code that subscribed with `api.on(name, handler)`.
-     * Never waits for a handler: plugins are notified, they cannot delay or change Tonicode.
+     * Sends an event to server code that subscribed with `api.on(name, handler)`, starting code that
+     * declares it in `events` when it is not running. Completes once posted; never waits for a
+     * handler, so plugins cannot delay or change Tonicode.
      */
     readonly emit: (name: string, payload: unknown) => Effect.Effect<void>;
     /** Saves or (with `null`) deletes a connector's credential; plugins see the new status. */
@@ -195,7 +201,9 @@ const requiredMethods = (manifest: PluginManifest | undefined) => [
 const isPluginFolderName = (pluginId: string) =>
   pluginId !== "" && !pluginId.startsWith(".") && !/[\\/:@]/.test(pluginId);
 
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const DRAFTS_FOLDER = ".drafts";
+const OLD_DRAFT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // A draft's thread folder (its id with `:` as `~`); paths and Windows-reserved characters get none.
 const DRAFT_THREAD_FOLDER = /^[A-Za-z0-9_~-]+$/;
 const threadFolder = (threadId: string) => draftPluginKey("", threadId).slice(1);
@@ -291,6 +299,8 @@ const spawn = (...args) => {
   }
   return child;
 };
+const projectOption = (options) =>
+  options.projectId === undefined ? {} : { projectId: String(options.projectId) };
 const api = {
   ...workerData.api,
   spawn,
@@ -313,8 +323,9 @@ const api = {
     eventHandlers.get(key).push(handler);
   },
   mcp: {
-    tools: (server) => request("mcp.tools", { server: String(server) }),
-    call: (server, tool, args) => request("mcp.call", { server: String(server), tool: String(tool), args }),
+    tools: (server, options = {}) => request("mcp.tools", { server: String(server), ...projectOption(options) }),
+    call: (server, tool, args, options = {}) =>
+      request("mcp.call", { server: String(server), tool: String(tool), args, ...projectOption(options) }),
   },
   connectors: {
     fetch: async (connectorId, path, init = {}) => {
@@ -867,12 +878,13 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return [...folders, ...drafts.flat().toSorted()];
   });
 
-  /** mtime and size of every source file, so duplicate or lost watch events cannot cause extra or missed builds. */
-  const fingerprint = Effect.fn("PluginHost.fingerprint")(function* (pluginId: string) {
+  /** Every source file with its mtime and size, or undefined when the folder is gone. */
+  const sourceFiles = Effect.fn("PluginHost.sourceFiles")(function* (pluginId: string) {
     const root = dirOf(pluginId);
-    const entries: Array<string> = [];
+    const files: Array<{ readonly path: string; readonly mtime: number; readonly size: bigint }> =
+      [];
     const walk: (relative: string) => Effect.Effect<void, PlatformError.PlatformError> = Effect.fn(
-      "PluginHost.fingerprintWalk",
+      "PluginHost.sourceFilesWalk",
     )(function* (relative: string) {
       const names = yield* fs.readDirectory(path.join(root, relative));
       for (const name of names.toSorted()) {
@@ -881,7 +893,11 @@ export const make = Effect.fn("PluginHost.make")(function* (
         const info = yield* fs.stat(path.join(root, child));
         if (info.type === "Directory") yield* walk(child);
         else if (info.type === "File") {
-          entries.push(`${child}:${info.mtime.valueOrUndefined?.getTime()}:${info.size}`);
+          files.push({
+            path: child,
+            mtime: info.mtime.valueOrUndefined?.getTime() ?? 0,
+            size: info.size,
+          });
         }
       }
     });
@@ -890,8 +906,17 @@ export const make = Effect.fn("PluginHost.make")(function* (
       // A folder deleted or replaced mid-walk is gone or rescanned on its next event.
       Effect.orElseSucceed(() => false),
     );
-    if (!found) return undefined;
-    return NodeCrypto.createHash("sha1").update(entries.join("\n")).digest("hex").slice(0, 16);
+    return found ? files : undefined;
+  });
+
+  /** mtime and size of every source file, so duplicate or lost watch events cannot cause extra or missed builds. */
+  const fingerprint = Effect.fn("PluginHost.fingerprint")(function* (pluginId: string) {
+    const files = yield* sourceFiles(pluginId);
+    if (files === undefined) return undefined;
+    return NodeCrypto.createHash("sha1")
+      .update(files.map((file) => `${file.path}:${file.mtime}:${file.size}`).join("\n"))
+      .digest("hex")
+      .slice(0, 16);
   });
 
   const installed = settings.getSettings.pipe(Effect.map(({ plugins }) => plugins.installed));
@@ -1091,6 +1116,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
           const record = records && Object.hasOwn(records, info.id) ? records[info.id] : undefined;
           const disabledIn = record?.disabledIn;
           const viewPlacements = record?.viewPlacements;
+          const viewInputs = record?.viewInputs;
           const draft = parseDraftPluginKey(info.id);
           const named = info.manifest?.connectors ?? [];
           return {
@@ -1100,6 +1126,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
             ...(failure === undefined ? {} : { error: failure }),
             ...(disabledIn?.length ? { disabledIn } : {}),
             ...(viewPlacements ? { viewPlacements } : {}),
+            ...(viewInputs ? { viewInputs } : {}),
             ...(safeMode ? { safeMode } : {}),
             ...(named.length > 0
               ? {
@@ -1553,8 +1580,19 @@ export const make = Effect.fn("PluginHost.make")(function* (
   );
 
   const setViewPlacements = Effect.fn("PluginHost.setViewPlacements")(
-    function* ({ pluginId, viewId, placements }: PluginSetViewPlacementsInput) {
+    function* ({ pluginId, viewId, placements, input }: PluginSetViewPlacementsInput) {
       yield* pluginFolder(pluginId);
+      if (input !== undefined) {
+        const tooLarge = new PluginError({
+          pluginId,
+          reason: "invalid-input",
+          detail: `input must be JSON of at most ${PLUGIN_SHOW_MAX_INPUT_BYTES} bytes`,
+        });
+        const json = yield* encodeJson(input).pipe(Effect.mapError(() => tooLarge));
+        if (new TextEncoder().encode(json).byteLength > PLUGIN_SHOW_MAX_INPUT_BYTES) {
+          return yield* tooLarge;
+        }
+      }
       const view = loaded.get(pluginId)?.manifest?.views?.find(({ id }) => id === viewId);
       if (!view) {
         return yield* new PluginError({ pluginId, reason: "not-found", detail: `view ${viewId}` });
@@ -1582,6 +1620,9 @@ export const make = Effect.fn("PluginHost.make")(function* (
                 enabled: true,
                 ...rest,
                 ...(Object.keys(viewPlacements).length > 0 ? { viewPlacements } : {}),
+                ...(input === undefined
+                  ? {}
+                  : { viewInputs: { ...record?.viewInputs, [viewId]: input } }),
               },
             },
           },
@@ -1918,6 +1959,26 @@ export const make = Effect.fn("PluginHost.make")(function* (
     yield* removeEmptyThreadFolder(draft.threadId);
   });
 
+  const removeOldDrafts = Effect.fn("PluginHost.removeOldDrafts")(function* () {
+    const cutoff = (yield* Clock.currentTimeMillis) - OLD_DRAFT_AGE_MS;
+    const drafts = (yield* pluginFolders()).filter((key) => parseDraftPluginKey(key) !== undefined);
+    // The folder's own mtime counts too, so a draft with no files yet is not old.
+    const old = yield* Effect.filter(drafts, (key) =>
+      Effect.gen(function* () {
+        const files = yield* sourceFiles(key);
+        const folder = yield* fs.stat(dirOf(key)).pipe(Effect.option);
+        if (files === undefined || Option.isNone(folder)) return false;
+        const changed = [
+          folder.value.mtime.valueOrUndefined?.getTime() ?? 0,
+          ...files.map((f) => f.mtime),
+        ];
+        return changed.every((mtime) => mtime < cutoff);
+      }),
+    );
+    yield* Effect.forEach(old, (key) => discardDraft(key).pipe(Effect.ignore), { discard: true });
+    return old.length;
+  });
+
   const removeThreadDrafts = Effect.fn("PluginHost.removeThreadDrafts")(function* (
     threadId: string,
   ) {
@@ -1949,19 +2010,54 @@ export const make = Effect.fn("PluginHost.make")(function* (
     apiProviders.set(namespace, handler);
   });
 
-  // shortcut: reaches only server code already running (started by a view, call or channel); start
-  // subscribed plugins on boot if plugins need events while nothing of theirs is open.
-  const emit = (name: string, payload: unknown) =>
-    Effect.sync(() => {
-      for (const worker of workers.values()) {
-        if (!worker.events.has(name)) continue;
-        try {
-          worker.thread.postMessage({ type: "event", name, payload });
-        } catch {
-          // A worker that is stopping has nobody left to notify.
-        }
-      }
-    });
+  const declaresEvent = (info: PluginInfo, name: string) =>
+    !failures.has(info.id) &&
+    info.error === undefined &&
+    info.manifest?.server !== undefined &&
+    info.manifest.events?.some((event) => event === name) === true;
+
+  /** Waits for the worker to finish starting, so its `api.on` subscriptions are known, then posts. */
+  const deliverEvent = Effect.fn("PluginHost.deliverEvent")(function* (
+    pluginId: string,
+    name: string,
+    payload: unknown,
+  ) {
+    let worker = workers.get(pluginId);
+    const info = loaded.get(pluginId);
+    if (worker === undefined) {
+      if (info === undefined || !declaresEvent(info, name) || !(yield* isEnabled(pluginId))) return;
+      const manifest = info.manifest!;
+      worker = yield* buildServer(pluginId, manifest.server!).pipe(
+        Effect.flatMap(({ file }) => startWorker(pluginId, file, requiredMethods(manifest))),
+      );
+    }
+    yield* Deferred.await(worker.ready);
+    if (!worker.events.has(name)) return;
+    const thread = worker.thread;
+    // A worker that is stopping has nobody left to notify.
+    yield* Effect.try({
+      try: () => thread.postMessage({ type: "event", name, payload }),
+      catch: () => undefined,
+    }).pipe(Effect.ignore);
+  });
+
+  const emit = Effect.fn("PluginHost.emit")(function* (name: string, payload: unknown) {
+    const targets = new Set([
+      ...workers.keys(),
+      ...[...loaded.values()].filter((info) => declaresEvent(info, name)).map((info) => info.id),
+    ]);
+    yield* Effect.forEach(
+      targets,
+      (pluginId) =>
+        deliverEvent(pluginId, name, payload).pipe(
+          Effect.tapError((error) =>
+            Effect.logWarning("delivering a plugin event failed", { pluginId, error }),
+          ),
+          Effect.ignore,
+        ),
+      { concurrency: "unbounded", discard: true },
+    );
+  });
 
   return PluginHost.of({
     createDraft,
@@ -1969,6 +2065,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     install,
     discardDraft,
     removeThreadDrafts,
+    removeOldDrafts,
     callAgentTool,
     check,
     reload,

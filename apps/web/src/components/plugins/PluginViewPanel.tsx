@@ -114,6 +114,7 @@ export function PluginViewPanel(props: {
   projectId?: ProjectId | undefined;
   /** False while the placement is mounted but not shown; push and timers pause. */
   shown: boolean;
+  /** Left out, the view gets the input it was pinned from chat with, if any. */
   input?: unknown;
   /** Shown instead of the view whenever it cannot show, as in a tool call's custom display. */
   fallback?: ReactNode;
@@ -198,7 +199,7 @@ export function PluginViewPanel(props: {
             version={`${revision}#${attempt}`}
             call={call}
             fetchFile={fetchFile}
-            input={props.input}
+            input={"input" in props ? props.input : plugin?.viewInputs?.[props.viewId]}
             onRetry={() => setAttempt((value) => value + 1)}
             fallback={props.fallback}
           />

@@ -13179,5 +13179,10 @@
   "a9cc9d8af04a60f7": "Merging it publishes the plugin.",
   "82f2cd2639fb177d": "Pushed {branch}, but could not open the merge request",
   "1309d447bb255521": "Open merge request",
-  "b10b7c5e5af22789": "Publish"
+  "b10b7c5e5af22789": "Publish",
+  "48b922400de59e63": "Remove old drafts",
+  "7e4b78f67058b77d": "Delete every draft nobody changed in the last week?",
+  "425ecb6976b1333e": "No draft is older than a week.",
+  "1b020cd7b931f33e": "Removed {count, plural, one {{count} draft} other {{count} drafts}}.",
+  "7168b321a56c6d15": "A draft shows only in the thread that made it. Keep it to use it everywhere. Drafts use {size}."
 }

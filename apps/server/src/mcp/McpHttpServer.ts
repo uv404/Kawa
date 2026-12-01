@@ -28,6 +28,7 @@ import {
   RuntimeMode,
   OrchestrationV2LinkedSender,
   type PluginInfo,
+  type ProjectId,
   ThreadId,
 } from "@t3tools/contracts";
 
@@ -340,19 +341,25 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
   };
   // Every request reads it, and a remote added mid-thread shows the tools within a minute.
-  const forgeOfThread = yield* Cache.make({
+  const projectOfThread = yield* Cache.make({
     capacity: 1_000,
     timeToLive: Duration.minutes(1),
-    lookup: (threadId: ThreadId): Effect.Effect<boolean | undefined> =>
-      Option.isNone(pullRequests) || Option.isNone(projections)
-        ? Effect.undefined
+    lookup: (
+      threadId: ThreadId,
+    ): Effect.Effect<{ readonly projectId?: ProjectId; readonly forge?: boolean }> =>
+      Option.isNone(projections)
+        ? Effect.succeed({})
         : projections.value.getThreadShell(threadId).pipe(
             Effect.flatMap((thread) =>
               thread === null
-                ? Effect.undefined
-                : pullRequests.value.servesProject(thread.projectId),
+                ? Effect.succeed({})
+                : Option.isNone(pullRequests)
+                  ? Effect.succeed({ projectId: thread.projectId })
+                  : pullRequests.value
+                      .servesProject(thread.projectId)
+                      .pipe(Effect.map((forge) => ({ projectId: thread.projectId, forge }))),
             ),
-            Effect.orElseSucceed(() => undefined),
+            Effect.orElseSucceed(() => ({})),
           ),
   });
   const authenticateRequest = Effect.fn("McpHttpServer.authenticateRequest")(function* (
@@ -388,10 +395,10 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const { linkedEnvironments, agentFeedback, workflows } = yield* settingsFlags;
     if (limited.client?.linked === true && !linkedEnvironments) return linkedEnvironmentsOff;
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
-    const forge =
+    const { projectId, forge } =
       limited.thread === undefined
-        ? undefined
-        : yield* Cache.get(forgeOfThread, limited.thread.threadId);
+        ? {}
+        : yield* Cache.get(projectOfThread, limited.thread.threadId);
     return {
       ...limited,
       linkedEnvironments,
@@ -399,6 +406,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       workflows,
       origin,
       ...(forge === undefined ? {} : { forge }),
+      ...(projectId === undefined ? {} : { projectId }),
     };
   });
   // Untraced: a span here would wrap the tool call; the HTTP server span already covers it.
@@ -1533,10 +1541,8 @@ export const layerPluginAgentTools = Layer.effectDiscard(
             McpSchema.EnabledWhen,
             () =>
               McpInvocationContext.hiddenFromOutsideClients() &&
-              PluginAgentTools.entryForThread(
-                active.get(name),
-                PluginAgentTools.callerThreadId(),
-              ) !== undefined,
+              PluginAgentTools.entryForCaller(active.get(name), PluginAgentTools.caller()) !==
+                undefined,
           ),
           handle: (payload) =>
             PluginAgentTools.callAgentTool(() => active.get(name), payload, notifyProgress).pipe(

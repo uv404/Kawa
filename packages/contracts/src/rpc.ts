@@ -579,6 +579,7 @@ export const WS_METHODS = {
   pluginsDelete: "plugins.delete",
   pluginsKeepDraft: "plugins.keepDraft",
   pluginsDiscardDraft: "plugins.discardDraft",
+  pluginsRemoveOldDrafts: "plugins.removeOldDrafts",
   pluginsChannel: "plugins.channel",
   pluginsExport: "plugins.export",
   pluginsImport: "plugins.import",
@@ -1939,6 +1940,12 @@ const WsPluginsDiscardDraftRpc = Rpc.make(WS_METHODS.pluginsDiscardDraft, {
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
 });
 
+const WsPluginsRemoveOldDraftsRpc = Rpc.make(WS_METHODS.pluginsRemoveOldDrafts, {
+  payload: Schema.Struct({}),
+  success: Schema.Number,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsPluginsChannelRpc = Rpc.make(WS_METHODS.pluginsChannel, {
   payload: PluginChannelInput,
   success: Schema.Unknown,
@@ -2924,6 +2931,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsDeleteRpc,
   WsPluginsKeepDraftRpc,
   WsPluginsDiscardDraftRpc,
+  WsPluginsRemoveOldDraftsRpc,
   WsPluginsChannelRpc,
   WsPluginsExportRpc,
   WsPluginsImportRpc,

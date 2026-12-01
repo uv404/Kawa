@@ -32,7 +32,10 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     send({
       jsonrpc: "2.0",
       id: request.id,
-      result: { content: [{ type: "text", text: `echo: ${request.params.arguments.text}` }] },
+      result: {
+        content: [{ type: "text", text: `echo: ${request.params.arguments.text}` }],
+        structuredContent: { pid: process.pid },
+      },
     });
   }
 });

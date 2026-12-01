@@ -54,6 +54,8 @@ export const layer = Layer.effectDiscard(
     const host = yield* PluginHost.PluginHost;
     const events = yield* OrchestrationEventStore.OrchestrationEventStore;
     const finishedRuns = new Set<string>();
+    // Loads every manifest, so plugins that declare events are known before the first one.
+    yield* host.list().pipe(Effect.ignore, Effect.forkScoped);
     const latest = yield* events.latestApplicationSequence;
     yield* events.streamApplicationEvents({ afterSequence: latest }).pipe(
       Stream.runForEach((stored) => {
@@ -66,7 +68,8 @@ export const layer = Layer.effectDiscard(
             finishedRuns.delete(finishedRuns.values().next().value ?? "");
           }
         }
-        return host.emit(event.name, event.payload);
+        // Forked: starting a plugin's server code for the event must not hold up the next one.
+        return host.emit(event.name, event.payload).pipe(Effect.forkScoped, Effect.asVoid);
       }),
       Effect.catch((error) => Effect.logWarning("plugin events stopped", error)),
       Effect.forkScoped,

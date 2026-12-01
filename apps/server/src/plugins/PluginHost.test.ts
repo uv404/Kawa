@@ -10,6 +10,7 @@ import {
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -846,6 +847,24 @@ describe("PluginHost", () => {
         main: ["page"],
       });
 
+      // A pin from chat saves the view's chat input; an oversized one is refused.
+      yield* host.setViewPlacements({
+        pluginId,
+        viewId: "main",
+        placements: ["page"],
+        input: { boardId: "b1" },
+      });
+      expect((yield* host.list())[0]?.viewInputs).toEqual({ main: { boardId: "b1" } });
+      const oversized = yield* host
+        .setViewPlacements({
+          pluginId,
+          viewId: "main",
+          placements: ["page"],
+          input: "x".repeat(5_000),
+        })
+        .pipe(Effect.flip);
+      expect(oversized.reason).toBe("invalid-input");
+
       const disallowed = yield* host
         .setViewPlacements({ pluginId, viewId: "main", placements: ["status-item"] })
         .pipe(Effect.flip);
@@ -1169,6 +1188,19 @@ describe("PluginHost", () => {
       expect(yield* fs.exists(fresh.folder)).toBe(false);
       yield* host.removeThreadDrafts("thread-2");
       expect(yield* fs.exists(path.join(pluginsDir, ".drafts", "thread-2"))).toBe(false);
+
+      // Remove old drafts: only drafts with nothing changed in a week, empty new ones kept.
+      const stale = yield* host.createDraft("thread-3", "notes");
+      yield* host.createDraft("thread-4", "notes");
+      yield* host.createDraft("thread-4", "empty");
+      const weekAgo = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 8 }));
+      for (const name of [...(yield* fs.readDirectory(stale.folder, { recursive: true })), ""]) {
+        yield* fs.utimes(path.join(stale.folder, name), weekAgo, weekAgo);
+      }
+      expect(yield* host.removeOldDrafts()).toBe(1);
+      expect(yield* fs.exists(stale.folder)).toBe(false);
+      expect((yield* host.list()).map((plugin) => plugin.id)).toContain("notes@thread-4");
+      expect((yield* host.list()).map((plugin) => plugin.id)).toContain("empty@thread-4");
 
       for (const key of ["notes", "../x@thread-1", "notes@../..", "notes@a:b"]) {
         expect((yield* host.discardDraft(key).pipe(Effect.flip)).reason).toBe("not-found");

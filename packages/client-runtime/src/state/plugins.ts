@@ -73,6 +73,10 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-command:plugins:discard-draft",
       tag: WS_METHODS.pluginsDiscardDraft,
     }),
+    removeOldDrafts: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:remove-old-drafts",
+      tag: WS_METHODS.pluginsRemoveOldDrafts,
+    }),
     exportZip: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:plugins:export",
       tag: WS_METHODS.pluginsExport,

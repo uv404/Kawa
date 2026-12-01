@@ -1,4 +1,4 @@
-import type { PluginAgentTool, PluginInfo } from "@t3tools/contracts";
+import type { PluginAgentTool, PluginInfo, ProjectId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -13,6 +13,7 @@ export interface AgentToolEntry {
   readonly pluginId: string;
   readonly tool: PluginAgentTool;
   readonly draftThreadId?: string;
+  readonly disabledIn?: ReadonlyArray<ProjectId>;
 }
 
 /**
@@ -29,6 +30,7 @@ export const activeAgentTools = (plugins: ReadonlyArray<PluginInfo>) => {
         pluginId: plugin.id,
         tool,
         ...(plugin.draftThreadId === undefined ? {} : { draftThreadId: plugin.draftThreadId }),
+        ...(plugin.disabledIn?.length ? { disabledIn: plugin.disabledIn } : {}),
       };
       tools.set(name, [...(tools.get(name) ?? []), entry]);
     }
@@ -44,12 +46,31 @@ export const entryForThread = (
   entries?.find((entry) => entry.draftThreadId !== undefined && entry.draftThreadId === threadId) ??
   entries?.find((entry) => entry.draftThreadId === undefined);
 
-/** The thread of the MCP request this fiber serves, read synchronously for EnabledWhen. */
-export const callerThreadId = (): string | undefined => {
+interface Caller {
+  readonly threadId?: string | undefined;
+  readonly projectId?: ProjectId | undefined;
+}
+
+/** `entryForThread`, unless the plugin is turned off in the caller thread's project. */
+export const entryForCaller = (
+  entries: ReadonlyArray<AgentToolEntry> | undefined,
+  { threadId, projectId }: Caller,
+) => {
+  const entry = entryForThread(entries, threadId);
+  return projectId !== undefined && entry?.disabledIn?.includes(projectId) ? undefined : entry;
+};
+
+const callerOf = (scope: McpInvocationContext.McpInvocationScope | undefined): Caller => ({
+  threadId: scope?.thread?.threadId,
+  projectId: scope?.projectId,
+});
+
+/** The thread and project of the MCP request this fiber serves, read synchronously for EnabledWhen. */
+export const caller = (): Caller => {
   const fiber = Fiber.getCurrent();
-  const scope =
-    fiber && Context.getOrUndefined(fiber.context, McpInvocationContext.McpInvocationContext);
-  return scope?.thread?.threadId;
+  return callerOf(
+    fiber && Context.getOrUndefined(fiber.context, McpInvocationContext.McpInvocationContext),
+  );
 };
 
 const text = (value: string, isError = false) =>
@@ -72,7 +93,7 @@ export const callAgentTool = Effect.fn("PluginAgentTools.callAgentTool")(functio
   if (Option.isNone(scope) || scope.value.thread === undefined) {
     return text("Plugin agent tools can be called only from a thread.", true);
   }
-  const entry = entryForThread(entries(), scope.value.thread.threadId);
+  const entry = entryForCaller(entries(), callerOf(scope.value));
   if (entry === undefined) return text("This tool is no longer available.", true);
   const host = yield* PluginHost.PluginHost;
   const request = yield* McpSchema.McpRequestContext;
