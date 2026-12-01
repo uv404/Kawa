@@ -44,4 +44,16 @@ installed by hand: copy it from the offline package, or extract its archive into
 `~/.t3/runtime/versions/<version>` on the host. If the runtime is missing, adding the environment
 fails right away and says what to install.
 
+## Agent browser
+
+`html_preview` and `plugin_preview` use a headless Chrome that normally downloads on first use. In
+airgap mode T3 Code installs it from `chrome-headless-shell-<platform>.zip` in the `tools` folder of
+its home (`~/.t3/tools`), or from the folder `T3CODE_CHROME_HEADLESS_SHELL_DIR` names. The offline
+package carries the zips. If the zip is missing, the tool says where to copy it.
+
+## Plugins
+
+Plugins without npm dependencies build and install as usual. A plugin whose `package.json` lists
+dependencies cannot install, because that needs the npm registry.
+
 Links you select, such as documentation links, still open in your browser.

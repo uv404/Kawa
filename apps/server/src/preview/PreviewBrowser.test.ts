@@ -81,6 +81,7 @@ const makeHarness = Effect.fn("test.makePreviewBrowser")(function* (
     readonly body?: Stream.Stream<Uint8Array>;
     readonly wait?: Duration.Input;
     readonly unsupported?: boolean;
+    readonly localArchive?: "present" | "missing";
   } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -91,6 +92,12 @@ const makeHarness = Effect.fn("test.makePreviewBrowser")(function* (
   const sha256 =
     options.sha256 ?? Hex.encode(yield* digest.digest(Digest.sha256, archive).pipe(Effect.orDie));
   const requests: Array<string> = [];
+  const localArchive =
+    options.localArchive === undefined ? undefined : path.join(baseDir, "bundled", "browser.zip");
+  if (options.localArchive === "present" && localArchive !== undefined) {
+    yield* fs.makeDirectory(path.dirname(localArchive));
+    yield* fs.writeFile(localArchive, archive);
+  }
   const browser = yield* PreviewBrowser.makePreviewBrowser({
     baseDir,
     release: options.unsupported
@@ -101,6 +108,7 @@ const makeHarness = Effect.fn("test.makePreviewBrowser")(function* (
           url: "https://storage.googleapis.com/chrome-headless-shell-fixture.zip",
           bytes: archive.byteLength,
           sha256,
+          ...(localArchive === undefined ? {} : { localArchive }),
         },
     ...(options.wait === undefined ? {} : { wait: options.wait }),
   }).pipe(
@@ -176,6 +184,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PreviewBrowser",
       expect(yield* fs.readDirectory(installRoot)).toEqual([]);
       yield* browser.executable.pipe(Effect.flip);
       expect(requests).toHaveLength(2);
+    }),
+  );
+
+  it.effect("installs from a local archive without the network", () =>
+    Effect.gen(function* () {
+      const { browser, path, installRoot, requests } = yield* makeHarness({
+        localArchive: "present",
+      });
+
+      expect(yield* browser.executable).toBe(path.join(installRoot, "1.2.3", executableName));
+      expect(requests).toEqual([]);
+    }),
+  );
+
+  it.effect("names where to copy a missing local archive", () =>
+    Effect.gen(function* () {
+      const { browser, path, baseDir, requests } = yield* makeHarness({ localArchive: "missing" });
+
+      const error = yield* browser.executable.pipe(Effect.flip);
+
+      expect(error.message).toContain(path.join(baseDir, "bundled", "browser.zip"));
+      expect(requests).toEqual([]);
     }),
   );
 
