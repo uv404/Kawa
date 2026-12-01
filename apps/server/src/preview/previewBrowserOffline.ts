@@ -10,9 +10,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-export const CHROME_HEADLESS_SHELL_DIR_ENV = "T3CODE_CHROME_HEADLESS_SHELL_DIR";
+const CHROME_HEADLESS_SHELL_DIR_ENV = "T3CODE_CHROME_HEADLESS_SHELL_DIR";
 
-export const chromeHeadlessShellZipName = (chromePlatform: string) =>
+const chromeHeadlessShellZipName = (chromePlatform: string) =>
   `chrome-headless-shell-${chromePlatform}.zip`;
 
 /** The local zip to install from, or undefined to download it. */

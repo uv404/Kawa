@@ -22,11 +22,7 @@ import * as ServerConfig from "../config.ts";
 import { resolveOfflineBrowserArchive } from "./previewBrowserOffline.ts";
 import { openZipArchive } from "../zipArchive.ts";
 
-export {
-  previewBrowserRelease,
-  VERSION,
-  type PreviewBrowserRelease,
-} from "./previewBrowserRelease.ts";
+export { VERSION, type PreviewBrowserRelease } from "./previewBrowserRelease.ts";
 import { previewBrowserRelease, type PreviewBrowserRelease } from "./previewBrowserRelease.ts";
 
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);

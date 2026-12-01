@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -25,6 +26,7 @@ export type PluginInteractionOutcome =
   | { readonly status: "cancelled" }
   | { readonly status: "timedOut" };
 
+const encodeJsonPayload = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Json));
 const RequestInputArgs = Schema.Struct({
   threadId: ThreadId,
   rendererId: Schema.String,
@@ -62,7 +64,7 @@ export class PluginInteractions extends Context.Service<
   }
 >()("t3/plugins/PluginInteractions") {}
 
-export const make = Effect.fn("PluginInteractions.make")(function* () {
+const make = Effect.fn("PluginInteractions.make")(function* () {
   const host = yield* PluginHost.PluginHost;
   const pending = new Map<
     string,
@@ -92,24 +94,25 @@ export const make = Effect.fn("PluginInteractions.make")(function* () {
         `ui.requestInput: add { "renderer": "${input.rendererId}", "view": "<view id>" } to "pendingInteractions" in ${PLUGIN_MANIFEST_FILE_NAME} first`,
       );
     }
-    // Structured clone lets Dates and Maps through; the wire and the view get plain JSON.
-    const json = yield* Effect.try({
-      try: () => JSON.stringify(input.payload ?? null) ?? "null",
-      catch: () => "ui.requestInput: payload must be JSON",
-    });
-    if (json.length > MAX_PAYLOAD_BYTES) {
+    // Structured clone accepts values that cannot be sent as JSON.
+    const payload = input.payload ?? null;
+    const json = yield* encodeJsonPayload(payload).pipe(
+      Effect.mapError(() => "ui.requestInput: payload must be JSON"),
+    );
+    const payloadBytes = Buffer.byteLength(json);
+    if (payloadBytes > MAX_PAYLOAD_BYTES) {
       return yield* Effect.fail(
-        `ui.requestInput: payload is ${json.length} bytes; keep it under ${MAX_PAYLOAD_BYTES} and load more from the view`,
+        `ui.requestInput: payload is ${payloadBytes} bytes; keep it under ${MAX_PAYLOAD_BYTES} and load more from the view`,
       );
     }
     const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const interaction: PluginInteraction = {
-      id: crypto.randomUUID(),
+      id: SecureRandom.uuidV4Unsafe(),
       pluginId,
       threadId: input.threadId,
       rendererId: input.rendererId,
       title: input.title,
-      payload: JSON.parse(json),
+      payload,
       expiresAt: (yield* Clock.currentTimeMillis) + timeoutMs,
     };
     const done = yield* Deferred.make<PluginInteractionOutcome>();
@@ -140,12 +143,11 @@ export const make = Effect.fn("PluginInteractions.make")(function* () {
         detail: "This form is no longer waiting for an answer.",
       });
     }
-    yield* Deferred.succeed(
-      entry.done,
+    const outcome: PluginInteractionOutcome =
       input.action === "submit"
         ? { status: "submitted", value: input.value }
-        : { status: "cancelled" },
-    );
+        : { status: "cancelled" };
+    yield* Deferred.succeed(entry.done, outcome);
   });
 
   const forThread = (input: PluginInteractionsInput) =>

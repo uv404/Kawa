@@ -99,7 +99,7 @@ describe("PluginInteractions", () => {
 
   it.effect("refuses a renderer the manifest does not declare", () =>
     Effect.gen(function* () {
-      const error = yield* requestInput({ rendererId: "other" }).pipe(Effect.flip);
+      const error = yield* requestInput({ rendererId: "other" }).pipe(Effect.flip, Effect.orDie);
       expect(error).toContain('"pendingInteractions"');
     }).pipe(Effect.provide(layer)),
   );
