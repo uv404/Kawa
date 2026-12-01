@@ -46,6 +46,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collaps
 import { Skeleton } from "../ui/skeleton";
 import { Switch } from "../ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
+import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -95,6 +96,10 @@ function PluginsSection({
   // Walks every plugin folder, so it runs when this page opens rather than on each reload.
   const diskUse = useEnvironmentQuery(pluginEnvironment.diskUse({ environmentId, input: {} }));
   const canImport = useAtomValue(pluginEnvironment.importZip.permissionAtom(environmentId));
+  const draftBytes =
+    diskUse.data === null
+      ? null
+      : drafts.reduce((total, draft) => total + (diskUse.data?.[draft.id] ?? 0), 0);
   return (
     <>
       <PluginMarketplaceSection environmentId={environmentId} plugins={plugins ?? []} />
@@ -152,12 +157,25 @@ function PluginsSection({
       {drafts.length > 0 ? (
         <SettingsSection
           title={gt("Drafts")}
-          description={gt(
-            "A draft shows only in the thread that made it. Keep it to use it everywhere.",
-          )}
+          headerAction={
+            <RemoveOldDraftsButton environmentId={environmentId} onRemoved={diskUse.refresh} />
+          }
+          description={
+            draftBytes === null
+              ? gt("A draft shows only in the thread that made it. Keep it to use it everywhere.")
+              : gt(
+                  "A draft shows only in the thread that made it. Keep it to use it everywhere. Drafts use {size}.",
+                  { size: formatBytes(draftBytes) },
+                )
+          }
         >
           {drafts.map((draft) => (
-            <DraftRow key={draft.id} environmentId={environmentId} draft={draft} />
+            <DraftRow
+              key={draft.id}
+              environmentId={environmentId}
+              draft={draft}
+              size={diskUse.data?.[draft.id]}
+            />
           ))}
         </SettingsSection>
       ) : null}
@@ -211,12 +229,59 @@ function SafeModeRow({
 
 const draftId = (draft: PluginInfo) => parseDraftPluginKey(draft.id)?.pluginId ?? draft.id;
 
+function RemoveOldDraftsButton({
+  environmentId,
+  onRemoved,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly onRemoved: () => void;
+}) {
+  const gt = useGT();
+  const canManage = useAtomValue(pluginEnvironment.removeOldDrafts.permissionAtom(environmentId));
+  const removeOldDrafts = useAtomCommand(pluginEnvironment.removeOldDrafts, {
+    label: "remove old draft plugins",
+  });
+  const [busy, setBusy] = useState(false);
+  if (!canManage) return null;
+  const remove = async () => {
+    const message = gt("Delete every draft nobody changed in the last week?");
+    if (
+      !(
+        (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message)
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    const result = await removeOldDrafts({ environmentId, input: {} });
+    setBusy(false);
+    if (!AsyncResult.isSuccess(result)) return;
+    onRemoved();
+    toastManager.add({
+      type: "success",
+      title:
+        result.value === 0
+          ? gt("No draft is older than a week.")
+          : gt("Removed {count, plural, one {{count} draft} other {{count} drafts}}.", {
+              count: result.value,
+            }),
+    });
+  };
+  return (
+    <Button size="xs" variant="ghost" disabled={busy} onClick={() => void remove()}>
+      {gt("Remove old drafts")}
+    </Button>
+  );
+}
+
 function DraftRow({
   environmentId,
   draft,
+  size,
 }: {
   readonly environmentId: EnvironmentId;
   readonly draft: PluginInfo;
+  readonly size: number | undefined;
 }) {
   const gt = useGT();
   const name = draft.manifest?.name ?? draftId(draft);
@@ -241,7 +306,14 @@ function DraftRow({
           </Link>
         )
       }
-      control={<DraftPluginActions environmentId={environmentId} draft={draft} />}
+      control={
+        <span className="flex items-center gap-2">
+          {size === undefined ? null : (
+            <span className="text-xs tabular-nums text-muted-foreground">{formatBytes(size)}</span>
+          )}
+          <DraftPluginActions environmentId={environmentId} draft={draft} />
+        </span>
+      }
     />
   );
 }

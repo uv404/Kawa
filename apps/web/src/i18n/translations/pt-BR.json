@@ -13170,5 +13170,10 @@
   "a9cc9d8af04a60f7": "Fazer o merge publica o plugin.",
   "82f2cd2639fb177d": "{branch} enviada, mas não foi possível abrir a merge request",
   "1309d447bb255521": "Abrir merge request",
-  "b10b7c5e5af22789": "Publicar"
+  "b10b7c5e5af22789": "Publicar",
+  "48b922400de59e63": "Remover rascunhos antigos",
+  "7e4b78f67058b77d": "Excluir todos os rascunhos que ninguém alterou na última semana?",
+  "425ecb6976b1333e": "Nenhum rascunho tem mais de uma semana.",
+  "1b020cd7b931f33e": "{count, plural, one {{count} rascunho removido} other {{count} rascunhos removidos}}.",
+  "7168b321a56c6d15": "Um rascunho aparece só na conversa que o criou. Mantenha-o para usá-lo em todo lugar. Os rascunhos ocupam {size}."
 }

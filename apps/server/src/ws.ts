@@ -2726,6 +2726,7 @@ export const layerWsRpc = (
         [WS_METHODS.pluginsDelete]: (input) => pluginHost.remove(input.pluginId),
         [WS_METHODS.pluginsKeepDraft]: (input) => pluginHost.keepDraft(input).pipe(Effect.asVoid),
         [WS_METHODS.pluginsDiscardDraft]: (input) => pluginHost.discardDraft(input.pluginId),
+        [WS_METHODS.pluginsRemoveOldDrafts]: () => pluginHost.removeOldDrafts(),
         [WS_METHODS.pluginsChannel]: (input) => pluginHost.channel(input),
         [WS_METHODS.pluginsExport]: (input) =>
           pluginDistribution

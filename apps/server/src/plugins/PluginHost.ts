@@ -5,6 +5,7 @@ import * as NodeURL from "node:url";
 import * as NodeWorkerThreads from "node:worker_threads";
 
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -12,6 +13,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as PubSub from "effect/PubSub";
@@ -162,6 +164,8 @@ export class PluginHost extends Context.Service<
     }) => Effect.Effect<void, PluginError>;
     /** Deletes a draft with its build cache and scratch storage. */
     readonly discardDraft: (key: string) => Effect.Effect<void, PluginError>;
+    /** Deletes drafts with no file changed in a week; returns how many. */
+    readonly removeOldDrafts: () => Effect.Effect<number>;
     /** Deletes every draft a thread owns; called when the thread is deleted, not archived. */
     readonly removeThreadDrafts: (threadId: string) => Effect.Effect<void, PluginError>;
     /** Rebuilds the plugin and stops its worker thread, so the next call runs fresh code. */
@@ -196,6 +200,7 @@ const isPluginFolderName = (pluginId: string) =>
   pluginId !== "" && !pluginId.startsWith(".") && !/[\\/:@]/.test(pluginId);
 
 const DRAFTS_FOLDER = ".drafts";
+const OLD_DRAFT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // A draft's thread folder (its id with `:` as `~`); paths and Windows-reserved characters get none.
 const DRAFT_THREAD_FOLDER = /^[A-Za-z0-9_~-]+$/;
 const threadFolder = (threadId: string) => draftPluginKey("", threadId).slice(1);
@@ -867,12 +872,13 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return [...folders, ...drafts.flat().toSorted()];
   });
 
-  /** mtime and size of every source file, so duplicate or lost watch events cannot cause extra or missed builds. */
-  const fingerprint = Effect.fn("PluginHost.fingerprint")(function* (pluginId: string) {
+  /** Every source file with its mtime and size, or undefined when the folder is gone. */
+  const sourceFiles = Effect.fn("PluginHost.sourceFiles")(function* (pluginId: string) {
     const root = dirOf(pluginId);
-    const entries: Array<string> = [];
+    const files: Array<{ readonly path: string; readonly mtime: number; readonly size: bigint }> =
+      [];
     const walk: (relative: string) => Effect.Effect<void, PlatformError.PlatformError> = Effect.fn(
-      "PluginHost.fingerprintWalk",
+      "PluginHost.sourceFilesWalk",
     )(function* (relative: string) {
       const names = yield* fs.readDirectory(path.join(root, relative));
       for (const name of names.toSorted()) {
@@ -881,7 +887,11 @@ export const make = Effect.fn("PluginHost.make")(function* (
         const info = yield* fs.stat(path.join(root, child));
         if (info.type === "Directory") yield* walk(child);
         else if (info.type === "File") {
-          entries.push(`${child}:${info.mtime.valueOrUndefined?.getTime()}:${info.size}`);
+          files.push({
+            path: child,
+            mtime: info.mtime.valueOrUndefined?.getTime() ?? 0,
+            size: info.size,
+          });
         }
       }
     });
@@ -890,8 +900,17 @@ export const make = Effect.fn("PluginHost.make")(function* (
       // A folder deleted or replaced mid-walk is gone or rescanned on its next event.
       Effect.orElseSucceed(() => false),
     );
-    if (!found) return undefined;
-    return NodeCrypto.createHash("sha1").update(entries.join("\n")).digest("hex").slice(0, 16);
+    return found ? files : undefined;
+  });
+
+  /** mtime and size of every source file, so duplicate or lost watch events cannot cause extra or missed builds. */
+  const fingerprint = Effect.fn("PluginHost.fingerprint")(function* (pluginId: string) {
+    const files = yield* sourceFiles(pluginId);
+    if (files === undefined) return undefined;
+    return NodeCrypto.createHash("sha1")
+      .update(files.map((file) => `${file.path}:${file.mtime}:${file.size}`).join("\n"))
+      .digest("hex")
+      .slice(0, 16);
   });
 
   const installed = settings.getSettings.pipe(Effect.map(({ plugins }) => plugins.installed));
@@ -1918,6 +1937,26 @@ export const make = Effect.fn("PluginHost.make")(function* (
     yield* removeEmptyThreadFolder(draft.threadId);
   });
 
+  const removeOldDrafts = Effect.fn("PluginHost.removeOldDrafts")(function* () {
+    const cutoff = (yield* Clock.currentTimeMillis) - OLD_DRAFT_AGE_MS;
+    const drafts = (yield* pluginFolders()).filter((key) => parseDraftPluginKey(key) !== undefined);
+    // The folder's own mtime counts too, so a draft with no files yet is not old.
+    const old = yield* Effect.filter(drafts, (key) =>
+      Effect.gen(function* () {
+        const files = yield* sourceFiles(key);
+        const folder = yield* fs.stat(dirOf(key)).pipe(Effect.option);
+        if (files === undefined || Option.isNone(folder)) return false;
+        const changed = [
+          folder.value.mtime.valueOrUndefined?.getTime() ?? 0,
+          ...files.map((f) => f.mtime),
+        ];
+        return changed.every((mtime) => mtime < cutoff);
+      }),
+    );
+    yield* Effect.forEach(old, (key) => discardDraft(key).pipe(Effect.ignore), { discard: true });
+    return old.length;
+  });
+
   const removeThreadDrafts = Effect.fn("PluginHost.removeThreadDrafts")(function* (
     threadId: string,
   ) {
@@ -1969,6 +2008,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     install,
     discardDraft,
     removeThreadDrafts,
+    removeOldDrafts,
     callAgentTool,
     check,
     reload,

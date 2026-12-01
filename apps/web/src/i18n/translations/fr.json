@@ -13170,5 +13170,10 @@
   "a9cc9d8af04a60f7": "La fusionner publie le plugin.",
   "82f2cd2639fb177d": "{branch} envoyée, mais la merge request n’a pas pu être ouverte",
   "1309d447bb255521": "Ouvrir la merge request",
-  "b10b7c5e5af22789": "Publier"
+  "b10b7c5e5af22789": "Publier",
+  "48b922400de59e63": "Supprimer les anciens brouillons",
+  "7e4b78f67058b77d": "Supprimer tous les brouillons que personne n’a modifiés la semaine dernière ?",
+  "425ecb6976b1333e": "Aucun brouillon n’a plus d’une semaine.",
+  "1b020cd7b931f33e": "{count, plural, one {{count} brouillon supprimé} other {{count} brouillons supprimés}}.",
+  "7168b321a56c6d15": "Un brouillon n’apparaît que dans le fil qui l’a créé. Conservez-le pour l’utiliser partout. Les brouillons occupent {size}."
 }

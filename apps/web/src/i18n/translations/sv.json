@@ -13177,5 +13177,10 @@
   "a9cc9d8af04a60f7": "När den slås ihop publiceras pluginet.",
   "82f2cd2639fb177d": "Pushade {branch}, men merge requesten kunde inte öppnas",
   "1309d447bb255521": "Öppna merge request",
-  "b10b7c5e5af22789": "Publicera"
+  "b10b7c5e5af22789": "Publicera",
+  "48b922400de59e63": "Ta bort gamla utkast",
+  "7e4b78f67058b77d": "Radera alla utkast som ingen har ändrat den senaste veckan?",
+  "425ecb6976b1333e": "Inget utkast är äldre än en vecka.",
+  "1b020cd7b931f33e": "{count, plural, one {{count} utkast borttaget} other {{count} utkast borttagna}}.",
+  "7168b321a56c6d15": "Ett utkast visas bara i tråden som skapade det. Behåll det för att använda det överallt. Utkasten tar {size}."
 }
