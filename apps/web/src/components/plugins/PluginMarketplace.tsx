@@ -70,15 +70,17 @@ export function PluginMarketplaceSection({
     if ((await act({ action: "set", url: url.trim() || null })) !== null) setEditing(false);
   };
   const install = async (pluginId: string) => {
-    const local = plugins.some((plugin) => plugin.id === pluginId);
-    if (local && !status.installed.includes(pluginId)) {
-      const message = gt("Replace {name}? Its data stays.", { name: pluginId });
+    const local = plugins.find((plugin) => plugin.id === pluginId);
+    if (local !== undefined && !status.installed.includes(pluginId)) {
+      const message = gt("Replace {name}? Its data stays.", {
+        name: local.manifest?.name ?? pluginId,
+      });
       const confirmed =
         (await requestConfirmDialog(message, { variant: "destructive" })) ??
         window.confirm(message);
       if (!confirmed) return;
     }
-    await act({ action: "install", pluginId, overwrite: local });
+    await act({ action: "install", pluginId, overwrite: local !== undefined });
   };
   const showUrlForm = canManage && (editing || status.url === undefined);
 

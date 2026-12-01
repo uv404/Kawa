@@ -8,7 +8,9 @@ import {
 import * as Base64 from "effect/encoding/Base64";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
+import { AsyncResult } from "effect/reactivity";
 import JSZip from "jszip";
 import { DownloadIcon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -46,6 +48,10 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
     reportFailure: false,
   });
   const [busy, setBusy] = useState(false);
+  const installed = AsyncResult.getOrElse(
+    useAtomValue(pluginEnvironment.list({ environmentId, input: {} })),
+    () => null,
+  );
 
   const upload = async (bytes: Uint8Array) => {
     if (bytes.byteLength > PLUGIN_ZIP_MAX_BYTES) {
@@ -56,7 +62,10 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
     let result = await importZip({ environmentId, input: { zipBase64 } });
     let error = result._tag === "Failure" ? squashAtomCommandFailure(result) : undefined;
     if (isDistributionError(error) && error.reason === "already-exists") {
-      const message = gt("Replace {name}? Its data stays.", { name: error.pluginId });
+      const { pluginId } = error;
+      const message = gt("Replace {name}? Its data stays.", {
+        name: installed?.find(({ id }) => id === pluginId)?.manifest?.name ?? pluginId,
+      });
       const confirmed =
         (await requestConfirmDialog(message, { variant: "destructive" })) ??
         window.confirm(message);
