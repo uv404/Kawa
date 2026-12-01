@@ -13,6 +13,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -26,7 +27,7 @@ import WorkflowRunSubjectMigration from "../persistence/Migrations/119_WorkflowR
 import { type AgentResult, WorkflowAgents } from "./WorkflowAgents.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowRuntime from "./WorkflowRuntime.ts";
-import { engineTag, type WorkflowDefinition } from "./workflow.ts";
+import { engineTag, type WorkflowDefinition, workflow } from "./workflow.ts";
 import * as Workflows from "./Workflows.ts";
 
 /** Waits to be let go. */
@@ -48,6 +49,7 @@ const setup = Effect.fn("setup")(function* (
   wrap: (fileSystem: FileSystem.FileSystem) => FileSystem.FileSystem = (fileSystem) => fileSystem,
   engine?: (definitions: ReadonlyArray<WorkflowDefinition>) => Layer.Layer<Workflows.Workflows>,
   agents?: WorkflowAgents["Service"],
+  builtIn: ReadonlyArray<WorkflowDefinition> = [],
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -82,6 +84,7 @@ const setup = Effect.fn("setup")(function* (
     ),
     directory,
     Effect.succeed(true),
+    builtIn,
   ).pipe(Effect.provideService(FileSystem.FileSystem, wrap(fileSystem)));
   return { fileSystem, at, directory, made, runtime: Layer.effectContext(made) };
 });
@@ -331,6 +334,33 @@ it.effect(
         );
       }).pipe(Effect.provide(runtime), Effect.scoped);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("built-in workflows run beside the files, and a file that defines one is held back", () =>
+  Effect.gen(function* () {
+    const greeting = workflow(
+      "greet",
+      { version: 1, payload: Schema.Struct({}), returns: Schema.String },
+      () => Effect.succeed("built in"),
+    );
+    const { runtime } = yield* setup(undefined, undefined, undefined, [greeting]);
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+      const clash = yield* definitions.save("greet.ts", greet("from a file"));
+      assert.include(
+        clash.problems[0]?.message ?? "",
+        "greet@1 is defined twice, in the built-in workflows and greet.ts",
+      );
+      const greeted = yield* workflows.start("greet", {}, { idempotencyKey: "g" });
+      const done = yield* workflows.waitFor(greeted.runId, (run) => run.status === "completed");
+      assert.equal(done.result, "built in");
+    }).pipe(
+      Effect.provide(runtime),
+      Effect.scoped,
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("a file that never finishes loading is given up on, and later files still load", () =>

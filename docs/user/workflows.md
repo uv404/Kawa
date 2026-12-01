@@ -10,7 +10,17 @@ Workflows are on by default. Turn them off with **Settings → Threads → Workf
 
 A run an agent starts with `t3 workflow start` shows in that agent's thread, under **Automations** in the thread details, with its state and a Stop button. Ended runs stay listed.
 
-## Create a workflow
+## Continue a thread later
+
+`continue` ships with T3 Code: it waits for a time or a signal, then gives a thread a new turn with a prompt. Ask an agent to "check the job again in 20 minutes" or "carry on once CI reports back", and it starts one from its thread:
+
+```sh
+t3 workflow start continue --input '{"prompt":"Check the deploy job","delay":"20 minutes"}' --key deploy-check
+t3 workflow start continue --input '{"prompt":"Triage the failing tests","signal":"ci"}' --key ci-triage
+t3 workflow signal '{}' --workflow continue --channel ci
+```
+
+With both a `delay` and a `signal` it wakes on whichever comes first. `"repeat": true` waits again after each turn; every 5 wake-ups it asks you under **Needs you** whether to keep going. Started outside a thread, give it the thread's id as `thread`. To stop it, use **Stop** on the run under **Automations** in the thread details, or stop the turn it started. A file in your workflows folder cannot define `continue` version 1.
 
 Workflow files live in `~/.t3/workflows/` (or wherever `T3CODE_WORKFLOWS` points — a folder or a single file). The server watches the folder and reloads changes without a restart.
 

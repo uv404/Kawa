@@ -11,7 +11,9 @@ Use a workflow for multi-stage work that must not be lost or repeated (triage �
 
 ## Quick start
 
-Workflows are a Labs feature, off by default. If `t3 workflow` says workflows are off, ask the user to turn them on in Settings → Labs → Workflows; do not edit their settings yourself.
+Workflows are on by default. If `t3 workflow` says workflows are off, ask the user to turn them on in Settings → Threads → Workflows; do not edit their settings yourself.
+
+To come back to a thread after a wait or a signal, do not write a workflow: start the built-in `continue` (`t3 workflow start continue --input '{"prompt":"…","delay":"20 minutes"}' --key <key>`; it also takes `signal`, `repeat` and `thread`). Its name and version 1 are taken.
 
 Put a `.ts` file in `~/.t3/workflows/` (the `workflows` folder of T3 home, or the path in `T3CODE_WORKFLOWS`). Once workflows are on, the server watches the folder and reloads files automatically—nothing to restart. A file name with a space or other unusual character (`fix issue.ts`) is skipped with a warning in the server log: use letters, digits, `-`, `_` and `.`. Files run with Node's type stripping, so only erasable TypeScript works: no `enum`, `namespace` or parameter properties.
 
