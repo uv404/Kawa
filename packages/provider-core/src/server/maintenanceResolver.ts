@@ -14,6 +14,7 @@ import {
   type ServerProviderVersionAdvisory,
 } from "@t3tools/contracts";
 import { compareSemverVersions, satisfiesSemverRange } from "@t3tools/shared/semver";
+import { AirgapConfig } from "@t3tools/shared/airgap";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { causeErrorTag } from "@t3tools/shared/observability";
 import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
@@ -1589,6 +1590,7 @@ export const enrichProviderSnapshotWithVersionAdvisory = Effect.fn(
     snapshot.installedVersion !== undefined ? snapshot.installedVersion : snapshot.version;
   const shouldResolveLatestVersion =
     options?.enableProviderUpdateChecks !== false &&
+    !(yield* AirgapConfig) &&
     snapshot.enabled &&
     snapshot.installed &&
     Boolean(currentVersion);
