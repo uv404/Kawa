@@ -1,4 +1,10 @@
-import { EnvironmentId, ProviderInstanceId, ThreadId, type PluginInfo } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  ThreadId,
+  type PluginInfo,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -9,7 +15,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import * as PluginHost from "../plugins/PluginHost.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
-import { activeAgentTools, entryForThread } from "./PluginAgentTools.ts";
+import { activeAgentTools, entryForCaller, entryForThread } from "./PluginAgentTools.ts";
 
 const plugin = (id: string, extra: Partial<PluginInfo> = {}): PluginInfo => ({
   id,
@@ -47,6 +53,17 @@ describe("activeAgentTools", () => {
     expect(entryForThread(entries, "thread-2")?.pluginId).toBe("kanban");
     const onlyDraft = activeAgentTools([draft]).get("kanban__add_card");
     expect(entryForThread(onlyDraft, "thread-2")).toBeUndefined();
+  });
+
+  it("hides a plugin's tools from threads of a project it is turned off in", () => {
+    const off = ProjectId.make("project-off");
+    const entries = activeAgentTools([plugin("kanban", { disabledIn: [off] })]).get(
+      "kanban__add_card",
+    );
+    expect(entryForCaller(entries, { threadId: "t", projectId: off })).toBeUndefined();
+    expect(
+      entryForCaller(entries, { threadId: "t", projectId: ProjectId.make("project-on") })?.pluginId,
+    ).toBe("kanban");
   });
 });
 

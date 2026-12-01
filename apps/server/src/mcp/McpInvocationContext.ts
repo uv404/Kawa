@@ -8,6 +8,7 @@ import {
   type ProviderInstanceId,
   type ProviderInteractionMode,
   type OrchestrationV2LinkedSender,
+  type ProjectId,
   type RuntimeMode,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -168,6 +169,8 @@ export interface McpInvocationScope {
   readonly origin?: string | undefined;
   /** False when the calling thread's project is on no forge T3 reads; `/mcp` reads it per request. */
   readonly forge?: boolean;
+  /** The calling thread's project; `/mcp` reads it per request. */
+  readonly projectId?: ProjectId;
 }
 
 /**

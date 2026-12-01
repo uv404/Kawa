@@ -84,7 +84,7 @@ Server code publishes with `api.publish(channel, value)`; a view reads it with `
 
 ## Agent tools are listed from the manifest and hidden, not removed
 
-Each `agentTools` entry becomes the MCP tool `<pluginId>__<name>` without starting the plugin, so listing tools costs nothing. MCP has no way to remove a tool, so a plugin that is turned off or deleted keeps its registration and fails its visibility check, which also makes calls to it fail as not found. Cancel and the time limit end the plugin's worker, the only way to stop code stuck in a loop, along with what it started through `api.spawn`.
+Each `agentTools` entry becomes the MCP tool `<pluginId>__<name>` without starting the plugin, so listing tools costs nothing. MCP has no way to remove a tool, so a plugin that is turned off or deleted keeps its registration and fails its visibility check, which also makes calls to it fail as not found. Turning it off for one project hides its tools from that project's threads the same way: `/mcp` resolves the calling thread's project per request. Cancel and the time limit end the plugin's worker, the only way to stop code stuck in a loop, along with what it started through `api.spawn`.
 
 ## Connector credentials never reach plugin code
 
