@@ -30,6 +30,8 @@ export function PluginPinMenu(props: {
   readonly environmentId: EnvironmentId;
   readonly pluginId: string;
   readonly viewId: string;
+  /** The view's chat input, saved with the pin so the view shows the same thing there. */
+  readonly input?: unknown;
 }) {
   const gt = useGT();
   const plugins = usePlugins(props.environmentId);
@@ -85,7 +87,12 @@ export function PluginPinMenu(props: {
     // opening a tab; open it here once ChatView no longer loops with a plugin tab open.
     await setViewPlacements({
       environmentId: props.environmentId,
-      input: { pluginId, viewId: view.id, placements: [first, ...rest] },
+      input: {
+        pluginId,
+        viewId: view.id,
+        placements: [first, ...rest],
+        ...(pinned && props.input !== undefined ? { input: props.input } : {}),
+      },
     });
   };
 

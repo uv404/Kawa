@@ -159,6 +159,8 @@ export const PluginInstallRecord = Schema.Struct({
   viewPlacements: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.Array(PluginViewPlacement)),
   ),
+  /** The chat input a view was pinned with, by view id; it gets that input wherever it shows. */
+  viewInputs: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 export type PluginInstallRecord = typeof PluginInstallRecord.Type;
 
@@ -180,6 +182,7 @@ export const PluginInfo = Schema.Struct({
   disabled: Schema.optional(Schema.Boolean),
   disabledIn: Schema.optionalKey(Schema.Array(ProjectId)),
   viewPlacements: PluginInstallRecord.fields.viewPlacements,
+  viewInputs: PluginInstallRecord.fields.viewInputs,
   /** Status of each connector the manifest names, so views and Settings show Connect. */
   connectors: Schema.optionalKey(Schema.Array(ConnectorInfo)),
   /** Skills from `skills` that Claude Code does not have; `shipped` ones can be installed. */
@@ -282,6 +285,8 @@ export const PluginSetViewPlacementsInput = Schema.Struct({
   pluginId: Schema.String,
   viewId: Schema.String,
   placements: Schema.NonEmptyArray(PluginViewPlacement),
+  /** A pin from chat saves the view's chat input with it, at most `PLUGIN_SHOW_MAX_INPUT_BYTES` as JSON. */
+  input: Schema.optionalKey(Schema.Unknown),
 });
 export type PluginSetViewPlacementsInput = typeof PluginSetViewPlacementsInput.Type;
 

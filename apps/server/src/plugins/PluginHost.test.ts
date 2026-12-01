@@ -847,6 +847,24 @@ describe("PluginHost", () => {
         main: ["page"],
       });
 
+      // A pin from chat saves the view's chat input; an oversized one is refused.
+      yield* host.setViewPlacements({
+        pluginId,
+        viewId: "main",
+        placements: ["page"],
+        input: { boardId: "b1" },
+      });
+      expect((yield* host.list())[0]?.viewInputs).toEqual({ main: { boardId: "b1" } });
+      const oversized = yield* host
+        .setViewPlacements({
+          pluginId,
+          viewId: "main",
+          placements: ["page"],
+          input: "x".repeat(5_000),
+        })
+        .pipe(Effect.flip);
+      expect(oversized.reason).toBe("invalid-input");
+
       const disallowed = yield* host
         .setViewPlacements({ pluginId, viewId: "main", placements: ["status-item"] })
         .pipe(Effect.flip);

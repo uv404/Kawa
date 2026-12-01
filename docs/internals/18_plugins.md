@@ -34,7 +34,7 @@ Views, slots, agent tools, connectors, skills and workflows are listed in the ma
 
 ## A view in chat is a tool call
 
-The agent places a view in its thread with `plugin_show`, whose small result (plugin, view, and up to 4 KB of JSON `input`) is stored on the thread's tool call like `html_render`'s. The thread needs no new record and the websocket carries nothing new per message; clients turn the stored result into a row, and the view loads like any other placement. The input is capped because every stored tool result shares one metadata budget, so a view that needs more data loads it through its own server code.
+The agent places a view in its thread with `plugin_show`, whose small result (plugin, view, and up to 4 KB of JSON `input`) is stored on the thread's tool call like `html_render`'s. The thread needs no new record and the websocket carries nothing new per message; clients turn the stored result into a row, and the view loads like any other placement. The input is capped because every stored tool result shares one metadata budget, so a view that needs more data loads it through its own server code. Pinning the view from chat saves that input in the plugin's settings record, and the view gets it wherever it is placed; a placement that passes its own input, like a tool call display, keeps it.
 
 A plugin can also show calls of its own agent tools with one of its views (`toolCallDisplays`). Only its own: restyling MCP or built-in tools by name would need conflict rules between plugins. The default row is the fallback whenever the view is off, loading, missing or throws, so a broken display never hides what the agent did.
 

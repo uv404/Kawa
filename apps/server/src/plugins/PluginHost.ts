@@ -49,6 +49,7 @@ import {
   ThreadId,
   type PluginViewPlacement,
 } from "@t3tools/contracts";
+import { PLUGIN_SHOW_MAX_INPUT_BYTES } from "@t3tools/shared/toolOutput";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { resolveClaudeUserConfigDir } from "../provider/ClaudeSkillSettings.ts";
@@ -199,6 +200,7 @@ const requiredMethods = (manifest: PluginManifest | undefined) => [
 const isPluginFolderName = (pluginId: string) =>
   pluginId !== "" && !pluginId.startsWith(".") && !/[\\/:@]/.test(pluginId);
 
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const DRAFTS_FOLDER = ".drafts";
 const OLD_DRAFT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // A draft's thread folder (its id with `:` as `~`); paths and Windows-reserved characters get none.
@@ -1110,6 +1112,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
           const record = records && Object.hasOwn(records, info.id) ? records[info.id] : undefined;
           const disabledIn = record?.disabledIn;
           const viewPlacements = record?.viewPlacements;
+          const viewInputs = record?.viewInputs;
           const draft = parseDraftPluginKey(info.id);
           const named = info.manifest?.connectors ?? [];
           return {
@@ -1119,6 +1122,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
             ...(failure === undefined ? {} : { error: failure }),
             ...(disabledIn?.length ? { disabledIn } : {}),
             ...(viewPlacements ? { viewPlacements } : {}),
+            ...(viewInputs ? { viewInputs } : {}),
             ...(safeMode ? { safeMode } : {}),
             ...(named.length > 0
               ? {
@@ -1572,8 +1576,19 @@ export const make = Effect.fn("PluginHost.make")(function* (
   );
 
   const setViewPlacements = Effect.fn("PluginHost.setViewPlacements")(
-    function* ({ pluginId, viewId, placements }: PluginSetViewPlacementsInput) {
+    function* ({ pluginId, viewId, placements, input }: PluginSetViewPlacementsInput) {
       yield* pluginFolder(pluginId);
+      if (input !== undefined) {
+        const tooLarge = new PluginError({
+          pluginId,
+          reason: "invalid-input",
+          detail: `input must be JSON of at most ${PLUGIN_SHOW_MAX_INPUT_BYTES} bytes`,
+        });
+        const json = yield* encodeJson(input).pipe(Effect.mapError(() => tooLarge));
+        if (new TextEncoder().encode(json).byteLength > PLUGIN_SHOW_MAX_INPUT_BYTES) {
+          return yield* tooLarge;
+        }
+      }
       const view = loaded.get(pluginId)?.manifest?.views?.find(({ id }) => id === viewId);
       if (!view) {
         return yield* new PluginError({ pluginId, reason: "not-found", detail: `view ${viewId}` });
@@ -1601,6 +1616,9 @@ export const make = Effect.fn("PluginHost.make")(function* (
                 enabled: true,
                 ...rest,
                 ...(Object.keys(viewPlacements).length > 0 ? { viewPlacements } : {}),
+                ...(input === undefined
+                  ? {}
+                  : { viewInputs: { ...record?.viewInputs, [viewId]: input } }),
               },
             },
           },

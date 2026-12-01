@@ -384,7 +384,11 @@ export function HtmlRenderTimelineRow({
         onFullscreenChange={onFullscreenChange}
       />
       {ctx.threadRef ? (
-        <MakeItLiveButton threadRef={ctx.threadRef} title={row.htmlRender.title} />
+        <MakeItLiveButton
+          threadRef={ctx.threadRef}
+          title={row.htmlRender.title}
+          send={ctx.onSendAppMessage}
+        />
       ) : null}
     </div>
   );
@@ -394,16 +398,25 @@ export function HtmlRenderTimelineRow({
 const makeItLivePrompt = (title: string) =>
   `Make "${title}" above live: rebuild it as a draft plugin view (plugin_draft) that loads its data from a real source instead of values baked into the page. Check it with plugin_check and plugin_preview until both are clean, then show it here with plugin_show.`;
 
-function MakeItLiveButton(props: { readonly threadRef: ScopedThreadRef; readonly title: string }) {
+/** Sends the prompt (queued while a turn runs); fills the message box where sending is unavailable. */
+function MakeItLiveButton(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly title: string;
+  readonly send: ((text: string) => Promise<void>) | undefined;
+}) {
   const gt = useGT();
   const setPrompt = useComposerDraftStore((store) => store.setPrompt);
+  const [sending, setSending] = useState(false);
+  const makeItLive = async () => {
+    const prompt = makeItLivePrompt(props.title);
+    if (props.send === undefined) return setPrompt(props.threadRef, prompt);
+    setSending(true);
+    await props.send(prompt).catch(() => setPrompt(props.threadRef, prompt));
+    setSending(false);
+  };
   return (
     <div className="mt-1 flex justify-end">
-      <Button
-        size="xs"
-        variant="ghost"
-        onClick={() => setPrompt(props.threadRef, makeItLivePrompt(props.title))}
-      >
+      <Button size="xs" variant="ghost" disabled={sending} onClick={() => void makeItLive()}>
         <RadioIcon className="size-3.5" aria-hidden />
         {gt("Make it live", { $context: "turn a one-off HTML picture into a live plugin view" })}
       </Button>
@@ -426,6 +439,7 @@ export function PluginViewTimelineRow({
           environmentId={ctx.activeThreadEnvironmentId}
           pluginId={pluginId}
           viewId={row.pluginView.viewId}
+          input={row.pluginView.input}
         />
       </div>
       {/* Capped so a tall view scrolls inside its row instead of stretching the thread. */}
