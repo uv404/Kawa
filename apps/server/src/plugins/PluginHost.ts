@@ -298,6 +298,8 @@ const spawn = (...args) => {
   }
   return child;
 };
+const projectOption = (options) =>
+  options.projectId === undefined ? {} : { projectId: String(options.projectId) };
 const api = {
   ...workerData.api,
   spawn,
@@ -320,8 +322,9 @@ const api = {
     eventHandlers.get(key).push(handler);
   },
   mcp: {
-    tools: (server) => request("mcp.tools", { server: String(server) }),
-    call: (server, tool, args) => request("mcp.call", { server: String(server), tool: String(tool), args }),
+    tools: (server, options = {}) => request("mcp.tools", { server: String(server), ...projectOption(options) }),
+    call: (server, tool, args, options = {}) =>
+      request("mcp.call", { server: String(server), tool: String(tool), args, ...projectOption(options) }),
   },
   connectors: {
     fetch: async (connectorId, path, init = {}) => {

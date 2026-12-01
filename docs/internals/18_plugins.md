@@ -102,7 +102,7 @@ A plugin lists the skills it needs in `"skills"`. Loading a plugin or connecting
 
 ## MCP connectors are names in the shared MCP server list
 
-A plugin lists servers in `"mcpServers"` by their name in Claude Code's config, the same list the Settings MCP servers page edits, and calls them with `api.mcp.tools(server)` and `api.mcp.call(server, tool, args)`. The launch (with its env and header secrets) is resolved and run on the main side, so the plugin never sees it. A server missing from the list shows **Needs <name> · Add it** in the view and Settings, which opens the MCP servers page; a server that fails to connect fails that call with text, and the view decides how to show it.
+A plugin lists servers in `"mcpServers"` by their name in Claude Code's config, the same list the Settings MCP servers page edits, and calls them with `api.mcp.tools(server, { projectId })` and `api.mcp.call(server, tool, args, { projectId })`; a project adds its `.mcp.json` and local servers, as it does for Claude Code. Plugin server code does not know which project a call is for, so the view passes it. The launch (with its env and header secrets) is resolved and run on the main side, so the plugin never sees it. One running server per launch serves every call until it sits idle for a few minutes; one that fails or hangs is dropped and started again on the next call. A server missing from the list shows **Needs <name> · Add it** in the view and Settings, which opens the MCP servers page; a server that fails to connect fails that call with text, and the view decides how to show it.
 
 ## The authoring guide comes with `plugin_draft`
 

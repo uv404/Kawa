@@ -30,13 +30,19 @@ const launches: Record<string, McpClient.McpServerLaunch> = {
   broken: { transport: "stdio", command: process.execPath, args: ["-e", "0"], env: {} },
 };
 
+const launchInputs: Array<unknown> = [];
+
 const layerTest = PluginMcp.layer.pipe(
   Layer.provideMerge(
     Layer.effect(PluginHost.PluginHost, PluginHost.make({ callTimeout: Duration.seconds(9) })),
   ),
   Layer.provide(
     Layer.mock(ClaudeMcpServers.ClaudeMcpServers)({
-      launch: (name) => Effect.succeed(launches[name]),
+      launch: (name, input) =>
+        Effect.sync(() => {
+          launchInputs.push(input);
+          return launches[name];
+        }),
     }),
   ),
   Layer.provideMerge(
@@ -67,7 +73,8 @@ const install = Effect.fn("install")(function* (mcpServers: ReadonlyArray<string
     path.join(folder, "server/index.ts"),
     `export default (api) => ({
       tools: async () => (await api.mcp.tools("echo")).map((tool) => tool.name),
-      echo: (input) => api.mcp.call(input.server ?? "echo", "echo", { text: input.text }),
+      echo: (input) =>
+        api.mcp.call(input.server ?? "echo", "echo", { text: input.text }, { projectId: input.projectId }),
     });`,
   );
 });
@@ -103,5 +110,24 @@ it.live("a plugin can only call servers it names in mcpServers", () =>
       .call({ pluginId: "mcp-demo", method: "tools" })
       .pipe(Effect.asVoid, Effect.flip);
     expect(error.message).toContain('add it to "mcpServers"');
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.live("calls reuse one running server and pass the project to the server list", () =>
+  Effect.gen(function* () {
+    yield* install(["echo"]);
+    const host = yield* PluginHost.PluginHost;
+    const pidOf = (projectId?: string) =>
+      host
+        .call({ pluginId: "mcp-demo", method: "echo", input: { text: "x", projectId } })
+        .pipe(
+          Effect.map(
+            (result) => (result as { structuredContent: { pid: number } }).structuredContent.pid,
+          ),
+        );
+    launchInputs.length = 0;
+    const first = yield* pidOf("project-1");
+    expect(yield* pidOf("project-1")).toBe(first);
+    expect(launchInputs).toEqual([{ projectId: "project-1" }, { projectId: "project-1" }]);
   }).pipe(Effect.provide(layerTest)),
 );
