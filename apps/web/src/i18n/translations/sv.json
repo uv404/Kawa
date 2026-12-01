@@ -13182,5 +13182,7 @@
   "7e4b78f67058b77d": "Radera alla utkast som ingen har ändrat den senaste veckan?",
   "425ecb6976b1333e": "Inget utkast är äldre än en vecka.",
   "1b020cd7b931f33e": "{count, plural, one {{count} utkast borttaget} other {{count} utkast borttagna}}.",
-  "7168b321a56c6d15": "Ett utkast visas bara i tråden som skapade det. Behåll det för att använda det överallt. Utkasten tar {size}."
+  "7168b321a56c6d15": "Ett utkast visas bara i tråden som skapade det. Behåll det för att använda det överallt. Utkasten tar {size}.",
+  "7394c6df9bf0d23c": "Avbryt",
+  "0a16760166872f96": "Det här formuläret kan inte visas. Avbryt det så att agenten kan fortsätta."
 }

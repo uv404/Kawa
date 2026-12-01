@@ -14,12 +14,19 @@ import { usePluginChannel, usePluginRefresh } from "./pluginViewHooks";
 
 export type PluginCall = (method: string, input?: unknown) => Promise<unknown>;
 export type PluginFetchFile = (url: string) => Promise<Blob>;
-export type PluginViewComponent = ComponentType<{
-  readonly call: PluginCall;
-  readonly fetchFile: PluginFetchFile;
-  /** The JSON the agent passed to `plugin_show`; undefined outside chat. */
-  readonly input?: unknown;
-}>;
+export type PluginViewComponent = ComponentType<
+  {
+    readonly call: PluginCall;
+    readonly fetchFile: PluginFetchFile;
+    /** The JSON the agent passed to `plugin_show`; undefined outside chat. */
+    readonly input?: unknown;
+  } & Partial<PluginInteractionActions>
+>;
+/** What a `pendingInteractions` view gets to answer the form it shows. */
+export type PluginInteractionActions = {
+  readonly submit: (value: unknown) => Promise<void>;
+  readonly cancel: () => Promise<void>;
+};
 export type PluginViewLoad =
   | { readonly ok: true; readonly View: PluginViewComponent }
   | { readonly ok: false; readonly error: string };

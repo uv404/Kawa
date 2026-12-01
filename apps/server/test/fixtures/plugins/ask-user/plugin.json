@@ -1,0 +1,31 @@
+{
+  "id": "ask-user",
+  "name": "Ask user",
+  "description": "An agent tool that asks the user to pick an option in a form and waits for the answer.",
+  "version": "1.0.0",
+  "server": "server/index.ts",
+  "agentTools": [
+    {
+      "name": "ask_choice",
+      "description": "Asks the user to pick one option and returns their pick.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "question": { "type": "string" },
+          "options": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["question", "options"]
+      }
+    }
+  ],
+  "views": [
+    {
+      "id": "choice-form",
+      "title": "Choice",
+      "icon": "list-checks",
+      "entry": "views/ChoiceForm.tsx",
+      "placements": ["chat"]
+    }
+  ],
+  "pendingInteractions": [{ "renderer": "choice", "view": "choice-form" }]
+}

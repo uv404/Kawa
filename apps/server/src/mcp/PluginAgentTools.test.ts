@@ -128,7 +128,9 @@ describe("PluginAgentTools layer", () => {
       expect(server.tools.map(({ tool }) => tool.name)).toContain("kanban__add_card");
       const result = yield* call(threadScope);
       expect(textOf(result)).toBe('{"ok":true}');
-      expect(calls).toEqual([{ pluginId: "kanban", tool: "add_card", input: { title: "x" } }]);
+      expect(calls).toEqual([
+        { pluginId: "kanban", tool: "add_card", input: { title: "x" }, threadId: "thread-1" },
+      ]);
 
       // Hidden from outside clients and from the list once the plugin is off: calls find no tool.
       const outside = yield* call({ ...threadScope, thread: undefined }).pipe(Effect.flip);

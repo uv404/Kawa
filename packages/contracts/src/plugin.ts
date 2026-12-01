@@ -97,6 +97,14 @@ const PluginToolCallDisplay = Schema.Struct({
   view: KebabCaseId,
 });
 
+/** Renders the forms its server code asks for with `api.ui.requestInput({ rendererId, … })`. */
+const PluginPendingInteraction = Schema.Struct({
+  /** The `rendererId` server code passes. */
+  renderer: KebabCaseId,
+  /** A `views` id; the view gets `input` = the interaction and `submit(value)`, `cancel()`. */
+  view: KebabCaseId,
+});
+
 export const PluginEventName = Schema.Literals([
   "thread.created",
   "thread.deleted",
@@ -124,6 +132,7 @@ export const PluginManifest = Schema.Struct({
   /** Names of servers in the shared MCP server list whose tools this plugin's server code calls. */
   mcpServers: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   toolCallDisplays: Schema.optionalKey(Schema.Array(PluginToolCallDisplay)),
+  pendingInteractions: Schema.optionalKey(Schema.Array(PluginPendingInteraction)),
   settings: Schema.optionalKey(
     Schema.Array(PluginSetting).check(
       Schema.makeFilter((fields) => new Set(fields.map((f) => f.key)).size === fields.length, {
@@ -329,6 +338,28 @@ export const PluginChannelInput = Schema.Struct({
   channel: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
 });
 export type PluginChannelInput = typeof PluginChannelInput.Type;
+
+/** A form plugin server code waits on, shown in its thread until answered, cancelled or expired. */
+export const PluginInteraction = Schema.Struct({
+  id: Schema.String,
+  pluginId: Schema.String,
+  threadId: ThreadId,
+  rendererId: Schema.String,
+  title: Schema.String,
+  payload: Schema.Unknown,
+  /** Epoch milliseconds; the plugin gets `timedOut` after it. */
+  expiresAt: Schema.Number,
+});
+export type PluginInteraction = typeof PluginInteraction.Type;
+
+export const PluginInteractionsInput = Schema.Struct({ threadId: ThreadId });
+export type PluginInteractionsInput = typeof PluginInteractionsInput.Type;
+
+export const PluginRespondInteractionInput = Schema.Union([
+  Schema.Struct({ id: Schema.String, action: Schema.Literal("submit"), value: Schema.Unknown }),
+  Schema.Struct({ id: Schema.String, action: Schema.Literal("cancel") }),
+]);
+export type PluginRespondInteractionInput = typeof PluginRespondInteractionInput.Type;
 
 export const PluginErrorReason = Schema.Literals([
   "not-found",

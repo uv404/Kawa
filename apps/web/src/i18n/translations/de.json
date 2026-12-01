@@ -13175,5 +13175,7 @@
   "7e4b78f67058b77d": "Alle Entwürfe löschen, die in der letzten Woche niemand geändert hat?",
   "425ecb6976b1333e": "Kein Entwurf ist älter als eine Woche.",
   "1b020cd7b931f33e": "{count, plural, one {{count} Entwurf} other {{count} Entwürfe}} entfernt.",
-  "7168b321a56c6d15": "Ein Entwurf erscheint nur im Thread, der ihn erstellt hat. Behalte ihn, um ihn überall zu nutzen. Entwürfe belegen {size}."
+  "7168b321a56c6d15": "Ein Entwurf erscheint nur im Thread, der ihn erstellt hat. Behalte ihn, um ihn überall zu nutzen. Entwürfe belegen {size}.",
+  "7394c6df9bf0d23c": "Abbrechen",
+  "0a16760166872f96": "Dieses Formular kann nicht angezeigt werden. Brich es ab, damit der Agent weitermachen kann."
 }

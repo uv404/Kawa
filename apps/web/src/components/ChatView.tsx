@@ -2,6 +2,7 @@ import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { PluginPendingInteractions } from "./plugins/PluginPendingInteractions";
 import { draftSupportedRuntimeModes } from "./chat/runtimeModeConfig";
 import { mcpSettingsScopeSearch } from "./chat/mcpSettingsNavigation";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
@@ -3849,6 +3850,10 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    <PluginPendingInteractions
+                      threadRef={activeThreadRef}
+                      projectId={activeProject?.id}
+                    />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host

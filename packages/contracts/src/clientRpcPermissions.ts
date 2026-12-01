@@ -116,6 +116,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentFeedbackAnswerRequest]: AuthOrchestrationOperateScope,
   // Runs the plugin's own server code, as operating a thread runs an agent.
   [WS_METHODS.pluginsCall]: AuthOrchestrationOperateScope,
+  // Answering a plugin's form continues its agent tool, as answering a question does.
+  [WS_METHODS.pluginsRespondInteraction]: AuthOrchestrationOperateScope,
   // Turning a plugin on runs its code; deleting removes its folder: a terminal's bar either way.
   [WS_METHODS.pluginsSetEnabled]: AuthTerminalOperateScope,
   [WS_METHODS.pluginsSetProjectEnabled]: AuthTerminalOperateScope,

@@ -23,6 +23,7 @@ import {
   pluginViewLoad,
   type PluginCall,
   type PluginFetchFile,
+  type PluginInteractionActions,
 } from "./pluginViews";
 
 function PluginViewProblem(props: { error: string; onRetry: () => void }) {
@@ -78,6 +79,7 @@ function LoadedPluginView(props: {
   call: PluginCall;
   fetchFile: PluginFetchFile;
   input: unknown;
+  actions: PluginInteractionActions | undefined;
   onRetry: () => void;
   fallback: ReactNode | undefined;
 }) {
@@ -101,7 +103,7 @@ function LoadedPluginView(props: {
         )
       }
     >
-      <View call={props.call} fetchFile={props.fetchFile} input={props.input} />
+      <View call={props.call} fetchFile={props.fetchFile} input={props.input} {...props.actions} />
     </RenderErrorBoundary>
   );
 }
@@ -118,6 +120,8 @@ export function PluginViewPanel(props: {
   input?: unknown;
   /** Shown instead of the view whenever it cannot show, as in a tool call's custom display. */
   fallback?: ReactNode;
+  /** Given to a `pendingInteractions` view as `submit` and `cancel`. */
+  actions?: PluginInteractionActions;
 }) {
   const gt = useGT();
   const [attempt, setAttempt] = useState(0);
@@ -200,6 +204,7 @@ export function PluginViewPanel(props: {
             call={call}
             fetchFile={fetchFile}
             input={"input" in props ? props.input : plugin?.viewInputs?.[props.viewId]}
+            actions={props.actions}
             onRetry={() => setAttempt((value) => value + 1)}
             fallback={props.fallback}
           />

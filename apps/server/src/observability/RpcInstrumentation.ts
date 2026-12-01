@@ -243,6 +243,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.pluginsDiscardDraft]: "workspace",
   [WS_METHODS.pluginsRemoveOldDrafts]: "workspace",
   [WS_METHODS.pluginsChannel]: "workspace",
+  [WS_METHODS.pluginsInteractions]: "workspace",
+  [WS_METHODS.pluginsRespondInteraction]: "workspace",
   [WS_METHODS.pluginsExport]: "workspace",
   [WS_METHODS.pluginsImport]: "workspace",
   [WS_METHODS.pluginsAddConnector]: "workspace",

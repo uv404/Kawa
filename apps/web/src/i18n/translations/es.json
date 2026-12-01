@@ -13170,5 +13170,7 @@
   "7e4b78f67058b77d": "¿Eliminar todos los borradores que nadie cambió en la última semana?",
   "425ecb6976b1333e": "Ningún borrador tiene más de una semana.",
   "1b020cd7b931f33e": "{count, plural, one {Se quitó {count} borrador} other {Se quitaron {count} borradores}}.",
-  "7168b321a56c6d15": "Un borrador solo aparece en el hilo que lo creó. Consérvalo para usarlo en todas partes. Los borradores ocupan {size}."
+  "7168b321a56c6d15": "Un borrador solo aparece en el hilo que lo creó. Consérvalo para usarlo en todas partes. Los borradores ocupan {size}.",
+  "7394c6df9bf0d23c": "Cancelar",
+  "0a16760166872f96": "Este formulario no se puede mostrar. Cancélalo para que el agente pueda continuar."
 }

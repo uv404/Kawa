@@ -4,6 +4,7 @@ import {
   agentToolFindings,
   folderFindings,
   formatFindings,
+  pendingInteractionFindings,
   settingsFindings,
   toolCallDisplayFindings,
 } from "./pluginCheck.ts";
@@ -123,6 +124,20 @@ describe("toolCallDisplayFindings", () => {
         toolCallDisplays: [{ tool: "Bash", view: "missing" }],
       }).map((finding) => finding.where),
     ).toEqual(["toolCallDisplays[0].tool", "toolCallDisplays[0].view"]);
+  });
+});
+
+describe("pendingInteractionFindings", () => {
+  it("reports a missing view and a renderer listed twice", () => {
+    expect(
+      pendingInteractionFindings({
+        views: [{ id: "ask-form" }],
+        pendingInteractions: [
+          { renderer: "ask", view: "ask-form" },
+          { renderer: "ask", view: "missing" },
+        ],
+      }).map((finding) => finding.where),
+    ).toEqual(["pendingInteractions[1].view", "pendingInteractions[1].renderer"]);
   });
 });
 

@@ -28,6 +28,15 @@ export function createPluginEnvironmentAtoms<R, E>(
       tag: WS_METHODS.pluginsChannel,
       idleTtlMs: 0,
     }),
+    /** Forms plugin server code waits on in a thread; the server holds them across reconnects. */
+    interactions: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:plugins:interactions",
+      tag: WS_METHODS.pluginsInteractions,
+    }),
+    respondInteraction: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:respond-interaction",
+      tag: WS_METHODS.pluginsRespondInteraction,
+    }),
     call: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:plugins:call",
       tag: WS_METHODS.pluginsCall,

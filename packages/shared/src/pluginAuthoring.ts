@@ -25,6 +25,7 @@ Fix and repeat a step until it is done; read reports as text, never the screensh
   "commandPaletteActions": [{ "id": "refresh", "title": "Refresh board" }],
   "connectors": ["<connector id>"], "mcpServers": ["<server name>"], "skills": ["<id>-<name>"],
   "toolCallDisplays": [{ "tool": "add_card", "view": "card-row" }],
+  "pendingInteractions": [{ "renderer": "pick", "view": "pick-form" }],
   "settings": [{ "key": "team", "title": "Team", "type": "text", "default": "core" }], "settingsView": "<view id>" }
 
 Only "id", "name", "description" and "version" are required. Agent tools and palette actions call the server method of the same name. "skills" lists Claude Code skills the plugin needs: ship each as skills/<id>-<name>/SKILL.md, or name a connector's skill connector-<connector id>; Settings > Plugins offers to install a missing one. "toolCallDisplays" shows calls of the plugin's own agent tools in chat with one of its views, which gets input { input, output, status }; if the view fails, the default row shows. "settings" fields (text, number, boolean, or select with "options") show in the plugin's section of Settings > Plugins, with "settingsView" below them; server code reads the saved values with await api.settings().
@@ -38,7 +39,8 @@ Only "id", "name", "description" and "version" are required. Agent tools and pal
 - api.connectors.fetch(id, path, init) calls a connector's API; the host adds the credential. api.mcp.tools(server, { projectId }) and api.mcp.call(server, tool, args, { projectId }) call MCP servers; pass the projectId a view sends to reach that project's servers too. api.tonicode.projects(), threads(), issues(), pullRequests() read the app's data.
 - api.on(name, handler) handles "thread.created", "thread.deleted" and "turn.finished"; list them in plugin.json "events" so they arrive even when nothing of the plugin is open.
 - api.spawn(...) starts processes that are stopped with the plugin; use it for every child process.
-- Agent tools get progress(text) and stop after 3 minutes; longer work belongs in a workflow.
+- Agent tools get progress(text) and threadId, and stop after 3 minutes; longer work belongs in a workflow.
+- To ask the user mid-tool: await api.ui.requestInput({ threadId, rendererId: "pick", title, payload, timeoutMs }) shows the "pendingInteractions" view for that renderer above the composer, with props { input, submit(value), cancel() } (input.payload is yours, under 16 KB). It resolves { status: "submitted", value }, { status: "cancelled" } or { status: "timedOut" } (default 10 minutes); waiting does not count toward the 3 minutes.
 - Prefer, in order: the shared runtime and api, Node built-ins, then an npm package (with package-lock.json, pure JavaScript, small node_modules).
 
 ## Views
