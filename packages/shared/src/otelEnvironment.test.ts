@@ -412,6 +412,13 @@ describe("isRelayTracingEnabled", () => {
     assert.isTrue(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "" }));
   });
 
+  it("turns off in airgap mode, even when T3 telemetry is on", () => {
+    assert.isTrue(OtelEnvironment.isDoNotTrackSet({ T3CODE_AIRGAP: "1" }));
+    assert.isFalse(
+      OtelEnvironment.isRelayTracingEnabled({ T3CODE_AIRGAP: "1", T3CODE_TELEMETRY_ENABLED: "1" }),
+    );
+  });
+
   it("defaults on and respects the T3CODE SDK override of the standard kill switch", () => {
     assert.isTrue(OtelEnvironment.isRelayTracingEnabled({}));
     assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ OTEL_SDK_DISABLED: "true" }));

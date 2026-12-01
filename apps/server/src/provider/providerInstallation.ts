@@ -9,6 +9,7 @@ import {
   type ProviderSetupInput,
 } from "@t3tools/contracts";
 import { resolveCommandPath } from "@t3tools/shared/shell";
+import { AirgapConfig } from "@t3tools/shared/airgap";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -201,9 +202,9 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
     Stream.unwrap(
       requireInstance(input.instanceId, "observe-install").pipe(
         Effect.tap(({ installation }) =>
-          settings.getSettings.pipe(
-            Effect.flatMap((current) =>
-              current.enableProviderUpdateChecks
+          Effect.all([settings.getSettings, AirgapConfig]).pipe(
+            Effect.flatMap(([current, airgap]) =>
+              current.enableProviderUpdateChecks && !airgap
                 ? Effect.forkDetach(installation.checkForUpdate)
                 : Effect.void,
             ),

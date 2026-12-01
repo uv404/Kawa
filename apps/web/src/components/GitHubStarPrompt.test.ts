@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { toastManager } from "./ui/toast";
 
-const { add, update, openExternal, commands, starred, page } = vi.hoisted(() => ({
+const { add, update, openExternal, commands, starred, page, airgap } = vi.hoisted(() => ({
+  airgap: { value: false },
   add: vi.fn<typeof toastManager.add>(),
   update: vi.fn<typeof toastManager.update>(),
   openExternal: vi.fn(async (_url: string) => {}),
@@ -13,6 +14,11 @@ const { add, update, openExternal, commands, starred, page } = vi.hoisted(() => 
     focused: true,
     activeElement: null as { matches: (selector: string) => boolean } | null,
     events: new EventTarget(),
+  },
+}));
+vi.mock("@t3tools/shared/airgap", () => ({
+  get isAirgapBuild() {
+    return airgap.value;
   },
 }));
 vi.mock("./ui/toast", () => ({ toastManager: { add, update, close: vi.fn() } }));
@@ -82,6 +88,18 @@ const click = (props: unknown) => (props as { onClick: () => unknown }).onClick(
 
 describe("recordPromptSent", () => {
   vi.useFakeTimers();
+
+  it("never asks in an airgap build", async () => {
+    setup({ sent: 10 });
+    airgap.value = true;
+    try {
+      await (await startSession()).send();
+      expect(add).not.toHaveBeenCalled();
+    } finally {
+      airgap.value = false;
+      vi.unstubAllGlobals();
+    }
+  });
 
   it("asks only after the focused page is idle", async () => {
     setup({ sent: 5 });
