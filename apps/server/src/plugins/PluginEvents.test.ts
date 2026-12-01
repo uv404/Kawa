@@ -90,3 +90,28 @@ it.live(
       expect(yield* host.call({ pluginId: "events-demo", method: "finished" })).toEqual([payload]);
     }).pipe(Effect.provide(layerTest)),
 );
+
+it.live("server code that declares an event is started to receive it when nothing of it runs", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const { pluginsDir } = yield* ServerConfig.ServerConfig;
+    const folder = path.join(pluginsDir, "events-demo");
+    yield* fs.makeDirectory(pluginsDir, { recursive: true });
+    yield* fs.copy(
+      path.join(import.meta.dirname, "../../test/fixtures/plugins/events-demo"),
+      folder,
+    );
+    const manifest = JSON.parse(yield* fs.readFileString(path.join(folder, "plugin.json")));
+    yield* fs.writeFileString(
+      path.join(folder, "plugin.json"),
+      JSON.stringify({ ...manifest, events: ["turn.finished"] }),
+    );
+    const host = yield* PluginHost.PluginHost;
+    yield* host.list();
+
+    const payload = { threadId: "thread-1", runId: "run-1", status: "completed" };
+    yield* host.emit("turn.finished", payload);
+    expect(yield* host.call({ pluginId: "events-demo", method: "finished" })).toEqual([payload]);
+  }).pipe(Effect.provide(layerTest)),
+);

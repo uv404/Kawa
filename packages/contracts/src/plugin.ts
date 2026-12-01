@@ -97,6 +97,13 @@ const PluginToolCallDisplay = Schema.Struct({
   view: KebabCaseId,
 });
 
+export const PluginEventName = Schema.Literals([
+  "thread.created",
+  "thread.deleted",
+  "turn.finished",
+]);
+export type PluginEventName = typeof PluginEventName.Type;
+
 export const PluginManifest = Schema.Struct({
   /** Must equal the plugin's folder name. */
   id: KebabCaseId,
@@ -112,6 +119,8 @@ export const PluginManifest = Schema.Struct({
   views: Schema.optionalKey(Schema.Array(PluginView)),
   /** Connector ids from `connectors/` this plugin's server code calls. */
   connectors: Schema.optionalKey(Schema.Array(KebabCaseId)),
+  /** Events the server code handles with `api.on`; the host starts it to deliver one when it is not running. */
+  events: Schema.optionalKey(Schema.Array(PluginEventName)),
   /** Names of servers in the shared MCP server list whose tools this plugin's server code calls. */
   mcpServers: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   toolCallDisplays: Schema.optionalKey(Schema.Array(PluginToolCallDisplay)),

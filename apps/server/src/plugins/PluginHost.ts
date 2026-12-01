@@ -177,8 +177,9 @@ export class PluginHost extends Context.Service<
      */
     readonly provideApi: (namespace: string, handler: PluginApiHandler) => Effect.Effect<void>;
     /**
-     * Sends an event to the running server code that subscribed with `api.on(name, handler)`.
-     * Never waits for a handler: plugins are notified, they cannot delay or change Tonicode.
+     * Sends an event to server code that subscribed with `api.on(name, handler)`, starting code that
+     * declares it in `events` when it is not running. Completes once posted; never waits for a
+     * handler, so plugins cannot delay or change Tonicode.
      */
     readonly emit: (name: string, payload: unknown) => Effect.Effect<void>;
     /** Saves or (with `null`) deletes a connector's credential; plugins see the new status. */
@@ -2009,19 +2010,54 @@ export const make = Effect.fn("PluginHost.make")(function* (
     apiProviders.set(namespace, handler);
   });
 
-  // shortcut: reaches only server code already running (started by a view, call or channel); start
-  // subscribed plugins on boot if plugins need events while nothing of theirs is open.
-  const emit = (name: string, payload: unknown) =>
-    Effect.sync(() => {
-      for (const worker of workers.values()) {
-        if (!worker.events.has(name)) continue;
-        try {
-          worker.thread.postMessage({ type: "event", name, payload });
-        } catch {
-          // A worker that is stopping has nobody left to notify.
-        }
-      }
-    });
+  const declaresEvent = (info: PluginInfo, name: string) =>
+    !failures.has(info.id) &&
+    info.error === undefined &&
+    info.manifest?.server !== undefined &&
+    info.manifest.events?.some((event) => event === name) === true;
+
+  /** Waits for the worker to finish starting, so its `api.on` subscriptions are known, then posts. */
+  const deliverEvent = Effect.fn("PluginHost.deliverEvent")(function* (
+    pluginId: string,
+    name: string,
+    payload: unknown,
+  ) {
+    let worker = workers.get(pluginId);
+    const info = loaded.get(pluginId);
+    if (worker === undefined) {
+      if (info === undefined || !declaresEvent(info, name) || !(yield* isEnabled(pluginId))) return;
+      const manifest = info.manifest!;
+      worker = yield* buildServer(pluginId, manifest.server!).pipe(
+        Effect.flatMap(({ file }) => startWorker(pluginId, file, requiredMethods(manifest))),
+      );
+    }
+    yield* Deferred.await(worker.ready);
+    if (!worker.events.has(name)) return;
+    const thread = worker.thread;
+    // A worker that is stopping has nobody left to notify.
+    yield* Effect.try({
+      try: () => thread.postMessage({ type: "event", name, payload }),
+      catch: () => undefined,
+    }).pipe(Effect.ignore);
+  });
+
+  const emit = Effect.fn("PluginHost.emit")(function* (name: string, payload: unknown) {
+    const targets = new Set([
+      ...workers.keys(),
+      ...[...loaded.values()].filter((info) => declaresEvent(info, name)).map((info) => info.id),
+    ]);
+    yield* Effect.forEach(
+      targets,
+      (pluginId) =>
+        deliverEvent(pluginId, name, payload).pipe(
+          Effect.tapError((error) =>
+            Effect.logWarning("delivering a plugin event failed", { pluginId, error }),
+          ),
+          Effect.ignore,
+        ),
+      { concurrency: "unbounded", discard: true },
+    );
+  });
 
   return PluginHost.of({
     createDraft,
