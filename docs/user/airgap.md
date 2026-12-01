@@ -35,6 +35,13 @@ environment at start. The web app follows the build only, so build it with the f
 Agents still reach their own services. Claude Code needs a route to its API, such as a company
 gateway set in its environment.
 
-Some features download on first use and fail without internet: the agent browser's headless
-Chrome, and the runtime for remote environments. Links you select, such as documentation links,
-still open in your browser.
+## Remote environments over SSH
+
+The Windows desktop app carries the Linux x64 runtime for remote environments. When you add a
+remote environment over SSH, the app copies that runtime to the remote host and installs it there,
+with no download. Other remote hosts, such as Linux arm64 or macOS, need `t3` of the same version
+installed by hand: copy it from the offline package, or extract its archive into
+`~/.t3/runtime/versions/<version>` on the host. If the runtime is missing, adding the environment
+fails right away and says what to install.
+
+Links you select, such as documentation links, still open in your browser.

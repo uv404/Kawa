@@ -44,4 +44,20 @@ describe("resolveDesktopSshCliRunner", () => {
       });
     }),
   );
+
+  it.effect("installs the remote runner from the bundled archive in airgap mode", () =>
+    Effect.gen(function* () {
+      const environment = yield* packagedEnvironment;
+
+      const runner = resolveDesktopSshCliRunner(environment, { T3CODE_AIRGAP: "1" });
+
+      assert.deepStrictEqual(runner, {
+        archiveVersion: "0.0.22",
+        offlineArchive: {
+          archivePath: "/Applications/T3 Code.app/Contents/Resources/wsl-runtime.tar.gz",
+          platformKey: "linux-arm64",
+        },
+      });
+    }),
+  );
 });

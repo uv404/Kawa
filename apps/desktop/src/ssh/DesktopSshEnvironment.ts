@@ -3,6 +3,7 @@ import type {
   DesktopSshEnvironmentBootstrap,
   DesktopSshEnvironmentTarget,
 } from "@t3tools/contracts";
+import { isAirgapEnv } from "@t3tools/shared/airgap";
 import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
 import * as NetService from "@t3tools/shared/Net";
 import * as SshAuth from "@t3tools/ssh/auth";
@@ -94,6 +95,16 @@ export const resolveDesktopSshCliRunner = (
   return {
     archiveVersion: environment.appVersion,
     ...(releaseBaseUrl === undefined ? {} : { releaseBaseUrl }),
+    ...(isAirgapEnv(env) &&
+    (environment.processArch === "x64" || environment.processArch === "arm64")
+      ? {
+          // The Linux runtime a Windows build bundles for WSL (`--wsl-runtime`) is the SSH runtime too.
+          offlineArchive: {
+            archivePath: environment.path.join(environment.resourcesPath, "wsl-runtime.tar.gz"),
+            platformKey: `linux-${environment.processArch}` as const,
+          },
+        }
+      : {}),
   };
 };
 
