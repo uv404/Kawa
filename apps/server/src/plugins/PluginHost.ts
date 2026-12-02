@@ -318,6 +318,10 @@ const api = {
     pullRequests: (input = {}) => request("tonicode.pullRequests", input),
   },
   ui: { requestInput: (input) => request("ui.requestInput", input) },
+  workflows: {
+    start: (input) => request("workflows.start", input),
+    signal: (input) => request("workflows.signal", input),
+  },
   on: (name, handler) => {
     if (typeof handler !== "function") throw new TypeError("api.on(name, handler) needs a function");
     const key = String(name);
@@ -1834,6 +1838,8 @@ export const make = Effect.fn("PluginHost.make")(function* (
       }
     }
     const files = yield* folderFiles(folder);
+    if (manifest._tag === "Success")
+      findings.push(...PluginCheck.workflowFindings(manifest.success, files));
     const packageJson = files.some((file) => file.relative === "package.json")
       ? yield* fs
           .readFileString(path.join(folder, "package.json"))

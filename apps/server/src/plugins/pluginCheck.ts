@@ -211,6 +211,32 @@ export function pendingInteractionFindings(manifest: {
   ]);
 }
 
+/** A workflow file that is missing, outside the folder, named so the engine skips it, or listed twice by name. */
+export function workflowFindings(
+  manifest: { readonly workflows?: ReadonlyArray<string> },
+  files: ReadonlyArray<{ readonly relative: string }>,
+): ReadonlyArray<PluginCheckFinding> {
+  const present = new Set(files.map((file) => file.relative));
+  const names = new Set<string>();
+  return (manifest.workflows ?? []).flatMap((entry, index) => {
+    const where = `workflows[${index}]`;
+    const parts = entry.split(/[\\/]/).filter((part) => part !== "" && part !== ".");
+    const name = parts.at(-1) ?? "";
+    const error = (message: string) => [{ level: "error" as const, where, message }];
+    if (/^([A-Za-z]:|[\\/])/.test(entry) || parts.includes("..") || name === "") {
+      return error("must be a file inside the plugin folder.");
+    }
+    if (!/^[A-Za-z0-9_][\w.-]*\.(ts|mts|js|mjs)$/.test(name)) {
+      return error(
+        `"${name}" is skipped by the workflow engine; use letters, digits, dashes, underscores and dots, ending in .ts.`,
+      );
+    }
+    if (names.has(name)) return error(`"${name}" is listed twice; file names must differ.`);
+    names.add(name);
+    return present.has(parts.join("/")) ? [] : error(`${entry} is not in the plugin folder.`);
+  });
+}
+
 const SETTING_TEXT_MAX_LENGTH = 10_000;
 
 /** Why a value cannot be saved for this setting, or undefined when it can. */

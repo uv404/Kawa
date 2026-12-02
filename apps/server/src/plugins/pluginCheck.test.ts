@@ -7,6 +7,7 @@ import {
   pendingInteractionFindings,
   settingsFindings,
   toolCallDisplayFindings,
+  workflowFindings,
 } from "./pluginCheck.ts";
 
 const MB = 1024 * 1024;
@@ -138,6 +139,25 @@ describe("pendingInteractionFindings", () => {
         ],
       }).map((finding) => finding.where),
     ).toEqual(["pendingInteractions[1].view", "pendingInteractions[1].renderer"]);
+  });
+});
+
+describe("workflowFindings", () => {
+  it("reports a missing file, one outside the folder, one the engine skips, and a name listed twice", () => {
+    expect(
+      workflowFindings(
+        {
+          workflows: [
+            "workflows/ok.ts",
+            "workflows/missing.ts",
+            "../escape.ts",
+            "workflows/my flow.ts",
+            "other/ok.ts",
+          ],
+        },
+        [{ relative: "workflows/ok.ts" }, { relative: "other/ok.ts" }],
+      ).map((finding) => finding.where),
+    ).toEqual(["workflows[1]", "workflows[2]", "workflows[3]", "workflows[4]"]);
   });
 });
 

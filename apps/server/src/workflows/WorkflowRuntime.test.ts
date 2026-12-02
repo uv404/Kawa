@@ -14,7 +14,9 @@ import * as Queue from "effect/Queue";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
+import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -50,6 +52,7 @@ const setup = Effect.fn("setup")(function* (
   engine?: (definitions: ReadonlyArray<WorkflowDefinition>) => Layer.Layer<Workflows.Workflows>,
   agents?: WorkflowAgents["Service"],
   builtIn: ReadonlyArray<WorkflowDefinition> = [],
+  plugins?: SubscriptionRef.SubscriptionRef<ReadonlyArray<WorkflowRuntime.PluginWorkflowFile>>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -85,6 +88,7 @@ const setup = Effect.fn("setup")(function* (
     directory,
     Effect.succeed(true),
     builtIn,
+    plugins,
   ).pipe(Effect.provideService(FileSystem.FileSystem, wrap(fileSystem)));
   return { fileSystem, at, directory, made, runtime: Layer.effectContext(made) };
 });
@@ -596,5 +600,53 @@ it.effect(
         const freed = yield* workflows.waitFor(held.runId, (run) => run.status === "completed");
         assert.equal(freed.result, "go on");
       }).pipe(Effect.scoped, Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "a plugin's workflow file runs as <plugin>/<name>, and a plugin that is off starts no new runs",
+  () =>
+    Effect.gen(function* () {
+      const plugins = yield* SubscriptionRef.make<
+        ReadonlyArray<WorkflowRuntime.PluginWorkflowFile>
+      >([]);
+      const { runtime } = yield* setup(undefined, undefined, undefined, [], plugins);
+      const path = yield* Path.Path;
+      const file = path.join(
+        import.meta.dirname,
+        "../../test/fixtures/plugins/workflow-demo/workflows/review.ts",
+      );
+      yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* SubscriptionRef.set(plugins, [{ pluginId: "workflow-demo", file }]);
+        // The file loads once the plugin list settles.
+        const started = yield* workflows
+          .start("workflow-demo/review", { topic: "docs" }, { idempotencyKey: "p1" })
+          .pipe(
+            Effect.retry({
+              while: (error) => error._tag === "WorkflowNotRegisteredError",
+              schedule: Schedule.spaced("100 millis"),
+            }),
+          );
+        yield* workflows.waitFor(started.runId, (run) => run.status === "waiting");
+        // The bare name is the file's own, not the plugin's.
+        const bare = yield* workflows
+          .start("review", {}, { idempotencyKey: "p2" })
+          .pipe(Effect.flip);
+        assert.equal(bare._tag, "WorkflowNotRegisteredError");
+
+        yield* SubscriptionRef.set(plugins, []);
+        const refused = yield* workflows
+          .start("workflow-demo/review", { topic: "docs" }, { idempotencyKey: "p3" })
+          .pipe(Effect.flip);
+        assert.include(refused.message, "plugin workflow-demo is off");
+        // The run that was going keeps its workflow and can be woken or stopped.
+        yield* workflows.cancel(started.runId, "plugin off");
+        yield* workflows.waitFor(started.runId, (run) => run.status === "cancelled");
+      }).pipe(
+        Effect.provide(runtime),
+        Effect.scoped,
+        Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+      );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

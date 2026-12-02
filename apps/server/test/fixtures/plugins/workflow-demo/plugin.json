@@ -1,0 +1,28 @@
+{
+  "id": "workflow-demo",
+  "name": "Workflow demo",
+  "description": "Agent tools that start a workflow the plugin ships and signal its run.",
+  "version": "1.0.0",
+  "server": "server/index.ts",
+  "workflows": ["workflows/review.ts"],
+  "agentTools": [
+    {
+      "name": "start_review",
+      "description": "Starts the review workflow for a topic in this thread.",
+      "input": {
+        "type": "object",
+        "properties": { "topic": { "type": "string" } },
+        "required": ["topic"]
+      }
+    },
+    {
+      "name": "approve_review",
+      "description": "Approves a review run, which lets it finish.",
+      "input": {
+        "type": "object",
+        "properties": { "runId": { "type": "string" } },
+        "required": ["runId"]
+      }
+    }
+  ]
+}

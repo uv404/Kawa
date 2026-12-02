@@ -133,6 +133,11 @@ export const PluginManifest = Schema.Struct({
   mcpServers: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   toolCallDisplays: Schema.optionalKey(Schema.Array(PluginToolCallDisplay)),
   pendingInteractions: Schema.optionalKey(Schema.Array(PluginPendingInteraction)),
+  /**
+   * Workflow files in the plugin folder, such as `workflows/review.ts`, run by the workflow engine
+   * as `<id>/<name>` while the plugin is on. Server code starts them with `api.workflows`.
+   */
+  workflows: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   settings: Schema.optionalKey(
     Schema.Array(PluginSetting).check(
       Schema.makeFilter((fields) => new Set(fields.map((f) => f.key)).size === fields.length, {

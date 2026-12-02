@@ -63,6 +63,25 @@ export class WorkflowDefinitionsLoadError extends Schema.TaggedError<WorkflowDef
   }
 }
 
+/** A workflow file a plugin ships, which runs from the plugin's folder under `<pluginId>/<name>`. */
+export interface PluginWorkflowFile {
+  readonly pluginId: string;
+  readonly file: string;
+}
+
+/** The workflow files of plugins that are on, which the plugin host keeps up to date. */
+export class PluginWorkflowFiles extends Context.Service<
+  PluginWorkflowFiles,
+  {
+    readonly set: (files: ReadonlyArray<PluginWorkflowFile>) => Effect.Effect<void>;
+  }
+>()("t3/workflows/WorkflowRuntime/PluginWorkflowFiles") {}
+
+/** The key a plugin's file goes by beside the folder's names, which never hold a slash. */
+const pluginKey = (file: PluginWorkflowFile) =>
+  `${file.pluginId}/${file.file.split(/[\\/]/).at(-1)}`;
+const pluginOfKey = (key: string) => (key.includes("/") ? key.split("/")[0] : undefined);
+
 /** The definition files of this server, for a person to read and change. */
 export class WorkflowDefinitions extends Context.Service<
   WorkflowDefinitions,
@@ -299,6 +318,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   where: string,
   kept: Effect.Effect<boolean>,
   builtIn: ReadonlyArray<WorkflowDefinition> = [],
+  /** The workflow files of plugins that are on, loaded like the folder's own. */
+  plugins?: SubscriptionRef.SubscriptionRef<ReadonlyArray<PluginWorkflowFile>>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -448,7 +469,12 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       yield* retryLater;
       return false;
     }
-    const present = definitionNames(listed.value);
+    const pluginFiles = plugins === undefined ? [] : yield* SubscriptionRef.get(plugins);
+    const located = new Map<string, string>([
+      ...definitionNames(listed.value).map((name) => [name, path.join(directory, name)] as const),
+      ...pluginFiles.map((file) => [pluginKey(file), file.file] as const),
+    ]);
+    const present = [...located.keys()];
     // A leading dot keeps a file out on purpose; any other code file left out is a surprise.
     const wasMisnamed = misnamed;
     misnamed = listed.value
@@ -466,8 +492,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         );
       }
     }
-    for (const name of present) {
-      const file = path.join(directory, name);
+    for (const [name, file] of located) {
       const source = yield* fileSystem.readFileString(file).pipe(Effect.option);
       if (Option.isNone(source) || seen.get(name) === source.value) continue;
       seen.set(name, source.value);
@@ -480,6 +505,13 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         continue;
       }
       broken.delete(name);
+      const plugin = pluginOfKey(name);
+      // Renamed in place, so an `invoke` of the file's own definition starts the same name.
+      if (plugin !== undefined) {
+        for (const definition of loaded.definitions) {
+          (definition as { name: string }).name = `${plugin}/${definition.name}`;
+        }
+      }
       pending.set(name, loaded.definitions);
     }
     for (const name of [...seen.keys()].filter((known) => !present.includes(known))) {
@@ -585,6 +617,23 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     Effect.forkIn(outer),
   );
 
+  if (plugins !== undefined) {
+    // The current list counts too: it may be set before this starts, and a reload is cheap.
+    yield* SubscriptionRef.changes(plugins).pipe(
+      Stream.debounce(RELOAD_SETTLE),
+      Stream.runForEach(() =>
+        lock
+          .withPermits(1)(reload())
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Reloading workflow definitions failed", Cause.pretty(cause)),
+            ),
+          ),
+      ),
+      Effect.forkIn(outer),
+    );
+  }
+
   yield* Effect.sleep(HELD_RETRY).pipe(
     Effect.andThen(
       Effect.suspend(() => (held.size > 0 ? lock.withPermits(1)(reload()) : Effect.void)),
@@ -604,8 +653,29 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         Stream.unwrap(Effect.map(current, pick)).pipe(Stream.map((value) => [value, at] as const)),
       ),
     );
+  /**
+   * The plugin that is off or gone whose workflow `name` is, if it is one. Its definitions stay
+   * while runs need them, so those runs can go on and be stopped, but nothing new starts.
+   */
+  // shortcut: a schedule or webhook trigger of a held plugin workflow still fires inside the
+  // engine; filter triggers there if plugins with triggers get turned off with runs going on.
+  const retired = Effect.fn("WorkflowRuntime.retired")(function* (name: string) {
+    const key = [...good].find(([, definitions]) =>
+      definitions.some((definition) => definition.name === name),
+    )?.[0];
+    const plugin = key === undefined ? undefined : pluginOfKey(key);
+    if (plugin === undefined) return undefined;
+    const on = plugins === undefined ? [] : yield* SubscriptionRef.get(plugins);
+    return on.some((file) => pluginKey(file) === key) ? undefined : plugin;
+  });
   const service = Workflows.Workflows.of({
     start: Effect.fn("Workflows.start")(function* (...input) {
+      const off = yield* retired(input[0]);
+      if (off !== undefined) {
+        return yield* new Workflows.WorkflowInputError({
+          problem: `The plugin ${off} is off, so ${input[0]} starts no new runs.`,
+        });
+      }
       return yield* (yield* current).start(...input);
     }),
     signal: Effect.fn("Workflows.signal")(function* (...input) {
@@ -968,6 +1038,8 @@ export const layer = Layer.effectContext(
     const settings = yield* ServerSettings.ServerSettingsService;
     const where = Option.getOrElse(override, () => config.workflowsDir);
     const changes = yield* settings.subscribeChanges;
+    // Outlives the gate, so plugins that were on before workflows were turned on still load.
+    const plugins = yield* SubscriptionRef.make<ReadonlyArray<PluginWorkflowFile>>([]);
     const gated = yield* gate(
       make(
         Effect.map(
@@ -983,6 +1055,7 @@ export const layer = Layer.effectContext(
           Effect.orElseSucceed(() => true),
         ),
         builtInDefinitions,
+        plugins,
       ),
       where,
     );
@@ -996,6 +1069,15 @@ export const layer = Layer.effectContext(
       Stream.runForEach(gated.turn),
       Effect.forkScoped,
     );
-    return gated.context;
+    return gated.context.pipe(
+      Context.add(
+        PluginWorkflowFiles,
+        PluginWorkflowFiles.of({
+          set: Effect.fn("PluginWorkflowFiles.set")((files: ReadonlyArray<PluginWorkflowFile>) =>
+            SubscriptionRef.set(plugins, files),
+          ),
+        }),
+      ),
+    );
   }),
 );

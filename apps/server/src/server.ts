@@ -128,6 +128,7 @@ import * as PluginHost from "./plugins/PluginHost.ts";
 import * as PluginInteractions from "./plugins/PluginInteractions.ts";
 import * as PluginMcp from "./plugins/PluginMcp.ts";
 import * as PluginStorage from "./plugins/PluginStorage.ts";
+import * as PluginWorkflows from "./plugins/PluginWorkflows.ts";
 import * as PluginPreview from "./plugins/PluginPreview.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
@@ -754,6 +755,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerIdleCompactionWorker,
   PluginStorage.layerDeletionCleanup,
   PluginEvents.layer,
+  // Plugin workflow files for the engine, and `api.workflows` for plugin server code.
+  PluginWorkflows.layer,
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),

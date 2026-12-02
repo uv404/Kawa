@@ -701,6 +701,59 @@ describe("PluginHost", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live(
+    "the workflow-demo fixture checks clean, and its server code starts and signals its workflow",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { pluginsDir } = yield* ServerConfig.ServerConfig;
+        const host = yield* PluginHost.PluginHost;
+        yield* fs.makeDirectory(pluginsDir, { recursive: true });
+        yield* fs.copy(
+          path.join(import.meta.dirname, "../../test/fixtures/plugins/workflow-demo"),
+          path.join(pluginsDir, "workflow-demo"),
+        );
+        expect((yield* host.check("workflow-demo")).findings).toEqual([]);
+
+        const seen: Array<readonly [string, unknown, string]> = [];
+        yield* host.provideApi("workflows", (op, args, _manifest, pluginId) =>
+          Effect.sync(() => {
+            seen.push([op, args, pluginId]);
+            return op === "start" ? { runId: "run-1" } : "delivered";
+          }),
+        );
+        expect(
+          yield* host.callAgentTool({
+            pluginId: "workflow-demo",
+            tool: "start_review",
+            input: { topic: "docs" },
+            threadId: "thread-1",
+          }),
+        ).toEqual({ runId: "run-1" });
+        expect(
+          yield* host.callAgentTool({
+            pluginId: "workflow-demo",
+            tool: "approve_review",
+            input: { runId: "run-1" },
+          }),
+        ).toBe("delivered");
+        expect(seen).toEqual([
+          [
+            "start",
+            {
+              name: "review",
+              input: { topic: "docs" },
+              idempotencyKey: "review-docs",
+              threadId: "thread-1",
+            },
+            "workflow-demo",
+          ],
+          ["signal", { runId: "run-1", wait: "approve", value: "approved" }, "workflow-demo"],
+        ]);
+      }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("saves declared settings after checking them, and server code reads them", () =>
     Effect.gen(function* () {
       const host = yield* PluginHost.PluginHost;
