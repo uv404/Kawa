@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
+import * as Scope from "effect/Scope";
 
 import type { McpProviderSessionConfig } from "./mcpSession.ts";
 import { randomUuidV4 } from "./randomUuid.ts";
@@ -73,6 +74,16 @@ export class McpProviderSessions extends Context.Service<
     readonly set: (config: McpProviderSessionConfig) => Effect.Effect<void>;
     readonly read: (threadId: ThreadId) => Effect.Effect<McpProviderSessionConfig | undefined>;
     readonly clear: (threadId: ThreadId) => Effect.Effect<void>;
+    readonly listenToolProgress: (
+      providerSessionId: string,
+      listener: (toolUseId: string, message: string) => Effect.Effect<void>,
+    ) => Effect.Effect<void, never, Scope.Scope>;
+    readonly reportToolProgress: (input: {
+      readonly threadId: ThreadId;
+      readonly providerSessionId: string;
+      readonly toolUseId: string;
+      readonly message: string;
+    }) => Effect.Effect<void>;
     readonly recordHtmlRender: (
       threadId: ThreadId,
       input: {
@@ -230,6 +241,10 @@ const clearThreadToolResults = (state: ToolResultState, threadId: ThreadId): Too
 
 const make = Effect.gen(function* () {
   const sessions = yield* Ref.make(new Map<ThreadId, McpProviderSessionConfig>());
+  const progressListeners = new Map<
+    string,
+    (toolUseId: string, message: string) => Effect.Effect<void>
+  >();
   const htmlRenders = yield* Ref.make(new Map<ThreadId, ReadonlyArray<KeptHtmlRender>>());
   const toolResultState = yield* Ref.make<ToolResultState>({
     entries: new Map(),
@@ -254,6 +269,27 @@ const make = Effect.gen(function* () {
       ];
     });
   return McpProviderSessions.of({
+    listenToolProgress: Effect.fn("McpProviderSessions.listenToolProgress")(
+      function* (sessionId, listener) {
+        yield* Effect.acquireRelease(
+          Effect.sync(() => progressListeners.set(sessionId, listener)),
+          () =>
+            Effect.sync(() => {
+              if (progressListeners.get(sessionId) === listener)
+                progressListeners.delete(sessionId);
+            }),
+        );
+      },
+    ),
+    // Progress is a hot callback path; one span per update would scale with plugin output.
+    reportToolProgress: Effect.fnUntraced(function* (input) {
+      const session = (yield* Ref.get(sessions)).get(input.threadId);
+      if (session?.providerSessionId !== input.providerSessionId) return;
+      yield* (
+        progressListeners.get(input.providerSessionId)?.(input.toolUseId, input.message) ??
+        Effect.void
+      );
+    }),
     set: Effect.fn("McpProviderSessions.set")(function* (config) {
       const current = yield* Ref.get(sessions);
       if (current.get(config.threadId)?.providerSessionId !== config.providerSessionId) {

@@ -1511,7 +1511,11 @@ export const layerPluginAgentTools = Layer.effectDiscard(
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
     const host = yield* PluginHost.PluginHost;
-    const services = yield* Effect.context<PluginHost.PluginHost>();
+    const baseServices = yield* Effect.context<PluginHost.PluginHost>();
+    const sessions = yield* Effect.serviceOption(McpProviderSessions.McpProviderSessions);
+    const services = Option.isSome(sessions)
+      ? Context.add(baseServices, McpProviderSessions.McpProviderSessions, sessions.value)
+      : baseServices;
     let active: ReadonlyMap<string, ReadonlyArray<PluginAgentTools.AgentToolEntry>> = new Map();
     let registered = new Map<string, string>();
     const notifyProgress = (progressToken: string | number, progress: number, message: string) =>

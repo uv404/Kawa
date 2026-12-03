@@ -4155,6 +4155,127 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     });
   const makeWakeHarness = makeWakeHarnessWithOptions();
 
+  it.effect("shows bounded latest plugin progress only on its running native tool call", () =>
+    Effect.gen(function* () {
+      const sessions = yield* McpProviderSessions.McpProviderSessions;
+      const harness = yield* makeWakeHarness;
+      const providerSessionId = "provider-session-claude-wake";
+      yield* sessions.set({
+        environmentId: EnvironmentId.make("env-progress"),
+        threadId: harness.threadId,
+        providerSessionId,
+        providerInstanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
+        endpoint: "http://127.0.0.1/mcp",
+        authorizationHeader: "Bearer test",
+        browserToolsAvailable: false,
+      });
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("attempt-plugin-progress"),
+          text: "Load cards.",
+          attachments: [],
+        }),
+      );
+      const assistant = makeAssistantTextFrame({ uuid: "plugin-progress-tools", text: "" });
+      if (assistant.type !== "assistant") return yield* Effect.die("Expected assistant frame");
+      yield* harness.offerAndWait(
+        claudeSdkFrame({
+          ...assistant,
+          message: {
+            ...assistant.message,
+            content: ["call-a", "call-b"].map((id) => ({
+              type: "tool_use",
+              id,
+              name: "mcp__t3__kanban__load",
+              input: {},
+            })),
+          },
+        }),
+      );
+      const items = () =>
+        harness.events.flatMap((event) =>
+          event.type === "turn_item.updated" && event.turnItem.type === "dynamic_tool"
+            ? [event.turnItem]
+            : [],
+        );
+      yield* harness.until(() => items().some((item) => item.nativeItemRef?.nativeId === "call-b"));
+      const originalTitle = items().find(
+        (item) => item.nativeItemRef?.nativeId === "call-a",
+      )?.title;
+      assert.isDefined(originalTitle);
+      const report = (toolUseId: string, message: string, sessionId = providerSessionId) =>
+        sessions.reportToolProgress({
+          threadId: harness.threadId,
+          providerSessionId: sessionId,
+          toolUseId,
+          message,
+        });
+      yield* report("call-a", "Wrong session", "stale-session");
+      yield* report("call-a", "Loading first page");
+      yield* report("call-a", "Loading last page");
+      yield* report("call-b", "Loading other board");
+      yield* TestClock.adjust("250 millis");
+      yield* harness.until(() => items().some((item) => item.title === "Loading other board"));
+      assert.deepEqual(
+        items()
+          .filter((item) => item.title?.startsWith("Loading"))
+          .map((item) => [item.nativeItemRef?.nativeId, item.title]),
+        [
+          ["call-a", "Loading last page"],
+          ["call-b", "Loading other board"],
+        ],
+      );
+      const count = items().length;
+      yield* report("call-a", "Loading last page");
+      yield* TestClock.adjust("250 millis");
+      assert.lengthOf(items(), count);
+      yield* report("call-a", "Too late");
+      yield* harness.offerAndWait(
+        claudeSdkFrame({
+          type: "user",
+          uuid: "plugin-progress-result",
+          session_id: WAKE_NATIVE_SESSION,
+          parent_tool_use_id: null,
+          message: {
+            role: "user",
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "call-a",
+                content: "Loaded",
+              },
+            ],
+          },
+        }),
+      );
+      yield* TestClock.adjust("250 millis");
+      const completed = items()
+        .filter((item) => item.nativeItemRef?.nativeId === "call-a")
+        .at(-1);
+      assert.equal(completed?.status, "completed");
+      assert.equal(completed?.title, originalTitle);
+      assert.isFalse(items().some((item) => item.title === "Too late"));
+      yield* report("call-b", `x${"😎".repeat(400)}`);
+      yield* TestClock.adjust("250 millis");
+      yield* harness.until(() => items().some((item) => item.title?.startsWith("x😎")));
+      const bounded = items().at(-1)?.title ?? "";
+      assert.equal(bounded.length, 511);
+      assert.isFalse(/[\uD800-\uDBFF]$/u.test(bounded));
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
   describe("ClaudeAdapterV2 session title sync", () => {
     type TitleSyncHarness = Effect.Success<ReturnType<typeof makeWakeHarnessWithOptions>>;
     const startTurn = Effect.fnUntraced(function* (
