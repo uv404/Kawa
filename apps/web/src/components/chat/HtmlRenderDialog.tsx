@@ -6,7 +6,7 @@ import {
 } from "@t3tools/shared/htmlRender";
 import { useGT } from "gt-react";
 import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ComponentProps, useRef, useState } from "react";
 
 import { observeResize } from "~/lib/observeResize";
 
@@ -18,6 +18,7 @@ export function HtmlRenderDialog(props: {
   readonly src: string;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
+  readonly bridge?: ComponentProps<typeof HtmlRenderDocument>["bridge"];
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -68,6 +69,7 @@ export function HtmlRenderDialog(props: {
                   threadRef={props.threadRef}
                   className="block size-full"
                   onContentHeight={setContentHeight}
+                  bridge={props.bridge}
                 />
               </div>
             </div>

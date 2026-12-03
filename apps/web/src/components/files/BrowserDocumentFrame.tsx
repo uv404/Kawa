@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { makeHtmlRenderHost, type McpAppHostOptions } from "@t3tools/client-runtime/mcp-apps";
 import {
   type KeybindingCommand,
   type KeybindingShortcut,
@@ -16,7 +17,9 @@ import {
   HTML_RENDER_CONTAIN_SCROLL_FRAGMENT,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
+  htmlRenderError,
   htmlRenderResult,
+  readHtmlRenderBridgeRequestId,
   readHtmlRenderContentHeight,
   readHtmlRenderImageRequest,
   readHtmlRenderKeyDown,
@@ -310,6 +313,10 @@ export function HtmlRenderDocument(props: {
   readonly containScroll?: boolean | undefined;
   /** Reports fullscreen changes so virtualized rows can stay mounted. */
   readonly onFullscreenChange?: ((fullscreen: boolean) => void) | undefined;
+  /** Answers the page's tool calls, messages, and model context; without it the page is refused. */
+  readonly bridge?:
+    | Pick<McpAppHostOptions, "callTool" | "sendMessage" | "updateModelContext">
+    | undefined;
 }) {
   const theme = useHtmlRenderTheme();
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -406,6 +413,8 @@ export function HtmlRenderDocument(props: {
     onFullscreenChange?.(true);
     return () => onFullscreenChange?.(false);
   }, [expandedImage, onFullscreenChange]);
+  const host = useRef<ReturnType<typeof makeHtmlRenderHost> | null>(null);
+  const loads = useRef(0);
   // Links, keys and images require frame focus and recent reader activity: a page can take
   // focus by script, so this blocks opens on load, though not a page that waits for the
   // reader's next input.
@@ -413,6 +422,22 @@ export function HtmlRenderDocument(props: {
     const height = readHtmlRenderContentHeight(event.data);
     if (height !== undefined) {
       props.onContentHeight?.(height);
+      return;
+    }
+    const bridgeRequestId = readHtmlRenderBridgeRequestId(event.data);
+    if (bridgeRequestId !== undefined) {
+      if (host.current === null && props.bridge !== undefined && loads.current <= 1) {
+        host.current = makeHtmlRenderHost({
+          ...props.bridge,
+          post: (message) => frame.contentWindow?.postMessage(message, "*"),
+        });
+      }
+      if (host.current !== null) host.current.receive(event.data);
+      else
+        frame.contentWindow?.postMessage(
+          htmlRenderError(bridgeRequestId, "This page cannot reach the agent here."),
+          "*",
+        );
       return;
     }
     if (document.activeElement !== frame || navigator.userActivation?.isActive === false) return;
@@ -445,7 +470,10 @@ export function HtmlRenderDocument(props: {
       if (event.source === frame.contentWindow) onFrameMessage(frame, event);
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      host.current?.dispose();
+    };
   }, []);
   return (
     <>
@@ -459,6 +487,12 @@ export function HtmlRenderDocument(props: {
         allow="fullscreen"
         loading="lazy"
         onLoad={() => {
+          // A page that navigates keeps the frame's window; the next document must not inherit the bridge.
+          loads.current += 1;
+          if (loads.current > 1) {
+            host.current?.dispose();
+            host.current = null;
+          }
           setLoaded(true);
           // Covers a theme change that landed while the page was loading.
           postTheme();

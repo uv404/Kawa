@@ -13,6 +13,7 @@ import { Button } from "../ui/button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
+import { useMcpAppBridge } from "./useMcpAppBridge";
 import { PluginPinMenu } from "../plugins/PluginPinMenu";
 import { PluginViewPanel } from "../plugins/PluginViewPanel";
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -27,6 +28,7 @@ import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
+import { requestConfirmDialog } from "~/confirmDialog";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { readThreadTurnItems } from "../../state/entities";
 import { useV2ItemSupport } from "../../state/v2ItemSupport";
@@ -370,6 +372,15 @@ export function HtmlRenderTimelineRow({
   const ctx = use(TimelineRowCtx);
   const { onAppFullscreenChange } = ctx;
   const onFullscreenChange = (fullscreen: boolean) => onAppFullscreenChange(row.id, fullscreen);
+  const bridge = useMcpAppBridge({
+    environmentId: ctx.activeThreadEnvironmentId,
+    threadId: row.sourceThreadId,
+    conversationThreadId: ctx.threadRef?.threadId ?? row.sourceThreadId,
+    itemId: row.itemId,
+    server: row.htmlRender.title,
+    onSendMessage: ctx.onSendAppMessage,
+    ask: requestConfirmDialog,
+  });
 
   if (ctx.renderHtmlRender) {
     return <div className="min-w-0 px-1">{ctx.renderHtmlRender(row)}</div>;
@@ -382,6 +393,7 @@ export function HtmlRenderTimelineRow({
         htmlRender={row.htmlRender}
         threadRef={ctx.threadRef ?? undefined}
         onFullscreenChange={onFullscreenChange}
+        bridge={ctx.threadRef ? bridge : undefined}
       />
       {ctx.threadRef ? (
         <MakeItLiveButton
