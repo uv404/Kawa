@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { makeMcpAppHost, McpAppHostRefusal, type McpAppHostContext } from "./host.ts";
+import {
+  makeHtmlRenderHost,
+  makeMcpAppHost,
+  McpAppHostRefusal,
+  type McpAppHostContext,
+} from "./host.ts";
 
 const app = {
   attachmentId: "thread-1-app",
@@ -451,5 +456,52 @@ describe("makeMcpAppHost", () => {
       expect(downloads[downloadIndex]?.[0]).toMatchObject({ _tag: "embedded", name: "report.csv" });
       expect(sent.find((m) => m.id === id)?.result).toEqual({});
     }
+  });
+});
+
+describe("makeHtmlRenderHost", () => {
+  it("answers a page's tool calls, messages, and model context, and nothing else", async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const calls: Array<string> = [];
+    const host = makeHtmlRenderHost({
+      post: (message) => sent.push(message as Record<string, unknown>),
+      callTool: async ({ name }) => {
+        calls.push(`tool:${name}`);
+        return { content: [{ type: "text", text: "done" }] };
+      },
+      sendMessage: async (text) => {
+        calls.push(`message:${text}`);
+      },
+      updateModelContext: async () => {
+        calls.push("context");
+      },
+    });
+    host.receive({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params: {} });
+    host.receive({ jsonrpc: "2.0", id: 2, method: "resources/read", params: { uri: "ui://x" } });
+    host.receive({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list" } });
+    host.receive({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "ui/message",
+      params: { role: "user", content: [{ type: "text", text: "Use option B" }] },
+    });
+    host.receive({
+      jsonrpc: "2.0",
+      id: 5,
+      method: "ui/update-model-context",
+      params: { content: [{ type: "text", text: "B" }] },
+    });
+    host.receive({ jsonrpc: "2.0", id: 6, method: "ui/message", params: { role: "assistant" } });
+    await flush();
+    await flush();
+    expect(calls).toEqual(["tool:list", "message:Use option B", "context"]);
+    expect(sent.map((message) => message.id)).toEqual([6, 3, 4, 5]);
+    expect(sent.find((message) => message.id === 3)?.result).toEqual({
+      content: [{ type: "text", text: "done" }],
+    });
+    host.dispose();
+    host.receive({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "list" } });
+    await flush();
+    expect(calls).toHaveLength(3);
   });
 });

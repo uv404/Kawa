@@ -19,6 +19,7 @@ import * as Sink from "effect/Sink";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 
 import {
@@ -45,6 +46,8 @@ import {
   resolveMergedStageDependencies,
   resolveBuildOptions,
   stageWslRuntimeArchive,
+  stagePreviewBrowserArchive,
+  PreviewBrowserArchiveStageError,
   ancestorNodeModulesPaths,
   copyDirectoryPreservingSymlinks,
   LinuxBrowserSecretHostError,
@@ -178,6 +181,7 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
   const appExecutableName = "t3code.exe";
   yield* fs.writeFileString(path.join(packagedAppDir, appExecutableName), "electron");
   yield* fs.writeFileString(path.join(packagedAppDir, "chrome_crashpad_handler.exe"), "crashpad");
+  yield* fs.writeFileString(path.join(resourcesDir, "chrome-headless-shell-win64.zip"), "browser");
 
   if (input.wslRuntime !== undefined) {
     const stem = wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, input.targetArch ?? "x64");
@@ -1367,6 +1371,19 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.deepStrictEqual(resourceMonitorError.missingFiles, [
           "resource-monitor/t3-resource-monitor.exe",
         ]);
+        yield* fs.remove(resourceMonitorPath, { recursive: true });
+        yield* fs.writeFileString(resourceMonitorPath, "monitor");
+        yield* fs.remove(
+          path.join(fixture.packagedAppDir, "resources/chrome-headless-shell-win64.zip"),
+        );
+        const browserError = yield* validateWindowsPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+          appExecutableName: fixture.appExecutableName,
+          targetArch: "x64",
+          appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+        }).pipe(Effect.flip);
+        assert.instanceOf(browserError, WindowsPackagedPayloadValidationError);
+        assert.equal(browserError.reason, "browser-archive-missing");
       }),
     ),
   );
@@ -1807,6 +1824,84 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.equal(hash, `${NodeCrypto.createHash("sha256").update(source).digest("hex")}\n`);
       }),
     ),
+  );
+
+  it.effect("stages only the browser archive matching the pinned size and digest", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-browser-stage-" });
+      const archive = new TextEncoder().encode("pinned browser archive");
+      const release = {
+        version: "fixture",
+        platform: "win64",
+        url: "https://example.test/browser.zip",
+        bytes: archive.byteLength,
+        sha256: NodeCrypto.createHash("sha256").update(archive).digest("hex"),
+      };
+      for (const [index, bytes] of [
+        archive,
+        archive.subarray(1),
+        new Uint8Array(archive.byteLength),
+        new Uint8Array(archive.byteLength + 1),
+      ].entries()) {
+        const archivePath = path.join(root, String(index), "chrome-headless-shell-win64.zip");
+        const result = yield* stagePreviewBrowserArchive({ archivePath, release }).pipe(
+          Effect.provideService(
+            HttpClient.HttpClient,
+            HttpClient.make((request) =>
+              Effect.succeed(HttpClientResponse.fromWeb(request, new Response(bytes))),
+            ),
+          ),
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+          Effect.result,
+        );
+        if (index === 0) {
+          assert.equal(result._tag, "Success");
+          assert.deepStrictEqual(yield* fs.readFile(archivePath), archive);
+        } else {
+          assert.equal(result._tag, "Failure");
+          if (result._tag === "Failure") {
+            assert.instanceOf(result.failure, PreviewBrowserArchiveStageError);
+          }
+          assert.isFalse(yield* fs.exists(archivePath));
+        }
+      }
+    }),
+  );
+
+  it.effect("uses the supplied browser zip without downloading it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-browser-stage-" });
+      const bundled = path.join(root, "supplied");
+      const archivePath = path.join(root, "staged", "chrome-headless-shell-win64.zip");
+      const archive = new TextEncoder().encode("pinned browser archive");
+      yield* fs.makeDirectory(bundled);
+      yield* fs.writeFile(path.join(bundled, path.basename(archivePath)), archive);
+      yield* stagePreviewBrowserArchive({
+        archivePath,
+        release: {
+          version: "fixture",
+          platform: "win64",
+          url: "https://example.test/browser.zip",
+          bytes: archive.byteLength,
+          sha256: NodeCrypto.createHash("sha256").update(archive).digest("hex"),
+        },
+      }).pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make(() => Effect.die("a supplied browser must not be downloaded")),
+        ),
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromEnv({ env: { T3CODE_CHROME_HEADLESS_SHELL_DIR: bundled } }),
+          ),
+        ),
+      );
+      assert.deepStrictEqual(yield* fs.readFile(archivePath), archive);
+    }),
   );
 
   it.effect("rejects universal builds on Linux and Windows before staging binaries", () =>

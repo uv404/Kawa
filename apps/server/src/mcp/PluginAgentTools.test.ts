@@ -11,11 +11,17 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import { McpSchema, McpServer } from "effect/ai";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 
 import * as PluginHost from "../plugins/PluginHost.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
-import { activeAgentTools, entryForCaller, entryForThread } from "./PluginAgentTools.ts";
+import {
+  activeAgentTools,
+  callAgentTool,
+  entryForCaller,
+  entryForThread,
+} from "./PluginAgentTools.ts";
 
 const plugin = (id: string, extra: Partial<PluginInfo> = {}): PluginInfo => ({
   id,
@@ -94,6 +100,51 @@ const threadScope: McpInvocationContext.McpInvocationScope = {
 };
 
 describe("PluginAgentTools layer", () => {
+  it.effect.each([undefined, 7])("relays native tool progress with MCP token %s", (progressToken) =>
+    Effect.gen(function* () {
+      const sessions = yield* McpProviderSessions.McpProviderSessions;
+      const thread = threadScope.thread!;
+      yield* sessions.set({
+        ...thread,
+        environmentId: threadScope.environmentId,
+        endpoint: "http://127.0.0.1/mcp",
+        authorizationHeader: "Bearer test",
+        browserToolsAvailable: false,
+      });
+      const received = yield* Queue.unbounded<ReadonlyArray<string>>();
+      yield* sessions.listenToolProgress(thread.providerSessionId, (toolUseId, message) =>
+        Queue.offer(received, [toolUseId, message]).pipe(Effect.asVoid),
+      );
+      const notifications: Array<unknown> = [];
+      const host = Layer.mock(PluginHost.PluginHost)({
+        callAgentTool: (_input, progress) =>
+          Effect.gen(function* () {
+            progress?.("Loading cards");
+            expect(yield* Queue.take(received)).toEqual(["toolu_progress", "Loading cards"]);
+            return { ok: true };
+          }),
+      });
+      yield* callAgentTool(
+        () => activeAgentTools([plugin("kanban")]).get("kanban__add_card"),
+        {},
+        (token, step, message) =>
+          Effect.sync(() => {
+            notifications.push([token, step, message]);
+          }),
+      ).pipe(
+        Effect.provide(host),
+        Effect.provideService(McpInvocationContext.McpInvocationContext, threadScope),
+        Effect.provideService(McpSchema.McpRequestContext, {
+          clientId: 1,
+          protocolVersion: "2025-06-18",
+          clientCapabilities: {},
+          requestMetadata: { "claudecode/toolUseId": "toolu_progress", progressToken },
+        }),
+      );
+      expect(notifications).toEqual(progressToken === undefined ? [] : [[7, 1, "Loading cards"]]);
+    }).pipe(Effect.scoped, Effect.provide(McpProviderSessions.layer)),
+  );
+
   it.live("follows the plugin list and calls the plugin's handler", () =>
     Effect.gen(function* () {
       const updates = yield* Queue.unbounded<ReadonlyArray<PluginInfo>>();

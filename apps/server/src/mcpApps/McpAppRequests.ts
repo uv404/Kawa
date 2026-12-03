@@ -11,8 +11,9 @@ import {
   type ThreadId,
   type TurnItemId,
 } from "@t3tools/contracts";
-import { mcpAppToolCallableByApp, type McpAppReference } from "@t3tools/shared/mcpApp";
-import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
+import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
+import { mcpAppToolCallableByApp } from "@t3tools/shared/mcpApp";
+import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -56,6 +57,18 @@ const toolTitle = (tool: ProviderAdapter.ProviderAdapterV2McpTool) =>
     ? tool.annotations.title
     : undefined;
 
+// Claude and Codex register T3's MCP server under this name.
+const T3_MCP_SERVER = "t3-code";
+
+/** An html_render page talks back as an app on T3's own MCP server, under the same rules. */
+function appSource(item: Parameters<typeof mcpAppFromToolItem>[0]) {
+  const app = mcpAppFromToolItem(item);
+  if (app !== undefined) return { server: app.server, tool: app.tool };
+  return htmlRenderFromToolItem(item) === undefined
+    ? undefined
+    : { server: T3_MCP_SERVER, tool: HTML_RENDER_TOOL_NAME };
+}
+
 const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
@@ -78,8 +91,7 @@ const make = Effect.gen(function* () {
     const item = yield* orchestrator
       .getTurnItem({ threadId: input.threadId, itemId: input.itemId })
       .pipe(Effect.mapError((cause) => fail(input.threadId, "request-failed", cause)));
-    const app: McpAppReference | undefined =
-      item?.type === "dynamic_tool" ? mcpAppFromToolItem(item) : undefined;
+    const app = item?.type === "dynamic_tool" ? appSource(item) : undefined;
     if (item === null || app === undefined || item.providerThreadId === null) {
       return yield* fail(input.threadId, "not-an-app");
     }

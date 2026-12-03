@@ -1,8 +1,52 @@
 import { assert, describe, it } from "@effect/vitest";
 import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Scope from "effect/Scope";
 
 import * as McpProviderSessions from "./McpProviderSessions.ts";
+
+describe("McpProviderSessions tool progress", () => {
+  it.effect("delivers only to the authenticated current session and releases its listener", () =>
+    Effect.gen(function* () {
+      const sessions = yield* McpProviderSessions.McpProviderSessions;
+      const threadId = ThreadId.make("thread-tool-progress");
+      const config = {
+        environmentId: EnvironmentId.make("env-tool-progress"),
+        threadId,
+        providerSessionId: "session-progress",
+        providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+        endpoint: "http://127.0.0.1/mcp",
+        authorizationHeader: "Bearer test",
+        browserToolsAvailable: false,
+      };
+      yield* sessions.set(config);
+      const received: Array<unknown> = [];
+      const scope = yield* Scope.make();
+      yield* sessions
+        .listenToolProgress(config.providerSessionId, (toolUseId, message) =>
+          Effect.sync(() => received.push([toolUseId, message])).pipe(Effect.asVoid),
+        )
+        .pipe(Scope.provide(scope));
+      const report = (providerSessionId: string, toolUseId = "call-a") =>
+        sessions.reportToolProgress({ threadId, providerSessionId, toolUseId, message: "Loading" });
+      yield* report("stale-session");
+      yield* report(config.providerSessionId);
+      yield* report(config.providerSessionId, "call-b");
+      assert.deepEqual(received, [
+        ["call-a", "Loading"],
+        ["call-b", "Loading"],
+      ]);
+      yield* sessions.set({ ...config, providerSessionId: "replacement-session" });
+      yield* report(config.providerSessionId);
+      assert.lengthOf(received, 2);
+      yield* sessions.set(config);
+      yield* Scope.close(scope, Exit.void);
+      yield* report(config.providerSessionId);
+      assert.lengthOf(received, 2);
+    }).pipe(Effect.provide(McpProviderSessions.layer)),
+  );
+});
 
 describe("McpProviderSessions tool results", () => {
   const threadId = ThreadId.make("thread-tool-results");

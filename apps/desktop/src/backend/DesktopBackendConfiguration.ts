@@ -580,6 +580,20 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
         ELECTRON_RUN_AS_NODE: "1",
         T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
         T3CODE_CLI_PATH: Option.getOrUndefined(input.cliPath),
+        ...(environment.isPackaged && environment.platform === "win32"
+          ? {
+              T3CODE_CHROME_HEADLESS_SHELL_DIR: environment.resourcesPath,
+              // Electron does not translate ASAR paths for the executable esbuild spawns.
+              ESBUILD_BINARY_PATH: environment.path.join(
+                environment.resourcesPath,
+                "server.asar.unpacked",
+                "node_modules",
+                "@esbuild",
+                `win32-${environment.processArch}`,
+                "esbuild.exe",
+              ),
+            }
+          : {}),
         [DESKTOP_HOST_SCOPE_ENV]: input.hostScope,
       },
       extendEnv: true,

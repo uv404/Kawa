@@ -298,6 +298,8 @@ describe("MessagesTimeline work rows", () => {
             kind: "html-render",
             createdAt: CREATED_AT,
             runId: RunId.make("preview-run"),
+            sourceThreadId: ThreadId.make("thread-1"),
+            itemId: TurnItemId.make("preview"),
             htmlRender: { attachmentId: "preview", title: "Tall preview", height: 1450 },
           },
           message("Done", { role: "assistant" }, "preview-done"),

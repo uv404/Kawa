@@ -1,4 +1,5 @@
 // @effect-diagnostics globalTimers:off - The bridge runs in the client, outside an Effect runtime.
+import { readHtmlRenderBridgeRequestId } from "@t3tools/shared/htmlRender";
 import { MCP_APP_PROTOCOL_VERSION, type McpAppReference } from "@t3tools/shared/mcpApp";
 import * as Base64 from "effect/encoding/Base64";
 import * as Predicate from "effect/Predicate";
@@ -493,6 +494,48 @@ export function makeMcpAppHost(options: McpAppHostOptions): McpAppHost {
     },
   };
   return hostHandle;
+}
+
+const refuseForPage = () =>
+  Promise.reject(new McpAppHostRefusal({ message: "Pages cannot make this request." }));
+
+/**
+ * An html_render page's bridge: the MCP Apps host, limited to the page's tool calls,
+ * messages, and model context. The page never initializes, so nothing else reaches it.
+ */
+export function makeHtmlRenderHost(
+  options: Pick<McpAppHostOptions, "post" | "callTool" | "sendMessage" | "updateModelContext">,
+): Pick<McpAppHost, "receive" | "dispose"> {
+  const host = makeMcpAppHost({
+    ...options,
+    app: {
+      attachmentId: "html_render",
+      server: "t3-code",
+      tool: "html_render",
+      resourceUri: "ui://t3-code/html_render",
+    },
+    hostVersion: "",
+    hostContext: () => ({
+      theme: "dark",
+      styles: { variables: {} },
+      displayMode: "inline",
+      availableDisplayModes: ["inline"],
+      containerDimensions: { width: 0, maxHeight: 0 },
+      platform: "web",
+    }),
+    readResource: refuseForPage,
+    openLink: refuseForPage,
+    requestDisplayMode: async () => "inline",
+    downloadFile: refuseForPage,
+    onRequestTeardown: () => undefined,
+    onSizeChanged: () => undefined,
+  });
+  return {
+    receive: (data) => {
+      if (readHtmlRenderBridgeRequestId(data) !== undefined) host.receive(data);
+    },
+    dispose: host.dispose,
+  };
 }
 
 const MAX_DOWNLOAD_NAME = 200;

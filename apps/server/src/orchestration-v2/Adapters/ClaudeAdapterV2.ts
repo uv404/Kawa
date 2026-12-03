@@ -2842,6 +2842,7 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__t3_theme_read",
   "mcp__t3-code__html_preview",
   "mcp__t3-code__html_render",
+  "mcp__t3-code__plugin_list",
   "mcp__t3-code__plugin_show",
   "mcp__t3-code__send_to_user",
   "mcp__t3-code__t3_submit_output",
@@ -5617,6 +5618,7 @@ interface ActiveClaudeToolCall {
   readonly ordinal: number;
   readonly startedAt: DateTime.Utc;
   readonly presentation?: ClaudeToolPresentation;
+  readonly progressTitle?: string;
 }
 
 interface ClaudeSubagentProjectionTarget {
@@ -9137,6 +9139,68 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ordinal: target.nextOrdinal(),
             registry: target.toolCalls,
           });
+
+        const pendingToolProgress = new Map<string, string>();
+        yield* mcpSessions.listenToolProgress(input.providerSessionId, (toolUseId, message) =>
+          Effect.gen(function* () {
+            const title = withoutTrailingHighSurrogate(message.trim().slice(0, 512));
+            if (title.length === 0) return;
+            const context = yield* Ref.get(activeTurn);
+            const call =
+              context === null
+                ? subagentToolCalls.get(toolUseId)
+                : findToolCall(context, toolUseId);
+            if (call === undefined) return;
+            const scheduled = pendingToolProgress.has(toolUseId);
+            if (!scheduled && call.progressTitle === title) return;
+            pendingToolProgress.set(toolUseId, title);
+            if (scheduled) return;
+            // Keep only the latest text, and serialize with settlement so a late update cannot reopen a call.
+            yield* Effect.sleep("250 millis").pipe(
+              Effect.andThen(
+                sdkMessageLock.withPermits(1)(
+                  Effect.gen(function* () {
+                    const title = pendingToolProgress.get(toolUseId);
+                    pendingToolProgress.delete(toolUseId);
+                    const context = yield* Ref.get(activeTurn);
+                    const call =
+                      context === null
+                        ? subagentToolCalls.get(toolUseId)
+                        : findToolCall(context, toolUseId);
+                    if (call === undefined || title === undefined || call.progressTitle === title)
+                      return;
+                    const registry =
+                      context === null ? subagentToolCalls : toolCallsFor(context, call);
+                    registry.set(toolUseId, { ...call, progressTitle: title });
+                    const { turnItem } = buildToolCallArtifacts({
+                      context,
+                      nativeItemId: call.nativeItemId,
+                      toolName: call.toolName,
+                      classification: call.classification,
+                      toolInput: call.input,
+                      threadId: call.threadId,
+                      runId: call.runId,
+                      rootNodeId: call.rootNodeId,
+                      parentNodeId: call.parentNodeId,
+                      ordinal: call.ordinal,
+                      output: NO_CLAUDE_NATIVE_TOOL_OUTPUT,
+                      status: "running",
+                      startedAt: call.startedAt,
+                      updatedAt: yield* DateTime.now,
+                      presentation: call.presentation,
+                    });
+                    yield* emitProviderEvent({
+                      type: "turn_item.updated",
+                      driver: CLAUDE_PROVIDER,
+                      turnItem: { ...turnItem, title },
+                    });
+                  }),
+                ),
+              ),
+              Effect.forkIn(sessionScope),
+            );
+          }),
+        );
 
         const liveQueryForThread = Effect.fn("ClaudeAdapterV2.liveQueryForThread")(function* (
           providerThread: OrchestrationV2ProviderThread,

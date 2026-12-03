@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import { McpSchema } from "effect/ai";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 
 import * as PluginHost from "../plugins/PluginHost.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
@@ -93,18 +94,41 @@ export const callAgentTool = Effect.fn("PluginAgentTools.callAgentTool")(functio
   if (Option.isNone(scope) || scope.value.thread === undefined) {
     return text("Plugin agent tools can be called only from a thread.", true);
   }
+  const thread = scope.value.thread;
   const entry = entryForCaller(entries(), callerOf(scope.value));
   if (entry === undefined) return text("This tool is no longer available.", true);
   const host = yield* PluginHost.PluginHost;
   const request = yield* McpSchema.McpRequestContext;
   const progressToken = request.requestMetadata?.["progressToken"];
+  const toolUseId = request.requestMetadata?.["claudecode/toolUseId"];
+  const sessions = yield* Effect.serviceOption(McpProviderSessions.McpProviderSessions);
+  // Claude includes its native call id here but omits MCP progress text from its SDK stream.
+  const relay =
+    Option.isSome(sessions) && typeof toolUseId === "string" && toolUseId.length > 0
+      ? (message: string) =>
+          sessions.value.reportToolProgress({
+            threadId: thread.threadId,
+            providerSessionId: thread.providerSessionId,
+            toolUseId,
+            message,
+          })
+      : undefined;
+  const hasProgressToken = typeof progressToken === "string" || typeof progressToken === "number";
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   let step = 0;
   const onProgress =
-    typeof progressToken === "string" || typeof progressToken === "number"
+    hasProgressToken || relay !== undefined
       ? (message: string) => {
           step += 1;
-          runFork(notifyProgress(progressToken, step, message));
+          runFork(
+            Effect.all(
+              [
+                hasProgressToken ? notifyProgress(progressToken, step, message) : Effect.void,
+                relay?.(message) ?? Effect.void,
+              ],
+              { discard: true },
+            ),
+          );
         }
       : undefined;
   return yield* host

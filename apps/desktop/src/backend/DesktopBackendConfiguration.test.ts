@@ -322,6 +322,14 @@ describe("DesktopBackendConfiguration", () => {
         path.join(resourcesPath, "server.asar/apps/server/dist/bin.mjs"),
       );
       assert.equal(config.env.ELECTRON_RUN_AS_NODE, "1");
+      assert.equal(config.env.T3CODE_CHROME_HEADLESS_SHELL_DIR, resourcesPath);
+      assert.equal(
+        config.env.ESBUILD_BINARY_PATH,
+        path.join(
+          resourcesPath,
+          "server.asar.unpacked/node_modules/@esbuild/win32-x64/esbuild.exe",
+        ),
+      );
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 

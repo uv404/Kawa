@@ -215,6 +215,47 @@ describe("McpAppRequests", () => {
     ),
   );
 
+  it.effect("lets an html_render page call T3's own tools under the same rules", () =>
+    Effect.gen(function* () {
+      const requests = yield* McpAppRequests.McpAppRequests;
+      yield* requests.callTool({ threadId, itemId, name: "refresh", arguments: {} });
+      assert.deepEqual(calls.at(-1), { server: "t3-code", tool: "refresh" });
+      assert.equal(
+        yield* reason(requests.callTool({ threadId, itemId, name: "model_only", arguments: {} })),
+        "tool-not-callable",
+      );
+      yield* requests.updateModelContext({
+        threadId,
+        itemId,
+        conversationThreadId: threadId,
+        content: [{ type: "text", text: "Picked option B" }],
+      });
+      assert.equal(storedContext.get(`${threadId}/${itemId}`), "Picked option B");
+    }).pipe(
+      Effect.provide(
+        makeLayer({
+          item: {
+            ...appItem({
+              htmlRender: { attachmentId: "page-html", title: "Options", height: 200 },
+            }),
+            toolName: "mcp__t3-code__html_render",
+          } as OrchestrationV2TurnItem,
+          mcpApps,
+        }),
+      ),
+    ),
+  );
+
+  it.effect("refuses tool items that are neither apps nor pages", () =>
+    Effect.gen(function* () {
+      const requests = yield* McpAppRequests.McpAppRequests;
+      assert.equal(
+        yield* reason(requests.callTool({ threadId, itemId, name: "refresh", arguments: {} })),
+        "not-an-app",
+      );
+    }).pipe(Effect.provide(makeLayer({ item: appItem({ text: "plain" }), mcpApps }))),
+  );
+
   it.effect("keeps each app's latest model context, without a live session", () =>
     Effect.gen(function* () {
       const requests = yield* McpAppRequests.McpAppRequests;

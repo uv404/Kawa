@@ -9,7 +9,6 @@ import {
   type McpAppHost,
   type McpAppHostContext,
 } from "@t3tools/client-runtime/mcp-apps";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   clampMcpAppHeight,
   MCP_APP_COLOR_SCHEME_PARAM,
@@ -39,17 +38,8 @@ import { mcpAppEnvironment } from "~/state/mcpApps";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { observeResize } from "~/lib/observeResize";
 import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
+import { commandFailure, useMcpAppBridge } from "./useMcpAppBridge";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
-
-const commandFailure = (result: {
-  readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];
-}) => {
-  const error = squashAtomCommandFailure(result);
-  return new McpAppHostRefusal({
-    message:
-      error instanceof Error && error.message.trim() !== "" ? error.message : "Request failed.",
-  });
-};
 
 const fullscreenSupported =
   typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
@@ -158,8 +148,15 @@ export function McpAppFrame(props: {
         }
       : undefined;
 
-  const callTool = useAtomCommand(mcpAppEnvironment.callTool, { reportFailure: false });
-  const toolInfo = useAtomCommand(mcpAppEnvironment.toolInfo, { reportFailure: false });
+  // Return inline so approvals stay visible above the app.
+  const bridge = useMcpAppBridge({
+    ...props,
+    server: app.server,
+    ask: (message) => {
+      flushSync(() => setDisplayMode("inline"));
+      return requestConfirmDialog(message);
+    },
+  });
   const toolDefinition = useEnvironmentQuery(
     mcpAppEnvironment.toolInfoQuery({
       environmentId: props.environmentId,
@@ -167,19 +164,13 @@ export function McpAppFrame(props: {
     }),
   ).data?.tool;
   const readResource = useAtomCommand(mcpAppEnvironment.readResource, { reportFailure: false });
-  const updateModelContext = useAtomCommand(mcpAppEnvironment.updateModelContext, {
-    reportFailure: false,
-  });
 
   // Read live values without rebuilding the host and losing the app session.
   const readLive = useStableCallback(() => ({
     theme,
     width,
     props,
-    callTool,
-    toolInfo,
     readResource,
-    updateModelContext,
     displayMode,
     toolDefinition,
   }));
@@ -262,7 +253,6 @@ export function McpAppFrame(props: {
           : { toolInfo: { tool: current.toolDefinition } }),
       };
     };
-    // Return inline so approvals stay visible above the app.
     const ask = async (message: string) => {
       flushSync(() => setDisplayMode("inline"));
       const approved = await requestConfirmDialog(message);
@@ -285,25 +275,7 @@ export function McpAppFrame(props: {
       hostVersion: APP_VERSION,
       post: documentLink.post,
       hostContext,
-      callTool: async ({ name, arguments: args }) => {
-        const { environmentId, input } = scope();
-        const info = await readLive().toolInfo({ environmentId, input: { ...input, name } });
-        if (info._tag !== "Success") throw commandFailure(info);
-        if (!info.value.callable)
-          throw new McpAppHostRefusal({ message: "This app cannot call that tool." });
-        if (!info.value.readOnly) {
-          const approved = await ask(
-            `${m(msg("Allow {server} to run {tool}?", { server: app.server, tool: info.value.title ?? name }))}\n${JSON.stringify(args, null, 2)}`,
-          );
-          if (approved !== true) throw new McpAppHostRefusal({ message: "Declined by the user." });
-        }
-        const result = await readLive().callTool({
-          environmentId,
-          input: { ...input, name, arguments: args },
-        });
-        if (result._tag !== "Success") throw commandFailure(result);
-        return result.value;
-      },
+      callTool: bridge.callTool,
       readResource: async ({ uri }) => {
         const { environmentId, input } = scope();
         const result = await readLive().readResource({
@@ -319,28 +291,8 @@ export function McpAppFrame(props: {
         }
         window.open(url, "_blank", "noopener,noreferrer");
       },
-      sendMessage: async (text) => {
-        const send = readLive().props.onSendMessage;
-        if (send === undefined)
-          throw new McpAppHostRefusal({ message: "Messages are not available here." });
-        const approved = await ask(
-          `${m(msg("Send this message from {server}?", { server: app.server }))}\n${text}`,
-        );
-        if (approved !== true) throw new McpAppHostRefusal({ message: "Declined by the user." });
-        await send(text);
-      },
-      updateModelContext: async (context) => {
-        const { environmentId, input } = scope();
-        const result = await readLive().updateModelContext({
-          environmentId,
-          input: {
-            ...input,
-            ...context,
-            conversationThreadId: readLive().props.conversationThreadId,
-          },
-        });
-        if (result._tag !== "Success") throw commandFailure(result);
-      },
+      sendMessage: bridge.sendMessage,
+      updateModelContext: bridge.updateModelContext,
       requestDisplayMode: async (mode) => {
         const otherFullscreen = document.querySelector("[data-mcp-app-fullscreen]");
         if (

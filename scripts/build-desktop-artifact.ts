@@ -23,6 +23,10 @@ import rootPackageJson from "../package.json" with { type: "json" };
 import desktopPackageJson from "../apps/desktop/package.json" with { type: "json" };
 import gnomeCaptureBundle from "../apps/desktop/gnome-extension/bundle.json" with { type: "json" };
 import serverPackageJson from "../apps/server/package.json" with { type: "json" };
+import {
+  previewBrowserRelease,
+  type PreviewBrowserRelease,
+} from "../apps/server/src/preview/previewBrowserRelease.ts";
 
 import {
   ReleasePackageManifestError,
@@ -61,6 +65,13 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientError,
+  HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
 const DESKTOP_APP_ID = "com.t3tools.t3code";
@@ -750,6 +761,7 @@ const WindowsPackagedPayloadValidationReason = Schema.Literals([
   "sidecar-invalid",
   "unpacked-native-missing",
   "resource-monitor-missing",
+  "browser-archive-missing",
   "wsl-runtime-missing",
   "wsl-runtime-invalid",
   "file-limit-exceeded",
@@ -775,6 +787,9 @@ export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<Wi
     }
     if (this.reason === "resource-monitor-missing") {
       return "Windows packaged payload is missing the resource monitor executable.";
+    }
+    if (this.reason === "browser-archive-missing") {
+      return "Windows packaged payload is missing the bundled headless browser archive.";
     }
     if (this.reason === "wsl-runtime-missing") {
       return "Windows packaged payload is missing the WSL runtime archive or SHA-256 sidecar.";
@@ -1003,6 +1018,7 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/windows-server/**/*",
   "!apps/desktop/prod-resources/wsl-runtime.tar.gz",
   "!apps/desktop/prod-resources/wsl-runtime.tar.gz.sha256",
+  "!apps/desktop/prod-resources/chrome-headless-shell-win64.zip",
   "!apps/desktop/gnome-extension",
   "!apps/desktop/gnome-extension/**/*",
 ] as const;
@@ -1073,6 +1089,11 @@ export const WINDOWS_SERVER_EXTRA_RESOURCES = [
     filter: [WINDOWS_SERVER_ASAR_RESOURCE, `${WINDOWS_SERVER_ASAR_RESOURCE}.unpacked/**/*`],
   },
 ] as const;
+const WINDOWS_PREVIEW_BROWSER_ARCHIVE_NAME = "chrome-headless-shell-win64.zip";
+const WINDOWS_PREVIEW_BROWSER_EXTRA_RESOURCE = {
+  from: `apps/desktop/prod-resources/${WINDOWS_PREVIEW_BROWSER_ARCHIVE_NAME}`,
+  to: WINDOWS_PREVIEW_BROWSER_ARCHIVE_NAME,
+} as const;
 export const WSL_RUNTIME_ARCHIVE_NAME = "wsl-runtime.tar.gz";
 export const WSL_RUNTIME_ARCHIVE_HASH_NAME = `${WSL_RUNTIME_ARCHIVE_NAME}.sha256`;
 export const WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE = {
@@ -2846,6 +2867,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       ...(platform === "linux" ? LINUX_BROWSER_SECRET_EXTRA_RESOURCES : []),
       ...(platform === "mac" ? MAC_APPLE_SPEECH_EXTRA_RESOURCES : []),
       ...(platform === "win" ? WINDOWS_SERVER_EXTRA_RESOURCES : []),
+      ...(platform === "win" ? [WINDOWS_PREVIEW_BROWSER_EXTRA_RESOURCE] : []),
       ...(platform === "win" && wslRuntimeBundled ? WSL_RUNTIME_EXTRA_RESOURCES : []),
     ],
   };
@@ -3052,6 +3074,72 @@ const assertPlatformBuildResources = Effect.fn("assertPlatformBuildResources")(f
     yield* stageWindowsIcons(stageResourcesDir, iconAssets.windowsIconIco);
   }
 });
+
+export class PreviewBrowserArchiveStageError extends Schema.TaggedError<PreviewBrowserArchiveStageError>()(
+  "PreviewBrowserArchiveStageError",
+  { archivePath: Schema.String, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return `Could not stage the pinned headless browser archive at ${this.archivePath}.`;
+  }
+}
+
+const isPreviewBrowserArchiveStageError = Schema.is(PreviewBrowserArchiveStageError);
+
+export const stagePreviewBrowserArchive = Effect.fn("desktopArtifact.stagePreviewBrowserArchive")(
+  function* (input: { readonly archivePath: string; readonly release: PreviewBrowserRelease }) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const http = yield* HttpClient.HttpClient;
+    const bundledDir = yield* Config.String("T3CODE_CHROME_HEADLESS_SHELL_DIR").pipe(
+      Config.withDefault(""),
+    );
+    const source: Stream.Stream<Uint8Array, PlatformError | HttpClientError.HttpClientError> =
+      bundledDir.trim()
+        ? fs.stream(path.join(bundledDir.trim(), path.basename(input.archivePath)))
+        : (yield* http
+            .execute(HttpClientRequest.get(input.release.url))
+            .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk))).stream;
+    yield* fs.makeDirectory(path.dirname(input.archivePath), { recursive: true });
+    const staging = yield* fs.makeTempDirectoryScoped({
+      directory: path.dirname(input.archivePath),
+      prefix: ".browser-",
+    });
+    const downloaded = path.join(staging, "browser.zip");
+    const hash = NodeCrypto.createHash("sha256");
+    let bytes = 0;
+    yield* source.pipe(
+      Stream.tap((chunk) =>
+        Effect.try({
+          try: () => {
+            bytes += chunk.byteLength;
+            if (bytes > input.release.bytes) throw new Error("Browser archive exceeds pinned size");
+            hash.update(chunk);
+          },
+          catch: (cause) =>
+            new PreviewBrowserArchiveStageError({ archivePath: input.archivePath, cause }),
+        }),
+      ),
+      Stream.run(fs.sink(downloaded)),
+    );
+    if (bytes !== input.release.bytes || hash.digest("hex") !== input.release.sha256) {
+      return yield* new PreviewBrowserArchiveStageError({
+        archivePath: input.archivePath,
+        cause: new Error("Browser archive does not match the pinned release"),
+      });
+    }
+    yield* fs.rename(downloaded, input.archivePath);
+  },
+  Effect.timeout("15 minutes"),
+  (effect, input) =>
+    effect.pipe(
+      Effect.mapError((cause) =>
+        isPreviewBrowserArchiveStageError(cause)
+          ? cause
+          : new PreviewBrowserArchiveStageError({ archivePath: input.archivePath, cause }),
+      ),
+    ),
+);
 
 // The digest verifies extraction and names the cache; hash the exact archive bytes that ship.
 export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(function* (input: {
@@ -3408,6 +3496,13 @@ export const validateWindowsPackagedPayload = Effect.fn(
   }
 
   const resourcesDir = path.join(packagedAppDir, "resources");
+  if (!(yield* isFile(path.join(resourcesDir, WINDOWS_PREVIEW_BROWSER_ARCHIVE_NAME)))) {
+    return yield* new WindowsPackagedPayloadValidationError({
+      reason: "browser-archive-missing",
+      packagedAppDir,
+      missingFiles: [WINDOWS_PREVIEW_BROWSER_ARCHIVE_NAME],
+    });
+  }
   const asarPath = path.join(resourcesDir, WINDOWS_SERVER_ASAR_RESOURCE);
   if (!(yield* fs.exists(asarPath).pipe(Effect.orElseSucceed(() => false)))) {
     return yield* new WindowsPackagedPayloadValidationError({
@@ -4040,6 +4135,11 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       asarPath: windowsServerAsarPath,
       verbose: options.verbose,
     });
+    const browserRelease = previewBrowserRelease("win32", "x64")!;
+    yield* stagePreviewBrowserArchive({
+      archivePath: path.join(stageAppDir, WINDOWS_PREVIEW_BROWSER_EXTRA_RESOURCE.from),
+      release: browserRelease,
+    }).pipe(Effect.provide(FetchHttpClient.layer));
   }
   yield* stageCursorSdkPlatformPackages(
     path.join(
