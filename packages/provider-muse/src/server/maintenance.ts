@@ -1,4 +1,5 @@
 import { ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
+import { AirgapConfig } from "@t3tools/shared/airgap";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -100,7 +101,7 @@ export const latestMuseVersion = Effect.fn("latestMuseVersion")(function* (
   options?: { readonly fresh?: boolean },
 ) {
   const channel = environment.MUSE_CHANNEL || "muse-stable";
-  if (!MUSE_CHANNELS.has(channel)) return null;
+  if (!MUSE_CHANNELS.has(channel) || (yield* AirgapConfig)) return null;
   const channelUrl = `https://api.meta.ai/muse-code/channels/${channel}`;
   const client = yield* HttpClient.HttpClient;
   const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
