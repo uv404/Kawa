@@ -79,7 +79,6 @@ import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
 import type { PluginViewTarget, RightPanelSurface } from "~/rightPanelStore";
 import { usePlugins } from "~/state/plugins";
-import { usePrimaryEnvironmentId } from "~/state/environments";
 import { cn } from "~/lib/utils";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
@@ -1376,12 +1375,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       : []),
   ] as const;
   const canAddSurface = addSurfaceActions.some((action) => action.available);
-  // Views load over the primary environment's HTTP origin.
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const pluginEnvironmentId =
-    props.environmentId !== null && props.environmentId === primaryEnvironmentId
-      ? props.environmentId
-      : null;
+  const pluginEnvironmentId = props.environmentId;
 
   if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
 

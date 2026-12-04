@@ -1,17 +1,55 @@
+import { msg } from "gt-i18n";
+import { translatableMessage } from "../errors/translatable.ts";
+import { RemoteEnvironmentAuthFetchError } from "../rpc/http.ts";
 import { WS_METHODS } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import { HttpClient } from "effect/http";
 import type { Atom } from "effect/reactivity";
 
+import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
+import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { environmentEndpointUrl } from "../environment/endpoint.ts";
+import * as ManagedRelay from "../relay/managedRelay.ts";
+import { executeAuthenticatedEnvironmentRawHttpRequest } from "./environmentHttpAuth.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
   createEnvironmentRpcCommand,
+  createEnvironmentCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
 
 export function createPluginEnvironmentAtoms<R, E>(
-  runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+  runtime: Atom.AtomRuntime<EnvironmentRegistry | HttpClient.HttpClient | R, E>,
 ) {
   return {
+    readResource: createEnvironmentCommand(runtime, {
+      label: "environment-data:plugins:resource",
+      execute: Effect.fn("plugins.readResource")(function* (input: {
+        readonly path: string;
+        readonly searchParams?: Record<string, string>;
+      }) {
+        const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+        const prepared = yield* SubscriptionRef.get(supervisor.prepared);
+        if (Option.isNone(prepared))
+          return yield* new RemoteEnvironmentAuthFetchError({
+            ...translatableMessage(msg("The environment is not connected.")),
+            cause: supervisor.target._tag,
+          });
+        return yield* fetchPluginResource(
+          {
+            prepared: prepared.value,
+            signer: yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner),
+            remoteAuthorization: yield* Effect.serviceOption(
+              RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
+            ),
+          },
+          input,
+        );
+      }),
+    }),
     /** Every plugin with its status, pushed again on each edit, failure or recovery. */
     list: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:plugins:list",
@@ -109,3 +147,35 @@ export function createPluginEnvironmentAtoms<R, E>(
     }),
   };
 }
+
+export const fetchPluginResource = (
+  authorization: Pick<
+    Parameters<typeof executeAuthenticatedEnvironmentRawHttpRequest>[0],
+    "prepared" | "signer" | "remoteAuthorization"
+  >,
+  input: { readonly path: string; readonly searchParams?: Record<string, string> },
+) =>
+  executeAuthenticatedEnvironmentRawHttpRequest({
+    ...authorization,
+    method: "GET",
+    timeoutMs: 30_000,
+    url: (baseUrl) => {
+      const url = new URL(environmentEndpointUrl(baseUrl, input.path));
+      for (const [key, value] of Object.entries(input.searchParams ?? {}))
+        url.searchParams.set(key, value);
+      return url.toString();
+    },
+    request: ({ url, headers }) =>
+      HttpClient.get(url, { headers: { ...headers } }).pipe(
+        Effect.flatMap((response) =>
+          response.arrayBuffer.pipe(
+            Effect.map((body) => ({
+              status: response.status,
+              contentType: response.headers["content-type"] ?? "application/octet-stream",
+              body,
+            })),
+          ),
+        ),
+      ),
+    isUnauthorizedResponse: (response) => response.status === 401,
+  });

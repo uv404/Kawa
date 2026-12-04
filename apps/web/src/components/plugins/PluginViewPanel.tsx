@@ -72,6 +72,7 @@ function PluginTurnedOff({ forProject }: { forProject: boolean }) {
 }
 
 function LoadedPluginView(props: {
+  environmentId: EnvironmentId;
   pluginId: string;
   viewId: string;
   projectId?: ProjectId | undefined;
@@ -84,7 +85,15 @@ function LoadedPluginView(props: {
   fallback: ReactNode | undefined;
 }) {
   const gt = useGT();
-  const load = use(pluginViewLoad(props.pluginId, props.viewId, props.version, props.projectId));
+  const load = use(
+    pluginViewLoad(
+      props.environmentId,
+      props.pluginId,
+      props.viewId,
+      props.version,
+      props.projectId,
+    ),
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks localStorage so a freeze is seen on the next start
   useEffect(markPluginViewsOpen, []);
   if (!load.ok) {
@@ -151,7 +160,9 @@ export function PluginViewPanel(props: {
   });
   const unconnected = missingConnectors(plugin?.connectors);
   const missingMcpServers = useMissingMcpServers(props.environmentId, plugin?.manifest?.mcpServers);
-  const fetchFile = useStableCallback((url: string) => fetchPluginFile(pluginId, url));
+  const fetchFile = useStableCallback((url: string) =>
+    fetchPluginFile(props.environmentId, pluginId, url),
+  );
   const waitingForCrashOffer = useAtomValue(pluginCrashOfferAtom);
   if (waitingForCrashOffer) return props.fallback ?? null;
   if (plugin && !isPluginEnabledForProject(plugin, props.projectId)) {
@@ -197,6 +208,7 @@ export function PluginViewPanel(props: {
           }
         >
           <LoadedPluginView
+            environmentId={props.environmentId}
             pluginId={pluginId}
             viewId={props.viewId}
             projectId={props.projectId}

@@ -35,7 +35,7 @@ const call: PluginCall = async (method, input) => {
 };
 
 function PreviewView({ pluginId, viewId }: PluginPreviewInput) {
-  const result = use(pluginViewLoad(pluginId, viewId, "preview"));
+  const result = use(pluginViewLoad(null, pluginId, viewId, "preview"));
   if (!result.ok) {
     return (
       <p data-plugin-preview-ready data-plugin-preview-load-error>
@@ -46,7 +46,7 @@ function PreviewView({ pluginId, viewId }: PluginPreviewInput) {
   const View = result.View;
   return (
     <>
-      <View call={call} fetchFile={(url) => fetchPluginFile(pluginId, url)} />
+      <View call={call} fetchFile={(url) => fetchPluginFile(null, pluginId, url)} />
       <span hidden data-plugin-preview-ready />
     </>
   );
