@@ -4,6 +4,7 @@ import { PluginViewPanel } from "../plugins/PluginViewPanel";
 import { getPluginViews } from "../plugins/pluginPages";
 import { usePluginPageCatalog } from "../plugins/pluginPageState";
 import { useSidebarVisibility } from "../ui/sidebar";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 /** Status items of the enabled plugins, above the sidebar footer so they stay visible across threads. */
 export function SidebarPluginStatusItems({
@@ -21,19 +22,20 @@ export function SidebarPluginStatusItems({
   return (
     <section aria-label={gt`Plugin status items`} className="flex flex-col gap-1 px-2 pt-1">
       {items.map((item) => (
-        <div
-          key={`${item.pluginId}/${item.viewId}`}
-          title={item.title}
-          className="flex h-8 min-w-0 overflow-hidden rounded-md border text-xs"
-        >
-          <PluginViewPanel
-            environmentId={catalog.environmentId}
-            projectId={catalog.projectId ?? undefined}
-            pluginId={item.pluginId}
-            viewId={item.viewId}
-            shown={shown}
-          />
-        </div>
+        <Tooltip key={`${item.pluginId}/${item.viewId}`}>
+          <TooltipTrigger
+            render={<div className="flex h-8 min-w-0 overflow-hidden rounded-md border text-xs" />}
+          >
+            <PluginViewPanel
+              environmentId={catalog.environmentId}
+              projectId={catalog.projectId ?? undefined}
+              pluginId={item.pluginId}
+              viewId={item.viewId}
+              shown={shown}
+            />
+          </TooltipTrigger>
+          <TooltipPopup>{item.title}</TooltipPopup>
+        </Tooltip>
       ))}
     </section>
   );

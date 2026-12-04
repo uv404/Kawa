@@ -35,22 +35,17 @@ const config = {
 } satisfies ChartConfig;
 
 function Row({ id }: { id: string }) {
-  const sortable = useSortable({ id });
+  const { setNodeRef, transform, transition, attributes, listeners } = useSortable({ id });
   return (
     <li
-      ref={sortable.setNodeRef}
+      ref={setNodeRef}
       style={{
-        transform: CSS.Transform.toString(sortable.transform),
-        transition: sortable.transition,
+        transform: CSS.Transform.toString(transform),
+        transition: transition,
       }}
       className="flex items-center gap-2 rounded-md border bg-card px-2 py-1"
     >
-      <button
-        type="button"
-        aria-label={`Move ${id}`}
-        {...sortable.attributes}
-        {...sortable.listeners}
-      >
+      <button type="button" aria-label={`Move ${id}`} {...attributes} {...listeners}>
         <GripVerticalIcon className="size-4 text-muted-foreground" />
       </button>
       {id}

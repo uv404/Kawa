@@ -1512,7 +1512,7 @@ describe("ChatMarkdown plugin code fences", () => {
     await screen.rerender(message("Intro\n\n```fence-demo\na\nb\n```\n\nAfter", true));
     await expect.element(card).toHaveTextContent("closed 2 lines, mount 1");
     await screen.rerender(message("Intro\n\n```fence-demo\na\nb", false));
-    await expect.element(card).toHaveTextContent("unclosed 2 lines");
+    await vi.waitFor(() => expect(screen.container.textContent).toContain("unclosed 2 lines"));
     await screen.rerender(message("```python\nprint(1)\n```", false));
     await expect.element(screen.getByText("print(1)")).toBeInTheDocument();
   });

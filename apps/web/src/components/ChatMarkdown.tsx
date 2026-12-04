@@ -1966,7 +1966,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
     return (
       <PluginCodeFence
         threadRef={threadRef}
-        code={codeBlock.code}
+        code={codeBlock.code.replace(/\r?\n$/, "")}
         language={language}
         status={closed ? "closed" : isStreaming ? "streaming" : "unclosed"}
         fallback={block}

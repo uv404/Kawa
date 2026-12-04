@@ -417,6 +417,7 @@ export function filterKeybindingRows(
     return (
       matches(row.command) ||
       matches(row.title) ||
+      matches(commandLabel(row.command, resolve)) ||
       matches(row.key) ||
       // The row shows the platform label ("Ctrl+K"), not the stored "mod+k".
       matches(formatShortcutLabel(row.binding.shortcut, platform)) ||
