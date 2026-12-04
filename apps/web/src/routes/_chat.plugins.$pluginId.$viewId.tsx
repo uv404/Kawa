@@ -30,7 +30,7 @@ function PluginPage() {
     (view) => view.id === viewId && pluginViewPlacements(plugin, view).includes("page"),
   );
   const loading = catalog !== null && catalog.plugins === null;
-  const title = page?.title ?? gt("Plugin pages");
+  const title = page?.title ?? gt`Plugin pages`;
 
   return (
     <SidebarInset
@@ -57,7 +57,7 @@ function PluginPage() {
       ) : (
         <Empty className="flex-1">
           <EmptyHeader>
-            <EmptyTitle>{gt("Plugin page unavailable")}</EmptyTitle>
+            <EmptyTitle>{gt`Plugin page unavailable`}</EmptyTitle>
           </EmptyHeader>
         </Empty>
       )}

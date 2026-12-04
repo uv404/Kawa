@@ -58,7 +58,7 @@ export function useMcpAppBridge(props: {
     }
     if (!info.value.readOnly) {
       await approve(
-        `${m(msg("Allow {server} to run {tool}?", { server, tool: info.value.title ?? name }))}\n${JSON.stringify(args, null, 2)}`,
+        `${m(msg`Allow ${{ server }} to run ${{ tool: info.value.title ?? name }}?`)}\n${JSON.stringify(args, null, 2)}`,
       );
     }
     const result = await callToolCommand({
@@ -75,7 +75,7 @@ export function useMcpAppBridge(props: {
       throw new McpAppHostRefusal({ message: "Messages are not available here." });
     }
     await approve(
-      `${m(msg("Send this message from {server}?", { server: props.server }))}\n${text}`,
+      `${m(msg`Send this message from ${{ server: props.server }}?`)}\n${text}`,
     );
     await send(text);
   });

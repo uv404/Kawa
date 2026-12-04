@@ -17,7 +17,7 @@ export function PluginHomeWidgets(props: {
   if (widgets.length === 0) return null;
   return (
     <section
-      aria-label={gt("Plugin widgets")}
+      aria-label={gt`Plugin widgets`}
       className="grid max-h-[calc(50dvh-6rem)] grid-cols-1 gap-3 overflow-y-auto sm:grid-cols-2"
     >
       {widgets.map((widget) => (

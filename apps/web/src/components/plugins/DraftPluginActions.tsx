@@ -37,9 +37,7 @@ export function DraftPluginActions(props: {
     if (
       kept !== undefined &&
       !(await confirm(
-        gt("Replace the kept {name} with this draft? Its data stays.", {
-          name: kept.manifest?.name ?? kept.id,
-        }),
+        gt`Replace the kept ${{ name: kept.manifest?.name ?? kept.id }} with this draft? Its data stays.`,
       ))
     ) {
       return;
@@ -52,7 +50,7 @@ export function DraftPluginActions(props: {
     );
   };
   const discardDraft = async () => {
-    if (!(await confirm(gt("Discard the draft {name}? Its files are deleted.", { name })))) return;
+    if (!(await confirm(gt`Discard the draft ${{ name }}? Its files are deleted.`))) return;
     await run(() =>
       discard({ environmentId: props.environmentId, input: { pluginId: props.draft.id } }),
     );
@@ -60,10 +58,10 @@ export function DraftPluginActions(props: {
   return (
     <span className="flex items-center gap-2">
       <Button size="xs" variant="ghost" disabled={busy} onClick={() => void discardDraft()}>
-        {gt("Discard", { $context: "draft plugin" })}
+        {gt({ context: "draft plugin" })`Discard`}
       </Button>
       <Button size="xs" variant="outline" disabled={busy} onClick={() => void keepDraft()}>
-        {gt("Keep", { $context: "draft plugin" })}
+        {gt({ context: "draft plugin" })`Keep`}
       </Button>
     </span>
   );

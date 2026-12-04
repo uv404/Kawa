@@ -11,7 +11,7 @@ import type {
   McpServerTools,
   ProjectId,
 } from "@t3tools/contracts";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
@@ -93,7 +93,7 @@ export function McpServersSettingsPanel() {
     <SettingsPageContainer>
       {environmentId === null ? (
         <SettingsSection {...searchableSetting("mcp-servers")}>
-          <SettingsRow title={gt("Connect an environment to manage its MCP servers.")} />
+          <SettingsRow title={gt`Connect an environment to manage its MCP servers.`} />
         </SettingsSection>
       ) : (
         <McpServersSection
@@ -136,7 +136,7 @@ function McpServersSection({
     setChecking(false);
     if (result._tag === "Success") setStatuses(result.value.statuses);
     else if (!isAtomCommandInterrupted(result))
-      setFailure(failureText(result, gt("The request failed.")));
+      setFailure(failureText(result, gt`The request failed.`));
   };
 
   // Claude Code reads its MCP list when a session starts, so say when a change takes effect.
@@ -146,15 +146,13 @@ function McpServersSection({
     savedToastRef.current = toastManager.add(
       stackedThreadToast({
         type: "success",
-        title: gt("Saved. New threads use it now; open threads pick it up after /clear."),
+        title: gt`Saved. New threads use it now; open threads pick it up after /clear.`,
       }),
     );
   };
 
   const removeServer = async (entry: McpServerEntry) => {
-    const message = gt("Remove {name}? Agents that use this list stop using it too.", {
-      name: entry.name,
-    });
+    const message = gt`Remove ${{ name: entry.name }}? Agents that use this list stop using it too.`;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (!confirmed) return;
@@ -165,7 +163,7 @@ function McpServersSection({
     });
     if (result._tag === "Success") confirmSaved();
     else if (!isAtomCommandInterrupted(result))
-      setFailure(failureText(result, gt("The request failed.")));
+      setFailure(failureText(result, gt`The request failed.`));
   };
 
   const toggleServer = async (entry: McpServerEntry, enabled: boolean) => {
@@ -177,7 +175,7 @@ function McpServersSection({
     });
     if (result._tag === "Success") confirmSaved();
     else if (!isAtomCommandInterrupted(result))
-      setFailure(failureText(result, gt("The request failed.")));
+      setFailure(failureText(result, gt`The request failed.`));
   };
 
   const list = query.data;
@@ -212,7 +210,7 @@ function McpServersSection({
           </div>
         }
       >
-        {unused ? <SettingsRow title={gt("No enabled provider uses MCP servers.")} /> : null}
+        {unused ? <SettingsRow title={gt`No enabled provider uses MCP servers.`} /> : null}
         {failure ? (
           <SettingsRow title={<span className="text-destructive">{failure}</span>} />
         ) : null}
@@ -230,7 +228,7 @@ function McpServersSection({
           </div>
         ) : list === null && query.error !== null ? (
           <SettingsRow
-            title={gt("Could not load MCP servers")}
+            title={gt`Could not load MCP servers`}
             description={query.error}
             control={
               <Button size="xs" variant="outline" onClick={query.refresh}>
@@ -240,8 +238,8 @@ function McpServersSection({
           />
         ) : list?.servers.length === 0 ? (
           <SettingsRow
-            title={gt("No MCP servers yet")}
-            description={gt("Servers you add here are shared with the agents above.")}
+            title={gt`No MCP servers yet`}
+            description={gt`Servers you add here are shared with the agents above.`}
           />
         ) : (
           list?.servers.map((entry) => (
@@ -297,20 +295,20 @@ function McpServerRow({
 }) {
   const gt = useGT();
   const scopeLabel = {
-    user: gt("User", { $context: "MCP server scope" }),
-    project: gt("Project", { $context: "MCP server scope" }),
-    local: gt("Local", { $context: "MCP server scope" }),
+    user: gt({ context: "MCP server scope" })`User`,
+    project: gt({ context: "MCP server scope" })`Project`,
+    local: gt({ context: "MCP server scope" })`Local`,
   }[entry.scope];
   const statusLabel = !entry.enabled
-    ? gt("Off in this project")
+    ? gt`Off in this project`
     : status === undefined
       ? null
       : {
-          connected: gt("Connected"),
-          failed: gt("Failed to connect"),
-          "needs-auth": gt("Needs sign-in"),
-          pending: gt("Waiting for approval"),
-          unknown: gt("Unknown"),
+          connected: gt`Connected`,
+          failed: gt`Failed to connect`,
+          "needs-auth": gt`Needs sign-in`,
+          pending: gt`Waiting for approval`,
+          unknown: gt`Unknown`,
         }[status];
   const target =
     entry.url ?? [entry.command, ...(entry.args ?? [])].filter((part) => part).join(" ");
@@ -354,7 +352,7 @@ function McpServerRow({
                 size="icon-xs"
                 variant="ghost-muted"
                 onClick={onEdit}
-                aria-label={gt("Edit {name}", { name: entry.name })}
+                aria-label={gt`Edit ${{ name: entry.name }}`}
               >
                 <PencilIcon className="size-3.5" />
               </Button>
@@ -362,7 +360,7 @@ function McpServerRow({
                 size="icon-xs"
                 variant="ghost-destructive"
                 onClick={onRemove}
-                aria-label={gt("Remove {name}", { name: entry.name })}
+                aria-label={gt`Remove ${{ name: entry.name }}`}
               >
                 <Trash2Icon className="size-3.5" />
               </Button>
@@ -372,7 +370,7 @@ function McpServerRow({
             <Switch
               checked={entry.enabled}
               onCheckedChange={toggle.onChange}
-              aria-label={gt("Use {name} in this project", { name: entry.name })}
+              aria-label={gt`Use ${{ name: entry.name }} in this project`}
             />
           ) : (
             <Tooltip>
@@ -383,7 +381,7 @@ function McpServerRow({
                     <Switch
                       checked
                       disabled
-                      aria-label={gt("Use {name} in this project", { name: entry.name })}
+                      aria-label={gt`Use ${{ name: entry.name }} in this project`}
                     />
                   </span>
                 }
@@ -407,22 +405,23 @@ function McpServerToolsLine({ tools }: { readonly tools: McpServerTools }) {
   const gt = useGT();
   const messages = useMessages();
   const [open, setOpen] = useState(false);
-  const checked = gt("checked {time}", {
-    time: formatRelativeTimeLabel(tools.checkedAt, undefined, messages),
-  });
+  const checked = gt`checked ${{ time: formatRelativeTimeLabel(tools.checkedAt, undefined, messages) }}`;
   if (tools.failure) {
     return (
       <span className="block">
-        {gt("Couldn't list its tools")} · {checked}
+        {gt`Couldn't list its tools`} · {checked}
       </span>
     );
   }
   return (
     <span className="block">
       <InlineButton tone="muted" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-        {gt("{count, plural, =1 {1 tool} other {{count} tools}}", { count: tools.tools.length })}
+        {gt`${plural(
+          { count: tools.tools.length },
+          { one: part`1 tool`, other: part`${{ count: tools.tools.length }} tools` },
+        )}`}
       </InlineButton>{" "}
-      · {gt("~{tokens} tokens", { tokens: approxCount(tools.approxTokens) })} · {checked}
+      · {gt`~${{ tokens: approxCount(tools.approxTokens) }} tokens`} · {checked}
       {open ? (
         <span className="mt-1 block space-y-0.5">
           {tools.tools.map((tool) => (
@@ -477,7 +476,7 @@ function McpServerEditorDialog({
       onSaved();
       onClose();
     } else if (!isAtomCommandInterrupted(result))
-      setFailure(failureText(result, gt("The request failed.")));
+      setFailure(failureText(result, gt`The request failed.`));
   };
 
   return (
@@ -529,23 +528,23 @@ function McpServerEditorDialog({
                     disabled={entry !== null}
                     onValueChange={(next) => next && update({ scope: next })}
                   >
-                    <SelectTrigger size="sm" aria-label={gt("Saved for")}>
+                    <SelectTrigger size="sm" aria-label={gt`Saved for`}>
                       <SelectValue>
                         {
                           {
-                            user: gt("You, in every project"),
-                            local: gt("Only me, in this project"),
-                            project: gt("This project"),
+                            user: gt`You, in every project`,
+                            local: gt`Only me, in this project`,
+                            project: gt`This project`,
                           }[draft.scope]
                         }
                       </SelectValue>
                     </SelectTrigger>
                     <SelectPopup>
-                      <SelectItem value="user">{gt("You, in every project")}</SelectItem>
+                      <SelectItem value="user">{gt`You, in every project`}</SelectItem>
                       {projectId ? (
                         <>
-                          <SelectItem value="local">{gt("Only me, in this project")}</SelectItem>
-                          <SelectItem value="project">{gt("This project")}</SelectItem>
+                          <SelectItem value="local">{gt`Only me, in this project`}</SelectItem>
+                          <SelectItem value="project">{gt`This project`}</SelectItem>
                         </>
                       ) : null}
                     </SelectPopup>
@@ -559,7 +558,7 @@ function McpServerEditorDialog({
                     value={draft.transport}
                     onValueChange={(next) => next && update({ transport: next })}
                   >
-                    <SelectTrigger size="sm" aria-label={gt("Transport")}>
+                    <SelectTrigger size="sm" aria-label={gt`Transport`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectPopup>
@@ -610,10 +609,7 @@ function McpServerEditorDialog({
               <McpServerValues draft={draft} onChange={(values) => update({ values })} />
               {draft.scope === "project" ? (
                 <p className="text-xs text-muted-foreground">
-                  {gt(
-                    ".mcp.json is usually committed. Put secrets in user servers, or reference an environment variable such as {example}.",
-                    { example: "${API_TOKEN}" },
-                  )}
+                  {gt`.mcp.json is usually committed. Put secrets in user servers, or reference an environment variable such as ${{ example: "${API_TOKEN}" }}.`}
                 </p>
               ) : null}
               {failure ? <p className="text-xs text-destructive">{failure}</p> : null}
@@ -658,7 +654,7 @@ function McpServerValues({
             disabled={row.stored}
             // oxlint-disable-next-line t3code/no-untranslated-copy -- example variable and header names stay English.
             placeholder={stdio ? "API_TOKEN" : "Authorization"}
-            aria-label={gt("Name")}
+            aria-label={gt`Name`}
             onChange={(event) => replace(index, { key: event.target.value })}
           />
           <SecretInput
@@ -666,14 +662,14 @@ function McpServerValues({
             className="min-w-0 flex-1"
             configured={row.stored}
             value={row.value}
-            aria-label={gt("Value of {name}", { name: row.key })}
+            aria-label={gt`Value of ${{ name: row.key }}`}
             onChange={(event) => replace(index, { value: event.target.value })}
           />
           <Button
             type="button"
             size="icon-sm"
             variant="ghost-destructive"
-            aria-label={gt("Remove {name}", { name: row.key })}
+            aria-label={gt`Remove ${{ name: row.key }}`}
             onClick={() => onChange(draft.values.filter((_, at) => at !== index))}
           >
             <XIcon className="size-3.5" />

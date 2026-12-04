@@ -312,9 +312,7 @@ export function McpAppFrame(props: {
       },
       downloadFile: async (files) => {
         const names = files.map((file) => file.name).join(", ");
-        const approved = await ask(
-          m(msg("Save {names} from {server}?", { names, server: app.server })),
-        );
+        const approved = await ask(m(msg`Save ${{ names }} from ${{ server: app.server }}?`));
         if (approved !== true) throw new McpAppHostRefusal({ message: "Declined by the user." });
         for (const file of files) {
           let bytes: Uint8Array | undefined;
@@ -442,7 +440,7 @@ export function McpAppFrame(props: {
           >
             <span className="truncate">{app.server}</span>
             <Button
-              aria-label={gt("Exit full screen")}
+              aria-label={gt`Exit full screen`}
               size="icon-sm"
               variant="ghost"
               onClick={() => setDisplayMode("inline")}
@@ -461,7 +459,7 @@ export function McpAppFrame(props: {
           <iframe
             ref={attachFrame}
             src={src}
-            title={gt("{server} app", { server: app.server })}
+            title={gt`${{ server: app.server }} app`}
             // Omitting allow-same-origin isolates the app from the session.
             sandbox="allow-scripts allow-forms"
             allow={mcpAppAllowAttribute(app.permissions)}

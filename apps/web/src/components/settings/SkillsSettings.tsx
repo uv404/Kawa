@@ -41,20 +41,20 @@ function useSkillErrorText() {
       typeof error === "object" && error !== null && "reason" in error ? error.reason : null
     ) {
       case "project_not_found":
-        return gt("That project no longer exists.");
+        return gt`That project no longer exists.`;
       case "skill_not_found":
-        return gt("That skill is no longer available.");
+        return gt`That skill is no longer available.`;
       case "unsafe_path":
       case "read_only":
-        return gt("This skill is read-only.");
+        return gt`This skill is read-only.`;
       case "invalid_file":
-        return gt("The skill file must be UTF-8 text and at most 1 MB.");
+        return gt`The skill file must be UTF-8 text and at most 1 MB.`;
       case "invalid_settings":
-        return gt("Fix Claude Code’s settings file before changing skill visibility.");
+        return gt`Fix Claude Code’s settings file before changing skill visibility.`;
       case "conflict":
-        return gt("This file changed on disk. Reopen the skill to load the latest version.");
+        return gt`This file changed on disk. Reopen the skill to load the latest version.`;
       default:
-        return gt("The request failed.");
+        return gt`The request failed.`;
     }
   };
 }
@@ -78,7 +78,7 @@ export function SkillsSettingsPanel() {
     <SettingsPageContainer>
       {environmentId === null ? (
         <SettingsSection {...searchableSetting("skills")}>
-          <SettingsRow title={gt("Connect an environment to manage its Claude Code skills.")} />
+          <SettingsRow title={gt`Connect an environment to manage its Claude Code skills.`} />
         </SettingsSection>
       ) : (
         <SkillsSection
@@ -135,11 +135,11 @@ function SkillsSection({
     const message =
       projectId === undefined
         ? enabled
-          ? gt("Turn on {name} in your Claude Code user settings?", { name })
-          : gt("Turn off {name} in your Claude Code user settings?", { name })
+          ? gt`Turn on ${{ name }} in your Claude Code user settings?`
+          : gt`Turn off ${{ name }} in your Claude Code user settings?`
         : enabled
-          ? gt("Turn on {name} for this project?", { name })
-          : gt("Turn off {name} for this project?", { name });
+          ? gt`Turn on ${{ name }} for this project?`
+          : gt`Turn off ${{ name }} for this project?`;
     if (await confirmSkillChange(message)) {
       const result = await setEnabled({ environmentId, input: { ...identify(skill), enabled } });
       if (result._tag !== "Success" && !isAtomCommandInterrupted(result)) {
@@ -152,14 +152,14 @@ function SkillsSection({
   const renderGroup = (scope: SkillEntry["scope"]) => {
     const skills = query.data?.filter((skill) => skill.scope === scope) ?? [];
     return skills.length === 0 ? (
-      <SettingsRow title={gt("No skills found.")} />
+      <SettingsRow title={gt`No skills found.`} />
     ) : (
       skills.map((skill) => (
         <SettingsRow
           key={skill.name}
           title={<span className="wrap-anywhere">{skill.name}</span>}
           description={skill.description}
-          status={gt("About {count} context tokens", { count: skill.approxTokens })}
+          status={gt`About ${{ count: skill.approxTokens }} context tokens`}
           control={
             <div className="flex items-center gap-3">
               {skill.editable && canSave ? (
@@ -167,19 +167,19 @@ function SkillsSection({
                   variant="outline"
                   size="sm"
                   disabled={busy}
-                  aria-label={gt("Edit {name}", { name: skill.name })}
+                  aria-label={gt`Edit ${{ name: skill.name }}`}
                   onClick={() => void openSkill(skill)}
                 >
                   <PencilIcon />
-                  {gt("Edit")}
+                  {gt`Edit`}
                 </Button>
               ) : (
-                <span className="text-xs text-muted-foreground">{gt("Read-only")}</span>
+                <span className="text-xs text-muted-foreground">{gt`Read-only`}</span>
               )}
               <Switch
                 checked={skill.enabled}
                 disabled={busy || query.isPending || !canSetEnabled || !skill.canToggle}
-                aria-label={gt("Enable {name}", { name: skill.name })}
+                aria-label={gt`Enable ${{ name: skill.name }}`}
                 onCheckedChange={(enabled) => void toggleSkill(skill, enabled)}
               />
             </div>
@@ -194,14 +194,12 @@ function SkillsSection({
       <SettingsSection
         {...searchableSetting("skills")}
         variant="plain"
-        description={gt(
-          "Skills discovered by the default Claude Code instance on this environment.",
-        )}
+        description={gt`Skills discovered by the default Claude Code instance on this environment.`}
         headerAction={
           <Button
             size="icon-sm"
             variant="ghost"
-            aria-label={gt("Refresh skills")}
+            aria-label={gt`Refresh skills`}
             disabled={query.isPending || busy}
             onClick={query.refresh}
           >
@@ -213,15 +211,15 @@ function SkillsSection({
           <SettingsRow title={<span role="alert">{failure ?? errorText(query.failure)}</span>} />
         ) : null}
         {query.data === null && query.error === null ? (
-          <SettingsRow title={gt("Loading skills…")} />
+          <SettingsRow title={gt`Loading skills…`} />
         ) : null}
       </SettingsSection>
       {query.data !== null ? (
         <>
-          <SettingsSection title={gt("User")}>{renderGroup("user")}</SettingsSection>
-          <SettingsSection title={gt("Project")}>
+          <SettingsSection title={gt`User`}>{renderGroup("user")}</SettingsSection>
+          <SettingsSection title={gt`Project`}>
             {projectId === undefined ? (
-              <SettingsRow title={gt("Select a project to view its skills.")} />
+              <SettingsRow title={gt`Select a project to view its skills.`} />
             ) : (
               renderGroup("project")
             )}
@@ -266,7 +264,7 @@ function SkillEditor({
     setFailure(null);
     if (
       await confirmSkillChange(
-        gt("Save changes to {name} on this environment?", { name: skill.name }),
+        gt`Save changes to ${{ name: skill.name }} on this environment?`,
       )
     ) {
       const result = await save({
@@ -293,12 +291,12 @@ function SkillEditor({
     >
       <DialogPopup className="sm:max-w-2xl" showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>{gt("Edit {name}", { name: skill.name })}</DialogTitle>
+          <DialogTitle>{gt`Edit ${{ name: skill.name }}`}</DialogTitle>
           <DialogDescription className="wrap-anywhere">{skill.path}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <Textarea
-            aria-label={gt("Skill file contents")}
+            aria-label={gt`Skill file contents`}
             rows={10}
             spellCheck={false}
             disabled={saving}
@@ -313,10 +311,10 @@ function SkillEditor({
         </DialogPanel>
         <DialogFooter>
           <Button variant="outline" disabled={saving} onClick={onClose}>
-            {gt("Cancel")}
+            {gt`Cancel`}
           </Button>
           <Button disabled={saving || contents === document.contents} onClick={() => void submit()}>
-            {gt("Save changes")}
+            {gt`Save changes`}
           </Button>
         </DialogFooter>
       </DialogPopup>

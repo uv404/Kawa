@@ -81,7 +81,7 @@ function ConnectorConnectDialog({
     if (result._tag === "Success") onClose();
     else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      setFailure(error instanceof Error ? error.message : gt("The request failed."));
+      setFailure(error instanceof Error ? error.message : gt`The request failed.`);
     }
   };
 
@@ -205,10 +205,10 @@ export function ConnectorConnectButton({
     <>
       <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
         {replace
-          ? gt("Replace credential")
+          ? gt`Replace credential`
           : connector.expired
-            ? gt("Sign in again")
-            : gt("Connect {name}", { name })}
+            ? gt`Sign in again`
+            : gt`Connect ${{ name }}`}
       </Button>
       {open ? (
         <ConnectorConnectDialog
@@ -226,24 +226,24 @@ export function ConnectorStatusBadge({ connector }: { readonly connector: Connec
   if (connector.error !== undefined) {
     return (
       <Badge size="sm" variant="error">
-        {gt("Invalid", { $context: "connector status" })}
+        {gt({ context: "connector status" })`Invalid`}
       </Badge>
     );
   }
   if (connector.expired) {
     return (
       <Badge size="sm" variant="warning">
-        {gt("Signed out", { $context: "connector status" })}
+        {gt({ context: "connector status" })`Signed out`}
       </Badge>
     );
   }
   return connector.connected ? (
     <Badge size="sm" variant="success">
-      {gt("Connected", { $context: "connector status" })}
+      {gt({ context: "connector status" })`Connected`}
     </Badge>
   ) : (
     <Badge size="sm" variant="outline">
-      {gt("Not connected", { $context: "connector status" })}
+      {gt({ context: "connector status" })`Not connected`}
     </Badge>
   );
 }
@@ -263,7 +263,7 @@ export function ConnectorDisconnectButton({
   if (!canConnect) return null;
   const name = connectorName(connector);
   const run = async () => {
-    const message = gt("Disconnect {name}? Its saved credential is deleted.", { name });
+    const message = gt`Disconnect ${{ name }}? Its saved credential is deleted.`;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (confirmed) {
@@ -272,7 +272,7 @@ export function ConnectorDisconnectButton({
   };
   return (
     <Button size="xs" variant="ghost-destructive" onClick={() => void run()}>
-      {gt("Disconnect")}
+      {gt`Disconnect`}
     </Button>
   );
 }
@@ -300,7 +300,7 @@ export function McpServerNeededButton({ name }: { readonly name: string }) {
   const gt = useGT();
   return (
     <Button size="xs" variant="outline" render={<Link to="/settings/mcp-servers" />}>
-      {gt("Needs {name} · Add it", { name })}
+      {gt`Needs ${{ name }} · Add it`}
     </Button>
   );
 }
@@ -321,9 +321,9 @@ export function ConnectorsNeeded({
         <PlugIcon />
       </EmptyMedia>
       <EmptyHeader>
-        <EmptyTitle>{gt("Connect to see this view")}</EmptyTitle>
+        <EmptyTitle>{gt`Connect to see this view`}</EmptyTitle>
         <EmptyDescription>
-          {gt("This plugin reads data through connectors that need your sign-in.")}
+          {gt`This plugin reads data through connectors that need your sign-in.`}
         </EmptyDescription>
       </EmptyHeader>
       <div className="flex flex-wrap justify-center gap-2">
@@ -336,7 +336,7 @@ export function ConnectorsNeeded({
             />
           ) : (
             <Badge key={connector.id} variant="error">
-              {gt("Needs {name}", { name: connector.id })}
+              {gt`Needs ${{ name: connector.id }}`}
             </Badge>
           ),
         )}

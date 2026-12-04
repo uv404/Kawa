@@ -68,7 +68,7 @@ function PendingInteraction(props: {
           disabled={!canRespond}
           onClick={() => void actions.cancel().catch(() => undefined)}
         >
-          {gt("Cancel", { $context: "plugin form" })}
+          {gt({ context: "plugin form" })`Cancel`}
         </Button>
       </div>
       {viewId === undefined ? (

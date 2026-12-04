@@ -103,7 +103,7 @@ function PluginSettingControl({
         }}
       >
         <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={setting.title}>
-          <SelectValue placeholder={gt("Choose…")} />
+          <SelectValue placeholder={gt`Choose…`} />
         </SelectTrigger>
         <SelectPopup align="end" alignItemWithTrigger={false}>
           {(setting.options ?? []).map((option) => (

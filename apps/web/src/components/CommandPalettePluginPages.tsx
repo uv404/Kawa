@@ -18,7 +18,7 @@ export function useCommandPalettePluginPages(
         value: `action:plugin-page:${page.pluginId}/${page.viewId}`,
         title: page.title,
         description: page.pluginName,
-        searchTerms: [page.title, page.pluginName, gt("Plugin pages")],
+        searchTerms: [page.title, page.pluginName, gt`Plugin pages`],
         icon: <PluginPageIcon name={page.icon} className={ITEM_ICON_CLASS} />,
         run: async () => {
           await navigate(pluginPageLink(page, catalog.projectId));

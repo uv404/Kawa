@@ -40,7 +40,7 @@ function useMarketplaceAction(environmentId: EnvironmentId) {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("The marketplace action failed"),
+        title: gt`The marketplace action failed`,
         description: error instanceof Error ? error.message : String(error),
       });
       return null;
@@ -72,9 +72,7 @@ export function PluginMarketplaceSection({
   const install = async (pluginId: string) => {
     const local = plugins.find((plugin) => plugin.id === pluginId);
     if (local !== undefined && !status.installed.includes(pluginId)) {
-      const message = gt("Replace {name}? Its data stays.", {
-        name: local.manifest?.name ?? pluginId,
-      });
+      const message = gt`Replace ${{ name: local.manifest?.name ?? pluginId }}? Its data stays.`;
       const confirmed =
         (await requestConfirmDialog(message, { variant: "destructive" })) ??
         window.confirm(message);
@@ -86,10 +84,8 @@ export function PluginMarketplaceSection({
 
   return (
     <SettingsSection
-      title={gt("Marketplace")}
-      description={gt(
-        "Your team's plugins, from a Git repository. Updates show here; nothing installs on its own.",
-      )}
+      title={gt`Marketplace`}
+      description={gt`Your team's plugins, from a Git repository. Updates show here; nothing installs on its own.`}
       headerAction={
         canManage && status.url !== undefined ? (
           <span className="flex items-center gap-2">
@@ -99,7 +95,7 @@ export function PluginMarketplaceSection({
               disabled={busy}
               onClick={() => void act({ action: "check" })}
             >
-              {gt("Check now")}
+              {gt`Check now`}
             </Button>
             {Object.keys(status.updates).length > 0 ? (
               <Button
@@ -108,7 +104,7 @@ export function PluginMarketplaceSection({
                 disabled={busy}
                 onClick={() => void act({ action: "update" })}
               >
-                {gt("Update all")}
+                {gt`Update all`}
               </Button>
             ) : null}
           </span>
@@ -117,8 +113,8 @@ export function PluginMarketplaceSection({
     >
       {showUrlForm ? (
         <SettingsRow
-          title={gt("Marketplace URL")}
-          description={gt("The Git URL your team publishes plugins to.")}
+          title={gt`Marketplace URL`}
+          description={gt`The Git URL your team publishes plugins to.`}
           control={
             <span className="flex items-center gap-2">
               <Input
@@ -127,10 +123,10 @@ export function PluginMarketplaceSection({
                 placeholder="https://gitlab.example.com/team/tonicode-plugins.git"
                 spellCheck={false}
                 disabled={busy}
-                aria-label={gt("Marketplace URL")}
+                aria-label={gt`Marketplace URL`}
               />
               <Button size="xs" disabled={busy} onClick={() => void save()}>
-                {gt("Save")}
+                {gt`Save`}
               </Button>
             </span>
           }
@@ -144,7 +140,7 @@ export function PluginMarketplaceSection({
                 {status.error}
               </span>
             ) : status.plugins.length === 0 ? (
-              gt("No plugins published yet.")
+              gt`No plugins published yet.`
             ) : undefined
           }
           control={
@@ -157,13 +153,13 @@ export function PluginMarketplaceSection({
                   setEditing(true);
                 }}
               >
-                {gt("Change")}
+                {gt`Change`}
               </Button>
             ) : null
           }
         />
       ) : (
-        <SettingsRow title={gt("No marketplace is set.")} />
+        <SettingsRow title={gt`No marketplace is set.`} />
       )}
       {status.plugins.map((plugin) => {
         const update = status.updates[plugin.id];
@@ -188,12 +184,12 @@ export function PluginMarketplaceSection({
                 {update !== undefined ? (
                   <Badge size="sm" variant={update.rollback ? "warning" : "info"}>
                     {update.rollback
-                      ? gt("Rolled back to {version}", { version: update.available })
-                      : gt("Update available: {version}", { version: update.available })}
+                      ? gt`Rolled back to ${{ version: update.available }}`
+                      : gt`Update available: ${{ version: update.available }}`}
                   </Badge>
                 ) : installed ? (
                   <Badge size="sm" variant="outline">
-                    {gt("Installed", { $context: "plugin status" })}
+                    {gt({ context: "plugin status" })`Installed`}
                   </Badge>
                 ) : null}
                 {canManage && update !== undefined ? (
@@ -203,7 +199,7 @@ export function PluginMarketplaceSection({
                     disabled={busy}
                     onClick={() => void act({ action: "update", pluginId: plugin.id })}
                   >
-                    {gt("Update", { $context: "verb, installs a plugin's new version" })}
+                    {gt({ context: "verb, installs a plugin's new version" })`Update`}
                   </Button>
                 ) : null}
                 {canManage && !installed ? (
@@ -213,7 +209,7 @@ export function PluginMarketplaceSection({
                     disabled={busy}
                     onClick={() => void install(plugin.id)}
                   >
-                    {gt("Install", { $context: "verb, installs a plugin" })}
+                    {gt({ context: "verb, installs a plugin" })`Install`}
                   </Button>
                 ) : null}
               </span>
@@ -244,26 +240,21 @@ export function PluginPublishButton({
     if (published.mergeRequestOpened) {
       toastManager.add({
         type: "success",
-        title: gt("Opened a merge request for {name} {version}", {
-          name: plugin.id,
-          version: published.version,
-        }),
-        description: gt("Merging it publishes the plugin."),
+        title: gt`Opened a merge request for ${{ name: plugin.id }} ${{ version: published.version }}`,
+        description: gt`Merging it publishes the plugin.`,
       });
       return;
     }
     const link = published.createMergeRequestUrl;
     toastManager.add({
       type: "warning",
-      title: gt("Pushed {branch}, but could not open the merge request", {
-        branch: published.branch,
-      }),
+      title: gt`Pushed ${{ branch: published.branch }}, but could not open the merge request`,
       description: published.mergeRequestError,
       ...(link === undefined
         ? {}
         : {
             actionProps: {
-              children: gt("Open merge request"),
+              children: gt`Open merge request`,
               onClick: () => window.open(link, "_blank", "noopener"),
             },
           }),
@@ -271,7 +262,7 @@ export function PluginPublishButton({
   };
   return (
     <Button size="xs" variant="outline" disabled={busy} onClick={() => void publish()}>
-      {gt("Publish", { $context: "verb, publishes a plugin to the team marketplace" })}
+      {gt({ context: "verb, publishes a plugin to the team marketplace" })`Publish`}
     </Button>
   );
 }

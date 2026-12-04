@@ -19,7 +19,7 @@ export function SidebarPluginStatusItems({
   const items = getPluginViews(catalog.plugins, catalog.projectId, "status-item");
   if (items.length === 0) return null;
   return (
-    <section aria-label={gt("Plugin status items")} className="flex flex-col gap-1 px-2 pt-1">
+    <section aria-label={gt`Plugin status items`} className="flex flex-col gap-1 px-2 pt-1">
       {items.map((item) => (
         <div
           key={`${item.pluginId}/${item.viewId}`}

@@ -11,11 +11,11 @@ import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 export const McpServerScope = Schema.Literals(["user", "project", "local"]);
 export type McpServerScope = typeof McpServerScope.Type;
 
-export const McpServerTransport = Schema.Literals(["stdio", "http", "sse"]);
-export type McpServerTransport = typeof McpServerTransport.Type;
+export const ClaudeMcpServerTransport = Schema.Literals(["stdio", "http", "sse"]);
+export type ClaudeMcpServerTransport = typeof ClaudeMcpServerTransport.Type;
 
 /** Claude Code's own rule for server names. */
-export const McpServerName = TrimmedNonEmptyString.check(
+export const ClaudeMcpServerName = TrimmedNonEmptyString.check(
   Schema.isPattern(/^[A-Za-z0-9_-]+$/, {
     message: "Use only letters, numbers, hyphens and underscores.",
   }),
@@ -86,10 +86,10 @@ export type McpServerListInput = typeof McpServerListInput.Type;
 export const McpServerUpsertInput = Schema.Struct({
   projectId: Schema.optionalKey(ProjectId),
   scope: McpServerScope,
-  name: McpServerName,
+  name: ClaudeMcpServerName,
   /** The entry being edited; a different `name` renames it. */
   previousName: Schema.optionalKey(Schema.String),
-  transport: McpServerTransport,
+  transport: ClaudeMcpServerTransport,
   command: Schema.optionalKey(Schema.String),
   args: Schema.optionalKey(Schema.Array(Schema.String)),
   url: Schema.optionalKey(Schema.String),

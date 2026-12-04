@@ -34,7 +34,7 @@ function PluginViewProblem(props: { error: string; onRetry: () => void }) {
         <PuzzleIcon />
       </EmptyMedia>
       <EmptyHeader>
-        <EmptyTitle>{gt("This plugin view could not load")}</EmptyTitle>
+        <EmptyTitle>{gt`This plugin view could not load`}</EmptyTitle>
         <EmptyDescription>
           <span className="whitespace-pre-wrap break-words">{props.error}</span>
         </EmptyDescription>
@@ -97,7 +97,7 @@ function LoadedPluginView(props: {
       fallback={
         props.fallback ?? (
           <PluginViewProblem
-            error={gt("The view stopped with an error.")}
+            error={gt`The view stopped with an error.`}
             onRetry={props.onRetry}
           />
         )
@@ -173,7 +173,7 @@ export function PluginViewPanel(props: {
       {plugin?.draftThreadId !== undefined && props.fallback === undefined ? (
         <div className="sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b bg-card px-3 py-1 text-muted-foreground text-xs">
           <span className="min-w-0 truncate">
-            {gt("Draft · shows only in this thread", { $context: "draft plugin" })}
+            {gt({ context: "draft plugin" })`Draft · shows only in this thread`}
           </span>
           <span className="ms-auto">
             <DraftPluginActions environmentId={props.environmentId} draft={plugin} />

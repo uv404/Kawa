@@ -49,11 +49,11 @@ export function PluginPinMenu(props: {
 
   const shown = pluginViewPlacements(plugin, view);
   const labels: Record<PluginViewPlacement, string> = {
-    chat: gt("Chat", { $context: "plugin view placement" }),
-    "side-panel": gt("Side panel", { $context: "plugin view placement" }),
-    page: gt("Page", { $context: "plugin view placement" }),
-    "home-widget": gt("Home", { $context: "plugin view placement, the new-thread screen" }),
-    "status-item": gt("Status", { $context: "plugin view placement, above the sidebar footer" }),
+    chat: gt({ context: "plugin view placement" })`Chat`,
+    "side-panel": gt({ context: "plugin view placement" })`Side panel`,
+    page: gt({ context: "plugin view placement" })`Page`,
+    "home-widget": gt({ context: "plugin view placement, the new-thread screen" })`Home`,
+    "status-item": gt({ context: "plugin view placement, above the sidebar footer" })`Status`,
   };
 
   const toggle = async (placement: PluginViewPlacement, pinned: boolean) => {
@@ -63,9 +63,7 @@ export function PluginPinMenu(props: {
     if (draft !== undefined) {
       const kept = plugins.find((entry) => entry.id === draft.pluginId);
       if (kept !== undefined) {
-        const message = gt("Replace the kept {name} with this draft? Its data stays.", {
-          name: kept.manifest?.name ?? kept.id,
-        });
+        const message = gt`Replace the kept ${{ name: kept.manifest?.name ?? kept.id }} with this draft? Its data stays.`;
         const confirmed =
           (await requestConfirmDialog(message, { variant: "destructive" })) ??
           window.confirm(message);
@@ -100,14 +98,14 @@ export function PluginPinMenu(props: {
     <Menu>
       <MenuTrigger
         render={<Button size="xs" variant="ghost" />}
-        aria-label={gt("Pin {name}", { name: view.title })}
+        aria-label={gt`Pin ${{ name: view.title }}`}
       >
         <PinIcon className="size-3.5" aria-hidden />
-        {gt("Pin", { $context: "pin a plugin view to a place in the app" })}
+        {gt({ context: "pin a plugin view to a place in the app" })`Pin`}
       </MenuTrigger>
       <MenuPopup align="end">
         <MenuGroup>
-          <MenuGroupLabel>{gt("Also show this view in")}</MenuGroupLabel>
+          <MenuGroupLabel>{gt`Also show this view in`}</MenuGroupLabel>
           {targets.map((placement) => (
             <MenuCheckboxItem
               key={placement}

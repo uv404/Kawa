@@ -53,7 +53,7 @@ export function ThreadWorkflowRunsPanel(props: {
     if (busyRunId !== null) return;
     setBusyRunId(runId);
     const confirmed = await (requestConfirmDialog(
-      gt("Stop {title}? Its agents stop and the run cannot be resumed.", { title }),
+      gt`Stop ${{ title }}? Its agents stop and the run cannot be resumed.`,
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     const result = confirmed
@@ -64,7 +64,7 @@ export function ThreadWorkflowRunsPanel(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not stop the run"),
+          title: gt`Could not stop the run`,
           description: String(squashAtomCommandFailure(result)),
         }),
       );
@@ -74,7 +74,7 @@ export function ThreadWorkflowRunsPanel(props: {
   return (
     <ThreadDetailsSection
       headingId="thread-details-workflows-heading"
-      title={gt("Workflows")}
+      title={gt`Workflows`}
       data-thread-workflows-panel
     >
       <ul className="m-0 max-h-[13.5rem] list-none overflow-y-auto p-0">
@@ -103,7 +103,7 @@ export function ThreadWorkflowRunsPanel(props: {
                       size="icon-xs"
                       variant="ghost"
                       part="icon"
-                      aria-label={gt("Stop {title}", { title: node.run.title })}
+                      aria-label={gt`Stop ${{ title: node.run.title }}`}
                       disabled={!canCancel || busyRunId !== null}
                       onClick={() => void stop(node.run.runId, node.run.title)}
                     >

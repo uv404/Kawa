@@ -1,6 +1,6 @@
 import type {
   McpServerEntry,
-  McpServerTransport,
+  ClaudeMcpServerTransport,
   McpServerUpsertInput,
   McpServerScope,
   ProjectId,
@@ -16,7 +16,7 @@ export interface McpServerValueDraft {
 export interface McpServerDraft {
   readonly name: string;
   readonly scope: McpServerScope;
-  readonly transport: McpServerTransport;
+  readonly transport: ClaudeMcpServerTransport;
   readonly command: string;
   /** One argument per line, so an argument may hold spaces. */
   readonly args: string;

@@ -11,7 +11,7 @@ import {
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { Link } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
@@ -67,7 +67,7 @@ export function PluginsSettingsPanel() {
     <SettingsPageContainer>
       {environmentId === null ? (
         <SettingsSection {...searchableSetting("plugins")}>
-          <SettingsRow title={gt("Connect an environment to see its plugins.")} />
+          <SettingsRow title={gt`Connect an environment to see its plugins.`} />
         </SettingsSection>
       ) : (
         <>
@@ -106,10 +106,10 @@ function PluginsSection({
       <SettingsSection
         {...searchableSetting("plugins")}
         headerAction={canImport ? <PluginImportButtons environmentId={environmentId} /> : null}
-        description={gt("Saving a plugin's files reloads it here and in open views.")}
+        description={gt`Saving a plugin's files reloads it here and in open views.`}
       >
         {plugins === null && AsyncResult.isFailure(result) ? (
-          <SettingsRow title={gt("Could not load plugins")} />
+          <SettingsRow title={gt`Could not load plugins`} />
         ) : plugins === null ? (
           <div className="grid gap-3 px-4 py-3">
             <Skeleton className="h-4 w-40" />
@@ -117,8 +117,8 @@ function PluginsSection({
           </div>
         ) : plugins.length === 0 ? (
           <SettingsRow
-            title={gt("No plugins yet")}
-            description={gt("Plugins the agent builds and you keep show up here.")}
+            title={gt`No plugins yet`}
+            description={gt`Plugins the agent builds and you keep show up here.`}
           />
         ) : (
           <>
@@ -156,17 +156,14 @@ function PluginsSection({
         ))}
       {drafts.length > 0 ? (
         <SettingsSection
-          title={gt("Drafts")}
+          title={gt`Drafts`}
           headerAction={
             <RemoveOldDraftsButton environmentId={environmentId} onRemoved={diskUse.refresh} />
           }
           description={
             draftBytes === null
-              ? gt("A draft shows only in the thread that made it. Keep it to use it everywhere.")
-              : gt(
-                  "A draft shows only in the thread that made it. Keep it to use it everywhere. Drafts use {size}.",
-                  { size: formatBytes(draftBytes) },
-                )
+              ? gt`A draft shows only in the thread that made it. Keep it to use it everywhere.`
+              : gt`A draft shows only in the thread that made it. Keep it to use it everywhere. Drafts use ${{ size: formatBytes(draftBytes) }}.`
           }
         >
           {drafts.map((draft) => (
@@ -205,13 +202,11 @@ function SafeModeRow({
   };
   return (
     <SettingsRow
-      title={gt("Safe mode")}
+      title={gt`Safe mode`}
       description={
         on
-          ? gt(
-              "Every plugin is off until you turn safe mode off. Fix or turn off the one that broke.",
-            )
-          : gt("Turns every plugin off without changing which ones are on.")
+          ? gt`Every plugin is off until you turn safe mode off. Fix or turn off the one that broke.`
+          : gt`Turns every plugin off without changing which ones are on.`
       }
       control={
         canManage ? (
@@ -219,7 +214,7 @@ function SafeModeRow({
             checked={requested ?? on}
             disabled={requested !== null}
             onCheckedChange={(enabled) => void toggle(enabled)}
-            aria-label={gt("Safe mode")}
+            aria-label={gt`Safe mode`}
           />
         ) : null
       }
@@ -244,7 +239,7 @@ function RemoveOldDraftsButton({
   const [busy, setBusy] = useState(false);
   if (!canManage) return null;
   const remove = async () => {
-    const message = gt("Delete every draft nobody changed in the last week?");
+    const message = gt`Delete every draft nobody changed in the last week?`;
     if (
       !(
         (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message)
@@ -261,15 +256,19 @@ function RemoveOldDraftsButton({
       type: "success",
       title:
         result.value === 0
-          ? gt("No draft is older than a week.")
-          : gt("Removed {count, plural, one {{count} draft} other {{count} drafts}}.", {
-              count: result.value,
-            }),
+          ? gt`No draft is older than a week.`
+          : gt`Removed ${plural(
+              { count: result.value },
+              {
+                one: part`${{ count: result.value }} draft`,
+                other: part`${{ count: result.value }} drafts`,
+              },
+            )}.`,
     });
   };
   return (
     <Button size="xs" variant="ghost" disabled={busy} onClick={() => void remove()}>
-      {gt("Remove old drafts")}
+      {gt`Remove old drafts`}
     </Button>
   );
 }
@@ -302,7 +301,7 @@ function DraftRow({
             params={{ environmentId, threadId }}
             className="underline-offset-2 hover:underline"
           >
-            {thread?.title ?? gt("Open its thread")}
+            {thread?.title ?? gt`Open its thread`}
           </Link>
         )
       }
@@ -324,10 +323,8 @@ function ConnectorsSection({ environmentId }: { readonly environmentId: Environm
   if (connectors === null || connectors.length === 0) return null;
   return (
     <SettingsSection
-      title={gt("Connectors")}
-      description={gt(
-        "APIs plugins read with your credential. Each is set up once for every plugin.",
-      )}
+      title={gt`Connectors`}
+      description={gt`APIs plugins read with your credential. Each is set up once for every plugin.`}
     >
       {connectors.map((connector) => (
         <SettingsRow
@@ -425,9 +422,7 @@ function PluginRow({
     setRequested(null);
   };
   const deletePlugin = async () => {
-    const message = gt("Delete {name}? Its folder and everything in it are removed for good.", {
-      name,
-    });
+    const message = gt`Delete ${{ name }}? Its folder and everything in it are removed for good.`;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (confirmed) await remove({ environmentId, input: { pluginId: plugin.id } });
@@ -457,7 +452,7 @@ function PluginRow({
               {plugin.error}
             </span>
           ) : projectId !== undefined && plugin.disabled ? (
-            gt("Off on this machine")
+            gt`Off on this machine`
           ) : (
             plugin.manifest?.description || plugin.id
           )
@@ -482,7 +477,7 @@ function PluginRow({
                     />
                   ) : (
                     <Badge key={connector.id} size="sm" variant="error">
-                      {gt("Needs {name}", { name: connector.id })}
+                      {gt`Needs ${{ name: connector.id }}`}
                     </Badge>
                   ),
                 )}
@@ -498,11 +493,11 @@ function PluginRow({
                   disabled={installingSkill !== null}
                   onClick={() => void installSkill(skill.name)}
                 >
-                  {gt("Needs {name} · Install it", { name: skill.name })}
+                  {gt`Needs ${{ name: skill.name }} · Install it`}
                 </Button>
               ) : (
                 <Badge key={skill.name} size="sm" variant="error">
-                  {gt("Needs {name}", { name: skill.name })}
+                  {gt`Needs ${{ name: skill.name }}`}
                 </Badge>
               ),
             )}
@@ -513,18 +508,18 @@ function PluginRow({
                     <span className="text-xs tabular-nums text-muted-foreground">{size}</span>
                   }
                 />
-                <TooltipPopup>{gt("Disk use")}</TooltipPopup>
+                <TooltipPopup>{gt`Disk use`}</TooltipPopup>
               </Tooltip>
             )}
             {plugin.disabled || plugin.safeMode ? (
               <Badge size="sm" variant="outline">
-                {gt("Off", { $context: "plugin status" })}
+                {gt({ context: "plugin status" })`Off`}
               </Badge>
             ) : (
               <Badge size="sm" variant={failed ? "error" : "success"}>
                 {failed
-                  ? gt("Failed", { $context: "plugin status" })
-                  : gt("Loaded", { $context: "plugin status" })}
+                  ? gt({ context: "plugin status" })`Failed`
+                  : gt({ context: "plugin status" })`Loaded`}
               </Badge>
             )}
             {failed ? (
@@ -533,7 +528,7 @@ function PluginRow({
                 variant="outline"
                 onClick={() => void fixWithAgent(environmentId, plugin)}
               >
-                {gt("Fix with agent", { $context: "opens a new thread to fix a failed plugin" })}
+                {gt({ context: "opens a new thread to fix a failed plugin" })`Fix with agent`}
               </Button>
             ) : null}
             {projectId === undefined && projects.length > 0 ? (
@@ -542,11 +537,11 @@ function PluginRow({
                   <Button
                     size="xs"
                     variant="outline"
-                    aria-label={gt("Projects for {name}", { name })}
+                    aria-label={gt`Projects for ${{ name }}`}
                   />
                 }
               >
-                {gt("Projects")}
+                {gt`Projects`}
               </CollapsibleTrigger>
             ) : null}
             {canManage ? (
@@ -557,7 +552,7 @@ function PluginRow({
                   size="icon-xs"
                   variant="ghost-destructive"
                   onClick={() => void deletePlugin()}
-                  aria-label={gt("Delete {name}", { name })}
+                  aria-label={gt`Delete ${{ name }}`}
                 >
                   <Trash2Icon className="size-3.5" />
                 </Button>
@@ -566,7 +561,7 @@ function PluginRow({
                     checked={requested ?? !plugin.disabled}
                     disabled={requested !== null}
                     onCheckedChange={(enabled) => void toggle(enabled)}
-                    aria-label={gt("Turn {name} on", { name })}
+                    aria-label={gt`Turn ${{ name }} on`}
                   />
                 ) : null}
               </>
@@ -576,7 +571,7 @@ function PluginRow({
                 checked={isPluginEnabledForProject(plugin, projectId)}
                 disabled={plugin.disabled || updatingProject}
                 onCheckedChange={(enabled) => void toggleForProject(projectId, enabled)}
-                aria-label={gt("Turn {name} on for this project", { name })}
+                aria-label={gt`Turn ${{ name }} on for this project`}
               />
             ) : null}
           </span>
@@ -596,7 +591,7 @@ function PluginRow({
                     !canManageProjects || plugin.disabled || requested !== null || updatingProject
                   }
                   onCheckedChange={(enabled) => void toggleForProject(project.id, enabled)}
-                  aria-label={gt("Turn {name} on for {project}", { name, project: project.title })}
+                  aria-label={gt`Turn ${{ name }} on for ${{ project: project.title }}`}
                 />
               }
             />
@@ -626,11 +621,11 @@ function PluginViewPlacementRows({
   const views = (plugin.manifest?.views ?? []).filter((view) => view.placements.length > 1);
   if (!canMove || views.length === 0) return null;
   const labels: Record<PluginViewPlacement, string> = {
-    chat: gt("Chat", { $context: "plugin view placement" }),
-    "side-panel": gt("Side panel", { $context: "plugin view placement" }),
-    page: gt("Page", { $context: "plugin view placement" }),
-    "home-widget": gt("Home", { $context: "plugin view placement, the new-thread screen" }),
-    "status-item": gt("Status", { $context: "plugin view placement, above the sidebar footer" }),
+    chat: gt({ context: "plugin view placement" })`Chat`,
+    "side-panel": gt({ context: "plugin view placement" })`Side panel`,
+    page: gt({ context: "plugin view placement" })`Page`,
+    "home-widget": gt({ context: "plugin view placement, the new-thread screen" })`Home`,
+    "status-item": gt({ context: "plugin view placement, above the sidebar footer" })`Status`,
   };
   return (
     <div className="ms-4">
@@ -638,7 +633,7 @@ function PluginViewPlacementRows({
         <SettingsRow
           key={view.id}
           title={view.title}
-          description={gt("Where this view shows")}
+          description={gt`Where this view shows`}
           control={
             <ToggleGroup
               multiple
@@ -653,7 +648,7 @@ function PluginViewPlacementRows({
                   input: { pluginId: plugin.id, viewId: view.id, placements: [first, ...rest] },
                 });
               }}
-              aria-label={gt("Where {view} shows", { view: view.title })}
+              aria-label={gt`Where ${{ view: view.title }} shows`}
             >
               {view.placements.map((placement) => (
                 <ToggleGroupItem key={placement} value={placement}>

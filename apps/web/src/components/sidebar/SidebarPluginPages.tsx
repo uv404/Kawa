@@ -31,7 +31,7 @@ export function SidebarPluginPages({
 
   return (
     <SidebarGroup>
-      <SidebarMenu aria-label={gt("Plugin pages")}>
+      <SidebarMenu aria-label={gt`Plugin pages`}>
         {pages.map((page) => (
           <SidebarMenuItem key={`${page.pluginId}/${page.viewId}`}>
             <SidebarMenuButton

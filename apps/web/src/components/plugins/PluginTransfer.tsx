@@ -55,7 +55,7 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
 
   const upload = async (bytes: Uint8Array) => {
     if (bytes.byteLength > PLUGIN_ZIP_MAX_BYTES) {
-      toastManager.add({ type: "error", title: gt("This plugin is too large to import.") });
+      toastManager.add({ type: "error", title: gt`This plugin is too large to import.` });
       return;
     }
     const zipBase64 = Base64.encode(bytes);
@@ -63,9 +63,7 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
     let error = result._tag === "Failure" ? squashAtomCommandFailure(result) : undefined;
     if (isDistributionError(error) && error.reason === "already-exists") {
       const { pluginId } = error;
-      const message = gt("Replace {name}? Its data stays.", {
-        name: installed?.find(({ id }) => id === pluginId)?.manifest?.name ?? pluginId,
-      });
+      const message = gt`Replace ${{ name: installed?.find(({ id }) => id === pluginId)?.manifest?.name ?? pluginId }}? Its data stays.`;
       const confirmed =
         (await requestConfirmDialog(message, { variant: "destructive" })) ??
         window.confirm(message);
@@ -76,7 +74,7 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
     if (error !== undefined) {
       toastManager.add({
         type: "error",
-        title: gt("Could not import the plugin"),
+        title: gt`Could not import the plugin`,
         description: error instanceof Error ? error.message : String(error),
       });
     } else if (result._tag === "Success") {
@@ -84,10 +82,8 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
         type: result.value.npmError === undefined ? "success" : "warning",
         title:
           result.value.npmError === undefined
-            ? gt("Imported {name}", { name: result.value.pluginId })
-            : gt("Imported {name}, but installing its dependencies failed", {
-                name: result.value.pluginId,
-              }),
+            ? gt`Imported ${{ name: result.value.pluginId }}`
+            : gt`Imported ${{ name: result.value.pluginId }}, but installing its dependencies failed`,
       });
     }
   };
@@ -125,7 +121,7 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
         }}
       />
       <Button size="xs" variant="outline" disabled={busy} onClick={() => zipInput.current?.click()}>
-        {gt("Import zip")}
+        {gt`Import zip`}
       </Button>
       <Button
         size="xs"
@@ -133,7 +129,7 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
         disabled={busy}
         onClick={() => folderInput.current?.click()}
       >
-        {gt("Import folder")}
+        {gt`Import folder`}
       </Button>
     </span>
   );
@@ -169,7 +165,7 @@ export function PluginExportButton({
       size="icon-xs"
       variant="ghost"
       onClick={() => void download()}
-      aria-label={gt("Export {name} as a zip", { name })}
+      aria-label={gt`Export ${{ name }} as a zip`}
     >
       <DownloadIcon className="size-3.5" />
     </Button>
@@ -194,7 +190,7 @@ export function PluginAddConnectorButton({
       variant="outline"
       onClick={() => void addConnector({ environmentId, input: { pluginId, connectorId } })}
     >
-      {gt("Needs {name} · Add it", { name: connectorId })}
+      {gt`Needs ${{ name: connectorId }} · Add it`}
     </Button>
   );
 }
