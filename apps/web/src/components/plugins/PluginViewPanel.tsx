@@ -96,10 +96,7 @@ function LoadedPluginView(props: {
       resetKeys={[props.version]}
       fallback={
         props.fallback ?? (
-          <PluginViewProblem
-            error={gt`The view stopped with an error.`}
-            onRetry={props.onRetry}
-          />
+          <PluginViewProblem error={gt`The view stopped with an error.`} onRetry={props.onRetry} />
         )
       }
     >

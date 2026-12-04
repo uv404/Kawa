@@ -263,9 +263,7 @@ function SkillEditor({
     setSaving(true);
     setFailure(null);
     if (
-      await confirmSkillChange(
-        gt`Save changes to ${{ name: skill.name }} on this environment?`,
-      )
+      await confirmSkillChange(gt`Save changes to ${{ name: skill.name }} on this environment?`)
     ) {
       const result = await save({
         environmentId,

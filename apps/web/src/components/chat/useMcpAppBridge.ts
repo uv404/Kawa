@@ -74,9 +74,7 @@ export function useMcpAppBridge(props: {
     if (send === undefined) {
       throw new McpAppHostRefusal({ message: "Messages are not available here." });
     }
-    await approve(
-      `${m(msg`Send this message from ${{ server: props.server }}?`)}\n${text}`,
-    );
+    await approve(`${m(msg`Send this message from ${{ server: props.server }}?`)}\n${text}`);
     await send(text);
   });
 

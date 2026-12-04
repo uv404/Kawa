@@ -534,11 +534,7 @@ function PluginRow({
             {projectId === undefined && projects.length > 0 ? (
               <CollapsibleTrigger
                 render={
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    aria-label={gt`Projects for ${{ name }}`}
-                  />
+                  <Button size="xs" variant="outline" aria-label={gt`Projects for ${{ name }}`} />
                 }
               >
                 {gt`Projects`}
