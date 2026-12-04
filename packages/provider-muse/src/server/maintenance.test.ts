@@ -1,14 +1,17 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import {
   compareMuseVersions,
   enrichMuseSnapshot,
+  latestMuseVersion,
   museMaintenance,
   parseMuseVersion,
 } from "./maintenance.ts";
@@ -74,6 +77,31 @@ it.layer(NodeServices.layer)("Muse maintenance", (it) => {
         expect(result.status).toBe("ready");
         expect(result.versionAdvisory?.status).toBe("unknown");
       }
+    }),
+  );
+
+  it.effect("never asks the release channel in airgap mode", () =>
+    Effect.gen(function* () {
+      let requests = 0;
+      const latest = yield* latestMuseVersion({}, { fresh: true }).pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make((request) => {
+            requests++;
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(request, Response.json({ version: "9.9.9-R1.1" })),
+            );
+          }),
+        ),
+        Effect.provide(
+          Layer.merge(
+            ProviderLatestVersions.layer,
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_AIRGAP: "1" } })),
+          ),
+        ),
+      );
+      expect(latest).toBeNull();
+      expect(requests).toBe(0);
     }),
   );
 

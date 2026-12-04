@@ -13,7 +13,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Link } from "@tanstack/react-router";
 import { part, plural, useGT } from "gt-react";
 import { Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { DraftPluginActions } from "../plugins/DraftPluginActions";
@@ -51,30 +51,52 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
+import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 
 export function PluginsSettingsPanel() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
-  const { environment, scope } = useSettingsScope();
-  const environmentId =
-    environment?.connection.phase === "connected" ? environment.environmentId : null;
-  // A project picked in the settings scope bar turns plugins on or off for that project only.
-  const projectId =
-    scope.kind === "project" || scope.kind === "checkout"
-      ? scope.members.find((member) => member.environmentId === environmentId)?.id
-      : undefined;
+  const { connectedEnvironments, environments, scope } = useSettingsScope();
+  const environmentIds = connectedEnvironments.map((entry) => entry.environmentId);
   return (
     <SettingsPageContainer>
-      {environmentId === null ? (
-        <SettingsSection {...searchableSetting("plugins")}>
+      <SettingsSection
+        {...searchableSetting("plugins")}
+        variant="plain"
+        headerAction={
+          environmentIds.length > 0 ? <PluginImportButtons environmentIds={environmentIds} /> : null
+        }
+      >
+        {connectedEnvironments.length === 0 ? (
           <SettingsRow title={gt`Connect an environment to see its plugins.`} />
-        </SettingsSection>
-      ) : (
-        <>
-          <PluginsSection key={environmentId} environmentId={environmentId} projectId={projectId} />
-          <ConnectorsSection key={`${environmentId}-connectors`} environmentId={environmentId} />
-        </>
-      )}
+        ) : null}
+        {environments
+          .filter((entry) => entry.connection.phase !== "connected")
+          .map((entry) => (
+            <SettingsRow
+              key={entry.environmentId}
+              title={entry.label}
+              description={gt`Not connected`}
+            />
+          ))}
+      </SettingsSection>
+      {connectedEnvironments.map((environment) => {
+        const environmentId = environment.environmentId;
+        const projectId =
+          scope.kind === "project" || scope.kind === "checkout"
+            ? scope.members.find((member) => member.environmentId === environmentId)?.id
+            : undefined;
+        return (
+          <Fragment key={environmentId}>
+            <PluginsSection
+              environmentId={environmentId}
+              projectId={projectId}
+              label={settingsScopeEnvironmentLabel(environment, environments)}
+            />
+            <ConnectorsSection environmentId={environmentId} />
+          </Fragment>
+        );
+      })}
     </SettingsPageContainer>
   );
 }
@@ -82,12 +104,13 @@ export function PluginsSettingsPanel() {
 function PluginsSection({
   environmentId,
   projectId,
+  label,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId | undefined;
+  readonly label: string;
 }) {
   const gt = useGT();
-  const searchableSetting = useSearchableSetting();
   const result = useAtomValue(pluginEnvironment.list({ environmentId, input: {} }));
   const all = AsyncResult.getOrElse(result, () => null);
   const plugins = all?.filter((plugin) => plugin.draftThreadId === undefined) ?? null;
@@ -95,17 +118,14 @@ function PluginsSection({
   const projects = useProjects().filter((project) => project.environmentId === environmentId);
   // Walks every plugin folder, so it runs when this page opens rather than on each reload.
   const diskUse = useEnvironmentQuery(pluginEnvironment.diskUse({ environmentId, input: {} }));
-  const canImport = useAtomValue(pluginEnvironment.importZip.permissionAtom(environmentId));
   const draftBytes =
     diskUse.data === null
       ? null
       : drafts.reduce((total, draft) => total + (diskUse.data?.[draft.id] ?? 0), 0);
   return (
     <>
-      <PluginMarketplaceSection environmentId={environmentId} plugins={plugins ?? []} />
       <SettingsSection
-        {...searchableSetting("plugins")}
-        headerAction={canImport ? <PluginImportButtons environmentId={environmentId} /> : null}
+        title={label}
         description={gt`Saving a plugin's files reloads it here and in open views.`}
       >
         {plugins === null && AsyncResult.isFailure(result) ? (
@@ -145,6 +165,7 @@ function PluginsSection({
           </>
         )}
       </SettingsSection>
+      <PluginMarketplaceSection environmentId={environmentId} plugins={plugins ?? []} />
       {plugins
         ?.filter((plugin) => plugin.manifest?.settings?.length || plugin.manifest?.settingsView)
         .map((plugin) => (

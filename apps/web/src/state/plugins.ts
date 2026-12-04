@@ -6,9 +6,11 @@ import {
   parseDraftPluginKey,
   type PluginInfo,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 
 export const pluginEnvironment = createPluginEnvironmentAtoms(connectionAtomRuntime);
@@ -87,3 +89,20 @@ export const primaryPluginPaletteActionsAtom = Atom.make((get) => {
     ? pluginPaletteActions(environmentId, plugins.value)
     : NO_PLUGIN_PALETTE_ACTIONS;
 });
+
+export async function fetchPluginResource(
+  environmentId: EnvironmentId,
+  path: string,
+  searchParams?: Record<string, string>,
+) {
+  const result = await Effect.runPromise(
+    pluginEnvironment.readResource.run(appAtomRegistry, {
+      environmentId,
+      input: { path, ...(searchParams === undefined ? {} : { searchParams }) },
+    }),
+  );
+  return new Response(result.body, {
+    status: result.status,
+    headers: { "content-type": result.contentType },
+  });
+}

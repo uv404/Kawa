@@ -4,6 +4,7 @@ import {
   agentToolFindings,
   folderFindings,
   formatFindings,
+  codeFenceRendererFindings,
   pendingInteractionFindings,
   settingsFindings,
   toolCallDisplayFindings,
@@ -139,6 +140,20 @@ describe("pendingInteractionFindings", () => {
         ],
       }).map((finding) => finding.where),
     ).toEqual(["pendingInteractions[1].view", "pendingInteractions[1].renderer"]);
+  });
+});
+
+describe("codeFenceRendererFindings", () => {
+  it("reports a missing view and a language claimed twice, ignoring case", () => {
+    expect(
+      codeFenceRendererFindings({
+        views: [{ id: "diagram" }],
+        codeFenceRenderers: [
+          { languages: ["mermaid", "dot"], view: "diagram" },
+          { languages: ["Mermaid"], view: "missing" },
+        ],
+      }).map((finding) => finding.where),
+    ).toEqual(["codeFenceRenderers[1].view", "codeFenceRenderers[1].languages[0]"]);
   });
 });
 

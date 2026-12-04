@@ -112,7 +112,7 @@ export type RightPanelSurface =
   | ThreadSurface
   /** A linked environment's thread, read through `viaEnvironmentId`; it has no thread here. */
   | LinkedThreadSurface
-  /** A plugin's view, from the primary environment. */
+  /** A plugin's view, from the panel's environment. */
   | PluginViewSurface
   /** A run opened on the Workflows page, titled as the run is for its tab. */
   | {

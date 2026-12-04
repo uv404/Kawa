@@ -437,10 +437,10 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "environment-identification",
-    title: msg("Environment identification"),
+    title: msg("Sidebar banner"),
     to: "/settings/appearance",
     searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
-    targetId: "appearance-interface",
+    targetId: "sidebar-banner",
   },
   {
     id: "interface-font",

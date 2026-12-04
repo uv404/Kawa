@@ -3,6 +3,8 @@ import { useState } from "react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import {
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
+  DEFAULT_SIDEBAR_BANNER_THEME,
+  type SidebarBannerTheme,
   DEFAULT_UNIFIED_SETTINGS,
   type ChatWidth,
   type HtmlPreviewWidth,
@@ -16,10 +18,19 @@ import {
   MIN_PANEL_ANIMATION_DURATION_MS,
 } from "@t3tools/contracts/settings";
 import {
+  StageBackdropButtonArt,
   resolveSidebarStageBackdropVariant,
   type SidebarStageBackdropVariant,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
+import {
+  EMBER_THEME,
+  GROVE_THEME,
+  IRIS_THEME,
+  OCEAN_THEME,
+  T3_CHAT_THEME,
+} from "../../themePalette";
+import { cn } from "../../lib/utils";
 import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
@@ -172,6 +183,115 @@ export function AppearanceSettingsPanel() {
             themeHalves={themeHalves}
             onImportOpenChange={setIsImportThemeOpen}
           />
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        id="sidebar-banner"
+        title={gt`Sidebar banner`}
+        description={gt`Choose the artwork and colors for your sidebar banner.`}
+      >
+        <SettingsRow
+          {...searchableSetting("environment-identification")}
+          title={gt`Artwork`}
+          description={environmentIdentificationDescription}
+          resetAction={
+            settings.environmentIdentificationMode !== DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE ||
+            settings.sidebarBannerTheme !== DEFAULT_SIDEBAR_BANNER_THEME ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset environment identification to default`}
+                onClick={() =>
+                  updateSettings({
+                    environmentIdentificationMode: DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
+                    sidebarBannerTheme: DEFAULT_SIDEBAR_BANNER_THEME,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.environmentIdentificationMode}
+              onValueChange={(value) => {
+                const option = environmentIdentificationOptionList.find(
+                  ([optionValue]) => optionValue === value,
+                );
+                if (option) updateSettings({ environmentIdentificationMode: option[0] });
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-full sm:w-40"
+                aria-label={gt`Environment identification`}
+              >
+                <SelectValue>{environmentIdentificationLabel}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {environmentIdentificationOptionList.map(([value, label]) => (
+                  <SelectItem hideIndicator key={value} value={value}>
+                    {m(label)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+        <div
+          aria-label={gt`Sidebar banner`}
+          className="grid grid-cols-2 gap-3 px-3 py-3 sm:grid-cols-3 sm:px-4"
+          role="group"
+        >
+          {(
+            [
+              { id: "theme", label: gt`Follow app theme` },
+              { id: "default", label: "T3 Code" },
+              { id: "t3-chat", label: T3_CHAT_THEME.label },
+              { id: "grove", label: GROVE_THEME.label },
+              { id: "ocean", label: OCEAN_THEME.label },
+              { id: "ember", label: EMBER_THEME.label },
+              { id: "iris", label: IRIS_THEME.label },
+            ] satisfies ReadonlyArray<{ id: SidebarBannerTheme; label: string }>
+          ).map((palette) => (
+            <button
+              aria-pressed={settings.sidebarBannerTheme === palette.id}
+              className={cn(
+                "flex cursor-pointer flex-col gap-2 rounded-xl border p-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring",
+                settings.sidebarBannerTheme === palette.id
+                  ? "border-transparent bg-accent/30 ring-2 ring-inset ring-ring"
+                  : "border-border/70 bg-card/60 hover:bg-accent/10",
+              )}
+              key={palette.id}
+              onClick={() =>
+                updateSettings({
+                  sidebarBannerTheme: palette.id,
+                  environmentIdentificationMode:
+                    resolveSidebarStageBackdropVariant(
+                      environmentStageLabel,
+                      settings.environmentIdentificationMode,
+                    ) !== null
+                      ? settings.environmentIdentificationMode
+                      : "nightly-artwork",
+                })
+              }
+              type="button"
+            >
+              <span
+                aria-hidden
+                className="block h-16 w-full overflow-hidden rounded-md"
+                data-sidebar-banner-theme={palette.id === "theme" ? undefined : palette.id}
+              >
+                <StageBackdropButtonArt
+                  variant={
+                    resolveSidebarStageBackdropVariant(
+                      environmentStageLabel,
+                      settings.environmentIdentificationMode,
+                    ) ?? "nightly"
+                  }
+                />
+              </span>
+              <span className="px-1 text-xs font-medium">{palette.label}</span>
+            </button>
+          ))}
         </div>
       </SettingsSection>
 
@@ -460,48 +580,6 @@ export function AppearanceSettingsPanel() {
                   }
                 />
               ) : null
-            }
-          />
-          <SettingsRow
-            {...searchableSetting("environment-identification")}
-            description={environmentIdentificationDescription}
-            resetAction={
-              settings.environmentIdentificationMode !== DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset environment identification to default`}
-                  onClick={() =>
-                    updateSettings({
-                      environmentIdentificationMode: DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Select
-                value={settings.environmentIdentificationMode}
-                onValueChange={(value) => {
-                  const option = environmentIdentificationOptionList.find(
-                    ([optionValue]) => optionValue === value,
-                  );
-                  if (option) updateSettings({ environmentIdentificationMode: option[0] });
-                }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-full sm:w-40"
-                  aria-label={gt`Environment identification`}
-                >
-                  <SelectValue>{environmentIdentificationLabel}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  {environmentIdentificationOptionList.map(([value, label]) => (
-                    <SelectItem hideIndicator key={value} value={value}>
-                      {m(label)}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
             }
           />
           <SettingsRow

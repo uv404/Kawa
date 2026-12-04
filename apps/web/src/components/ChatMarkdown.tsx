@@ -243,6 +243,7 @@ import {
   nodeToPlainText,
 } from "./chat/MarkdownCodeBlock.logic";
 import { reportMarkdownActionFailure } from "./chat/markdownActionFailure";
+import { PluginCodeFence } from "./plugins/PluginCodeFence";
 
 const isAssetNotFoundError = Schema.is(AssetWorkspaceAssetNotFoundError);
 
@@ -262,6 +263,8 @@ interface ChatMarkdownProps {
   isStreaming?: boolean;
   /** Identifies a streaming reply across remounts, so text already shown does not fade in again. */
   streamingId?: string | undefined;
+  /** Renders fenced code blocks with a plugin's view when one claims the language (assistant text). */
+  pluginCodeFences?: boolean | undefined;
   skills?: ReadonlyArray<ServerProviderSkill>;
   className?: string;
   lineBreaks?: boolean;
@@ -597,6 +600,7 @@ function useChatMarkdownState(
     onTaskListChange,
     isStreaming = false,
     previewMarkdownFences = false,
+    pluginCodeFences = false,
     skills = EMPTY_MARKDOWN_SKILLS,
     onUseArtifactTemplate,
     onRunShellCommand,
@@ -1137,6 +1141,7 @@ function useChatMarkdownState(
     mathEnabled,
     isStreaming,
     previewMarkdownFences,
+    pluginCodeFences,
     linkTargetPreference,
     markdownFileLinkMetaByHref,
     onTaskListChange,
@@ -1886,15 +1891,17 @@ const CHAT_MARKDOWN_COMPONENTS = {
       isStreaming,
       onRunShellCommand,
       previewMarkdownFences,
+      pluginCodeFences,
+      threadRef,
     } = use(ChatMarkdownRendererContext);
     const text = use(ChatMarkdownTextContext);
     const codeBlock = extractCodeBlock(children);
     if (!codeBlock) {
       return <pre {...props}>{children}</pre>;
     }
-
     const language = extractFenceLanguage(codeBlock.className);
     const fenceTitle = extractFenceTitle(extractPreCodeMeta(node));
+    const closed = isClosedCodeFence(node, text, codeBlock.code);
     const highlightedCode = (
       <RenderErrorBoundary
         resetKeys={[codeBlock.code, language, diffThemeName, isStreaming]}
@@ -1916,13 +1923,13 @@ const CHAT_MARKDOWN_COMPONENTS = {
         </Suspense>
       </RenderErrorBoundary>
     );
-    if (language === "mermaid") {
-      return (
+    const block =
+      language === "mermaid" ? (
         <MarkdownMermaidCodeBlock
           code={codeBlock.code}
           fenceTitle={fenceTitle}
           theme={resolvedTheme}
-          isStreaming={isStreaming && !isClosedCodeFence(node, text, codeBlock.code)}
+          isStreaming={isStreaming && !closed}
           onExpand={(src) =>
             expandMedia({
               images: [{ src, name: gt`Mermaid diagram`, mimeType: "image/svg+xml" }],
@@ -1932,10 +1939,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         >
           {highlightedCode}
         </MarkdownMermaidCodeBlock>
-      );
-    }
-    if (previewMarkdownFences && /^(?:markdown|md)$/i.test(language)) {
-      return (
+      ) : previewMarkdownFences && /^(?:markdown|md)$/i.test(language) ? (
         <PreviewableMarkdownFence
           code={codeBlock.code}
           language={language}
@@ -1944,23 +1948,29 @@ const CHAT_MARKDOWN_COMPONENTS = {
         >
           {highlightedCode}
         </PreviewableMarkdownFence>
+      ) : (
+        <MarkdownCodeBlock
+          code={codeBlock.code}
+          language={language}
+          fenceTitle={fenceTitle}
+          theme={resolvedTheme}
+          onRunShellCommand={
+            onRunShellCommand && !isStreaming && closed ? onRunShellCommand : undefined
+          }
+          isStreaming={isStreaming}
+        >
+          {highlightedCode}
+        </MarkdownCodeBlock>
       );
-    }
+    if (!pluginCodeFences || !threadRef) return block;
     return (
-      <MarkdownCodeBlock
+      <PluginCodeFence
+        threadRef={threadRef}
         code={codeBlock.code}
         language={language}
-        fenceTitle={fenceTitle}
-        theme={resolvedTheme}
-        onRunShellCommand={
-          onRunShellCommand && !isStreaming && isClosedCodeFence(node, text, codeBlock.code)
-            ? onRunShellCommand
-            : undefined
-        }
-        isStreaming={isStreaming}
-      >
-        {highlightedCode}
-      </MarkdownCodeBlock>
+        status={closed ? "closed" : isStreaming ? "streaming" : "unclosed"}
+        fallback={block}
+      />
     );
   },
 } satisfies MarkdownComponents;

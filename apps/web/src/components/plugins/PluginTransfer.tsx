@@ -10,13 +10,15 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import JSZip from "jszip";
 import { DownloadIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { pluginEnvironment } from "../../state/plugins";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { readEnvironment } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
@@ -39,7 +41,11 @@ async function zipFolder(files: ReadonlyArray<File>) {
 }
 
 /** Import a plugin from a zip or a folder; asks before replacing a plugin with the same id. */
-export function PluginImportButtons({ environmentId }: { readonly environmentId: EnvironmentId }) {
+export function PluginImportButtons({
+  environmentIds,
+}: {
+  readonly environmentIds: ReadonlyArray<EnvironmentId>;
+}) {
   const gt = useGT();
   const zipInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -48,9 +54,12 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
     reportFailure: false,
   });
   const [busy, setBusy] = useState(false);
-  const installed = AsyncResult.getOrElse(
-    useAtomValue(pluginEnvironment.list({ environmentId, input: {} })),
-    () => null,
+  const canImport = useAtomValue(
+    Atom.make(
+      (get) =>
+        environmentIds.length > 0 &&
+        environmentIds.every((id) => get(pluginEnvironment.importZip.permissionAtom(id))),
+    ),
   );
 
   const upload = async (bytes: Uint8Array) => {
@@ -59,32 +68,40 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
       return;
     }
     const zipBase64 = Base64.encode(bytes);
-    let result = await importZip({ environmentId, input: { zipBase64 } });
-    let error = result._tag === "Failure" ? squashAtomCommandFailure(result) : undefined;
-    if (isDistributionError(error) && error.reason === "already-exists") {
-      const { pluginId } = error;
-      const message = gt`Replace ${{ name: installed?.find(({ id }) => id === pluginId)?.manifest?.name ?? pluginId }}? Its data stays.`;
-      const confirmed =
-        (await requestConfirmDialog(message, { variant: "destructive" })) ??
-        window.confirm(message);
-      if (!confirmed) return;
-      result = await importZip({ environmentId, input: { zipBase64, overwrite: true } });
-      error = result._tag === "Failure" ? squashAtomCommandFailure(result) : undefined;
-    }
-    if (error !== undefined) {
-      toastManager.add({
-        type: "error",
-        title: gt`Could not import the plugin`,
-        description: error instanceof Error ? error.message : String(error),
-      });
-    } else if (result._tag === "Success") {
-      toastManager.add({
-        type: result.value.npmError === undefined ? "success" : "warning",
-        title:
-          result.value.npmError === undefined
-            ? gt`Imported ${{ name: result.value.pluginId }}`
-            : gt`Imported ${{ name: result.value.pluginId }}, but installing its dependencies failed`,
-      });
+    for (const environmentId of environmentIds) {
+      const installed = AsyncResult.getOrElse(
+        appAtomRegistry.get(pluginEnvironment.list({ environmentId, input: {} })),
+        () => null,
+      );
+      const label = readEnvironment(environmentId)?.label ?? environmentId;
+      let result = await importZip({ environmentId, input: { zipBase64 } });
+      let error = result._tag === "Failure" ? squashAtomCommandFailure(result) : undefined;
+      if (isDistributionError(error) && error.reason === "already-exists") {
+        const { pluginId } = error;
+        const message = `${label}: ${gt`Replace ${{ name: installed?.find(({ id }) => id === pluginId)?.manifest?.name ?? pluginId }}? Its data stays.`}`;
+        const confirmed =
+          (await requestConfirmDialog(message, { variant: "destructive" })) ??
+          window.confirm(message);
+        if (!confirmed) continue;
+        result = await importZip({ environmentId, input: { zipBase64, overwrite: true } });
+        error = result._tag === "Failure" ? squashAtomCommandFailure(result) : undefined;
+      }
+      if (error !== undefined) {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not import the plugin`,
+          description: `${label}: ${error instanceof Error ? error.message : String(error)}`,
+        });
+      } else if (result._tag === "Success") {
+        toastManager.add({
+          type: result.value.npmError === undefined ? "success" : "warning",
+          description: label,
+          title:
+            result.value.npmError === undefined
+              ? gt`Imported ${{ name: result.value.pluginId }}`
+              : gt`Imported ${{ name: result.value.pluginId }}, but installing its dependencies failed`,
+        });
+      }
     }
   };
 
@@ -120,13 +137,18 @@ export function PluginImportButtons({ environmentId }: { readonly environmentId:
           if (files.length > 0) void run(() => zipFolder(files));
         }}
       />
-      <Button size="xs" variant="outline" disabled={busy} onClick={() => zipInput.current?.click()}>
+      <Button
+        size="xs"
+        variant="outline"
+        disabled={busy || !canImport}
+        onClick={() => zipInput.current?.click()}
+      >
         {gt`Import zip`}
       </Button>
       <Button
         size="xs"
         variant="outline"
-        disabled={busy}
+        disabled={busy || !canImport}
         onClick={() => folderInput.current?.click()}
       >
         {gt`Import folder`}

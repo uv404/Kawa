@@ -38,6 +38,8 @@ The agent places a view in its thread with `plugin_show`, whose small result (pl
 
 A plugin can also show calls of its own agent tools with one of its views (`toolCallDisplays`). Only its own: restyling MCP or built-in tools by name would need conflict rules between plugins. The default row is the fallback whenever the view is off, loading, missing or throws, so a broken display never hides what the agent did.
 
+A plugin can render fenced code blocks of the languages it claims in assistant messages (`codeFenceRenderers`), with the plain code block as the same fallback. While a reply streams, only its last markdown block re-renders, so only the open fence's view gets new `code`; the view stays mounted as the fence grows and closes, and gets `status` `streaming`, `closed`, or `unclosed` when the reply ended first. When two plugins claim a language, the thread's draft wins, then the first plugin that is on.
+
 ## Plugin server code runs in a worker thread
 
 Each plugin's server code runs in its own worker thread, not in the server's event loop. In the server, a loop in plugin code would freeze every thread and agent, cancel and time limits could not stop it, and reloading would leak modules. A child process per plugin was rejected because every plugin would start its own `node.exe`, which antivirus software on locked-down Windows machines handles badly. Ending a worker does not end processes the plugin started itself, so the plugin API offers a tracked `spawn`. Credentials and storage stay on the main side.

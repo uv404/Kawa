@@ -26,7 +26,8 @@ const loads: Record<string, Promise<PluginViewLoad>> = {
 };
 vi.mock(import("./pluginViews"), async (original) => ({
   ...(await original()),
-  pluginViewLoad: (_pluginId: string, viewId: string) => loads[viewId]!,
+  pluginViewLoad: (_environmentId: EnvironmentId | null, _pluginId: string, viewId: string) =>
+    loads[viewId]!,
 }));
 
 const panel = (viewId: string) => (

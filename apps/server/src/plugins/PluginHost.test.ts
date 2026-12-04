@@ -797,6 +797,22 @@ describe("PluginHost", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live("the code fence fixture checks clean and builds its renderer view", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { pluginsDir } = yield* ServerConfig.ServerConfig;
+      const host = yield* PluginHost.PluginHost;
+      yield* fs.makeDirectory(pluginsDir, { recursive: true });
+      yield* fs.copy(
+        path.join(import.meta.dirname, "../../test/fixtures/plugins/code-fence"),
+        path.join(pluginsDir, "code-fence"),
+      );
+      expect((yield* host.check("code-fence")).findings).toEqual([]);
+      expect(yield* host.buildView("code-fence", "fence-card")).toContain("Fence card");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("a plugin turned off in saved settings starts off", () =>
     Effect.gen(function* () {
       yield* installFixture();

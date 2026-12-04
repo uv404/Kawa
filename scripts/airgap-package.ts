@@ -26,8 +26,10 @@ const { values } = NodeUtil.parseArgs({
 });
 const out = NodePath.resolve(repoRoot, values.out);
 const version = desktopPackageJson.version;
-const isWin = process.platform === "win32";
-if (!isWin && process.platform !== "linux") fail("Run this on Windows or Linux (WSL).");
+// oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone Node build runner with no Effect runtime.
+const hostPlatform = process.platform;
+const isWin = hostPlatform === "win32";
+if (!isWin && hostPlatform !== "linux") fail("Run this on Windows or Linux (WSL).");
 // shortcut: x64 only, matching the fleet; add --arch when arm64 machines appear.
 const arch = "x64";
 const platform = isWin ? "win" : "linux";

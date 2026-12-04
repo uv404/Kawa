@@ -1799,6 +1799,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
       findings.push(...PluginCheck.agentToolFindings(pluginId, manifest.success.agentTools ?? []));
       findings.push(...PluginCheck.toolCallDisplayFindings(manifest.success));
       findings.push(...PluginCheck.pendingInteractionFindings(manifest.success));
+      findings.push(...PluginCheck.codeFenceRendererFindings(manifest.success));
       findings.push(...PluginCheck.settingsFindings(manifest.success));
       const methods = requiredMethods(manifest.success);
       if (methods.length > 0 && server === undefined) {

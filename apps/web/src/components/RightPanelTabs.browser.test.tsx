@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, type PluginInfo } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
@@ -15,6 +15,34 @@ import { subscribePreviewAction } from "./preview/previewActionBus";
 
 const navigateHistory = vi.hoisted(() => vi.fn());
 vi.mock("../navigationHistory", () => ({ canNavigateHistory: () => true, navigateHistory }));
+
+const remoteEnvironmentId = EnvironmentId.make("plugin-remote");
+const remotePlugins: ReadonlyArray<PluginInfo> = [
+  {
+    id: "hello",
+    revision: "1",
+    manifest: {
+      id: "hello",
+      name: "Hello",
+      description: "A greeting from the remote environment.",
+      version: "1.0.0",
+      views: [
+        {
+          id: "greeting",
+          title: "Hello",
+          icon: "hand",
+          entry: "views/Greeting.tsx",
+          placements: ["side-panel"],
+        },
+      ],
+    },
+  },
+];
+vi.mock(import("../state/plugins"), async (original) => ({
+  ...(await original()),
+  usePlugins: (environmentId: EnvironmentId) =>
+    environmentId === remoteEnvironmentId ? remotePlugins : [],
+}));
 
 // Chromium starts a gesture scroll, and Electron reports its begin, only for a
 // wheel event the page did not preventDefault; it then scrolls the latched scroller.
@@ -153,7 +181,7 @@ const BROWSER_SURFACE: RightPanelSurface = {
 };
 const DIFF_SURFACE: RightPanelSurface = { id: "diff", kind: "diff" };
 
-function panel(activeSurface: RightPanelSurface) {
+function panel(activeSurface: RightPanelSurface, overrides: Partial<RightPanelTabsProps> = {}) {
   const noop = () => {};
   const props: RightPanelTabsProps = {
     mode: "inline",
@@ -206,7 +234,7 @@ function panel(activeSurface: RightPanelSurface) {
       </div>
     ),
   };
-  return <RightPanelTabs {...props} />;
+  return <RightPanelTabs {...props} {...overrides} />;
 }
 
 it("shows scroll arrows only when the panel tabs and add button cannot fit", async () => {
@@ -559,5 +587,20 @@ describe("add surface launcher", () => {
       expect(onAddFiles).toHaveBeenCalledTimes(1);
     });
     await expect.element(menu).not.toBeInTheDocument();
+  });
+});
+
+it("offers a plugin view on a chat outside the primary environment", async () => {
+  const onAddPluginView = vi.fn();
+  await using screen = await render(
+    panel(DIFF_SURFACE, { environmentId: remoteEnvironmentId, onAddPluginView }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Add panel surface", exact: true }));
+  await expect.element(page.getByRole("menuitem", { name: /Hello/ })).toBeVisible();
+  await userEvent.click(page.getByRole("menuitem", { name: /Hello/ }));
+  expect(onAddPluginView).toHaveBeenCalledWith({
+    pluginId: "hello",
+    viewId: "greeting",
+    title: "Hello",
   });
 });

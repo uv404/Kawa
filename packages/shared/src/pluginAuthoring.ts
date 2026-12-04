@@ -25,11 +25,12 @@ Fix and repeat a step until it is done; read reports as text, never the screensh
   "commandPaletteActions": [{ "id": "refresh", "title": "Refresh board" }],
   "connectors": ["<connector id>"], "mcpServers": ["<server name>"], "skills": ["<id>-<name>"],
   "toolCallDisplays": [{ "tool": "add_card", "view": "card-row" }],
+  "codeFenceRenderers": [{ "languages": ["mermaid"], "view": "diagram" }],
   "pendingInteractions": [{ "renderer": "pick", "view": "pick-form" }],
   "workflows": ["workflows/review.ts"],
   "settings": [{ "key": "team", "title": "Team", "type": "text", "default": "core" }], "settingsView": "<view id>" }
 
-Only "id", "name", "description" and "version" are required. Agent tools and palette actions call the server method of the same name. "skills" lists Claude Code skills the plugin needs: ship each as skills/<id>-<name>/SKILL.md, or name a connector's skill connector-<connector id>; Settings > Plugins offers to install a missing one. "toolCallDisplays" shows calls of the plugin's own agent tools in chat with one of its views, which gets input { input, output, status }; if the view fails, the default row shows. "settings" fields (text, number, boolean, or select with "options") show in the plugin's section of Settings > Plugins, with "settingsView" below them; server code reads the saved values with await api.settings().
+Only "id", "name", "description" and "version" are required. Agent tools and palette actions call the server method of the same name. "skills" lists Claude Code skills the plugin needs: ship each as skills/<id>-<name>/SKILL.md, or name a connector's skill connector-<connector id>; Settings > Plugins offers to install a missing one. "toolCallDisplays" shows calls of the plugin's own agent tools in chat with one of its views, which gets input { input, output, status }; if the view fails, the default row shows. "codeFenceRenderers" shows fenced code blocks of those languages in assistant messages with one of its views, which gets input { code, language, status } with status "streaming", "closed" or "unclosed", updating as the reply streams; if the view fails, the plain code block shows. "settings" fields (text, number, boolean, or select with "options") show in the plugin's section of Settings > Plugins, with "settingsView" below them; server code reads the saved values with await api.settings().
 
 ## Server code
 

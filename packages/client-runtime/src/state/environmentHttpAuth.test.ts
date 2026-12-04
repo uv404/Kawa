@@ -55,6 +55,7 @@ import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
 import { fetchEnvironmentBoundedThreadSnapshot } from "./boundedThreadSnapshotHttp.ts";
 import * as BoundedThreadSnapshotHttp from "./boundedThreadSnapshotHttp.ts";
 import { fetchEnvironmentThreadHistoryPage } from "./threadHistoryHttp.ts";
+import { fetchPluginResource } from "./plugins.ts";
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 
 const encodeBoundedSnapshot = Schema.encodeSync(OrchestrationV2ThreadBoundedSnapshot);
@@ -918,3 +919,52 @@ describe("authenticated environment HTTP requests", () => {
       }).pipe(Effect.provide(TestClock.layer())),
   );
 });
+
+it.effect("renews the environment route and signs the exact plugin resource URL", () =>
+  Effect.gen(function* () {
+    const bytes = new Uint8Array([0, 128, 255]);
+    const harness = makeHarness((n) =>
+      n === 1
+        ? credentialRejectedResponse()
+        : new Response(bytes, { headers: { "content-type": "application/octet-stream" } }),
+    );
+    const result = yield* fetchPluginResource(harness.input, {
+      path: "/api/plugins/hello/storage/thread%3Atest/file.bin",
+      searchParams: { projectId: "a project" },
+    }).pipe(Effect.provide(harness.httpLayer));
+    expect([...new Uint8Array(result.body)]).toEqual([...bytes]);
+    expect(result.contentType).toBe("application/octet-stream");
+    const path = "/api/plugins/hello/storage/thread%3Atest/file.bin?projectId=a+project";
+    expect(harness.calls.map((call) => call.url)).toEqual([
+      `${CURRENT_ORIGIN}${path}`,
+      `${RENEWED_ORIGIN}${path}`,
+    ]);
+    expect(harness.proofs.map((proof) => proof.url)).toEqual(harness.calls.map((call) => call.url));
+  }),
+);
+
+it.effect.each([null, { _tag: "Bearer" as const, token: "windows-token" }])(
+  "reads plugin source with the environment's own cookie or bearer session (%j)",
+  (authorization) =>
+    Effect.gen(function* () {
+      const harness = makeHarness(
+        () =>
+          new Response("export default () => null;", {
+            headers: { "content-type": "text/javascript" },
+          }),
+      );
+      const result = yield* fetchPluginResource(
+        { ...harness.input, prepared: { ...PREPARED, httpAuthorization: authorization } },
+        { path: "/api/plugins/hello/views/greeting.js" },
+      ).pipe(Effect.provide(harness.httpLayer));
+      expect(new TextDecoder().decode(result.body)).toBe("export default () => null;");
+      expect(harness.calls[0]?.url).toBe(
+        "https://previous.example.test/api/plugins/hello/views/greeting.js",
+      );
+      expect(new Headers(harness.calls[0]?.init.headers).get("authorization")).toBe(
+        authorization ? "Bearer windows-token" : null,
+      );
+      if (authorization === null) expect(harness.calls[0]?.init.credentials).toBe("include");
+      expect(harness.authorizations).toEqual([]);
+    }),
+);

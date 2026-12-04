@@ -4,11 +4,13 @@ import * as ReactDOM from "react-dom";
 import * as JsxRuntime from "react/jsx-runtime";
 
 import { msg } from "gt-react";
-import type { ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
 import { m } from "~/i18n/messages";
 import { resolvePrimaryEnvironmentHttpUrl } from "~/environments/primary";
 import { readDesktopPrimaryBearerToken } from "~/environments/primary/desktopAuth";
+
+import { fetchPluginResource } from "../../state/plugins";
 
 import { usePluginChannel, usePluginRefresh } from "./pluginViewHooks";
 
@@ -70,7 +72,12 @@ async function installSharedRuntime(source: string) {
   );
 }
 
-async function fetchFromServer(path: string, searchParams?: Record<string, string>) {
+async function fetchFromServer(
+  environmentId: EnvironmentId | null,
+  path: string,
+  searchParams?: Record<string, string>,
+) {
+  if (environmentId !== null) return fetchPluginResource(environmentId, path, searchParams);
   // The resolver sets `pathname`, which escapes a `?` in the path to %3F.
   const url = resolvePrimaryEnvironmentHttpUrl(path, searchParams);
   // Desktop reaches its server on another origin with a bearer token; the browser uses its cookie.
@@ -82,22 +89,28 @@ async function fetchFromServer(path: string, searchParams?: Record<string, strin
 }
 
 /** Fetches a file the plugin stored, by the URL its server code's `fileUrl` returned. */
-export async function fetchPluginFile(pluginId: string, url: string): Promise<Blob> {
+export async function fetchPluginFile(
+  environmentId: EnvironmentId | null,
+  pluginId: string,
+  url: string,
+): Promise<Blob> {
   if (!url.startsWith(`/api/plugins/${pluginId}/storage/`)) {
     throw new Error(`Not a storage file URL of ${pluginId}: ${url}`);
   }
-  const response = await fetchFromServer(url);
+  const response = await fetchFromServer(environmentId, url);
   if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
   return response.blob();
 }
 
 async function loadPluginView(
+  environmentId: EnvironmentId | null,
   pluginId: string,
   viewId: string,
   projectId?: ProjectId,
 ): Promise<PluginViewLoad> {
   try {
     const response = await fetchFromServer(
+      environmentId,
       `/api/plugins/${pluginId}/views/${viewId}.js`,
       projectId === undefined ? undefined : { projectId },
     );
@@ -120,15 +133,16 @@ const loads = new Map<string, Promise<PluginViewLoad>>();
 
 /** One load per key for `use()`; a new `version` (plugin revision or retry) loads the view again. */
 export function pluginViewLoad(
+  environmentId: EnvironmentId | null,
   pluginId: string,
   viewId: string,
   version: string,
   projectId?: ProjectId,
 ) {
-  const key = JSON.stringify([pluginId, viewId, version, projectId]);
+  const key = JSON.stringify([environmentId, pluginId, viewId, version, projectId]);
   let load = loads.get(key);
   if (!load) {
-    load = loadPluginView(pluginId, viewId, projectId);
+    load = loadPluginView(environmentId, pluginId, viewId, projectId);
     loads.set(key, load);
   }
   return load;

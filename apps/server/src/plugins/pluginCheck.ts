@@ -182,6 +182,42 @@ export function toolCallDisplayFindings(manifest: {
   ]);
 }
 
+/** Code fence renderers for views the plugin does not have, or a language it claims twice. */
+export function codeFenceRendererFindings(manifest: {
+  readonly views?: ReadonlyArray<{ readonly id: string }>;
+  readonly codeFenceRenderers?: ReadonlyArray<{
+    readonly languages: ReadonlyArray<string>;
+    readonly view: string;
+  }>;
+}): ReadonlyArray<PluginCheckFinding> {
+  const seen = new Set<string>();
+  return (manifest.codeFenceRenderers ?? []).flatMap((entry, index) => [
+    ...(manifest.views?.some((view) => view.id === entry.view)
+      ? []
+      : [
+          {
+            level: "error" as const,
+            where: `codeFenceRenderers[${index}].view`,
+            message: `"${entry.view}" is not in "views".`,
+          },
+        ]),
+    ...entry.languages.flatMap((language, languageIndex) => {
+      const key = language.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        return [];
+      }
+      return [
+        {
+          level: "error" as const,
+          where: `codeFenceRenderers[${index}].languages[${languageIndex}]`,
+          message: `"${language}" is listed twice.`,
+        },
+      ];
+    }),
+  ]);
+}
+
 export function pendingInteractionFindings(manifest: {
   readonly views?: ReadonlyArray<{ readonly id: string }>;
   readonly pendingInteractions?: ReadonlyArray<{
