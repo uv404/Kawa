@@ -13177,5 +13177,8 @@
   "1b020cd7b931f33e": "{count, plural, one {{count} brouillon supprimé} other {{count} brouillons supprimés}}.",
   "7168b321a56c6d15": "Un brouillon n’apparaît que dans le fil qui l’a créé. Conservez-le pour l’utiliser partout. Les brouillons occupent {size}.",
   "7394c6df9bf0d23c": "Annuler",
-  "0a16760166872f96": "Ce formulaire ne peut pas s’afficher. Annulez-le pour que l’agent puisse continuer."
+  "0a16760166872f96": "Ce formulaire ne peut pas s’afficher. Annulez-le pour que l’agent puisse continuer.",
+  "56dd18f0bf36796a": "Bannière latérale",
+  "902c5a4fdfc212ae": "Choisissez l’illustration et les couleurs de votre bannière latérale.",
+  "054cda59d5132bf2": "Suivre le thème de l’application"
 }

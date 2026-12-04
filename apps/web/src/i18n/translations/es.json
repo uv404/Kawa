@@ -13172,5 +13172,8 @@
   "1b020cd7b931f33e": "{count, plural, one {Se quitó {count} borrador} other {Se quitaron {count} borradores}}.",
   "7168b321a56c6d15": "Un borrador solo aparece en el hilo que lo creó. Consérvalo para usarlo en todas partes. Los borradores ocupan {size}.",
   "7394c6df9bf0d23c": "Cancelar",
-  "0a16760166872f96": "Este formulario no se puede mostrar. Cancélalo para que el agente pueda continuar."
+  "0a16760166872f96": "Este formulario no se puede mostrar. Cancélalo para que el agente pueda continuar.",
+  "56dd18f0bf36796a": "Banner de la barra lateral",
+  "902c5a4fdfc212ae": "Elige la ilustración y los colores del banner de la barra lateral.",
+  "054cda59d5132bf2": "Usar el tema de la app"
 }

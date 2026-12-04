@@ -703,7 +703,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   ::highlight(t3-assistant-citation-comment) {
     background-color: color-mix(in oklab, var(--primary) 45%, transparent);
   }
-  :root {
+  :root,
+  [data-sidebar-banner-theme] {
     /* Keep the original T3 Code artwork palettes as the defaults. Built-in
        themes override them with their own pigments in the components layer. */
     --stage-art-top: oklch(0.782169 0.123386 240.226);
@@ -781,7 +782,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
      vellum, forest drafting paper, marine cyanotype, copper, and violet ink.
      These colors stay deliberately deep at the top edge so the white stage
      wordmark and controls retain contrast in both appearance modes. */
-  html[data-theme-id="t3-chat"] {
+  :is(html[data-theme-id="t3-chat"], [data-sidebar-banner-theme="t3-chat"]) {
     --stage-art-top: oklch(0.760675 0.141361 348.019);
     --stage-art-mid: oklch(0.588093 0.188832 353.138);
     --stage-art-bottom: oklch(0.383959 0.135096 348.656);
@@ -801,7 +802,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     }
   }
 
-  html[data-theme-id="grove"] {
+  :is(html[data-theme-id="grove"], [data-sidebar-banner-theme="grove"]) {
     --stage-art-top: oklch(0.751465 0.112731 157.313);
     --stage-art-mid: oklch(0.567105 0.11099 158.859);
     --stage-art-bottom: oklch(0.367918 0.067635 160.558);
@@ -835,7 +836,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     }
   }
 
-  html[data-theme-id="ocean"] {
+  :is(html[data-theme-id="ocean"], [data-sidebar-banner-theme="ocean"]) {
     --stage-art-top: oklch(0.792993 0.088072 220.421);
     --stage-art-mid: oklch(0.590296 0.116841 243.184);
     --stage-art-bottom: oklch(0.409123 0.093718 247.98);
@@ -855,7 +856,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     }
   }
 
-  html[data-theme-id="ember"] {
+  :is(html[data-theme-id="ember"], [data-sidebar-banner-theme="ember"]) {
     --stage-art-top: oklch(0.782439 0.118806 52.569);
     --stage-art-mid: oklch(0.62863 0.15922 39.401);
     --stage-art-bottom: oklch(0.404251 0.117664 30.424);
@@ -889,7 +890,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     }
   }
 
-  html[data-theme-id="iris"] {
+  :is(html[data-theme-id="iris"], [data-sidebar-banner-theme="iris"]) {
     --stage-art-top: oklch(0.738305 0.113454 298.926);
     --stage-art-mid: oklch(0.551826 0.159189 294.531);
     --stage-art-bottom: oklch(0.37147 0.133317 289.999);
@@ -909,7 +910,14 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     }
   }
 
-  :is(html[data-theme-id="t3-chat"], html[data-theme-id="ocean"], html[data-theme-id="iris"]) {
+  :is(
+    html[data-theme-id="t3-chat"],
+    [data-sidebar-banner-theme="t3-chat"],
+    html[data-theme-id="ocean"],
+    [data-sidebar-banner-theme="ocean"],
+    html[data-theme-id="iris"],
+    [data-sidebar-banner-theme="iris"]
+  ) {
     --stage-night-top: color-mix(in oklch, var(--stage-art-top) 38%, var(--stage-night-base-top));
     --stage-night-mid: color-mix(in oklch, var(--stage-art-mid) 38%, var(--stage-night-base-mid));
     --stage-night-bottom: color-mix(
@@ -933,10 +941,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   :is(
     html[data-theme-id="t3-chat"],
+    [data-sidebar-banner-theme="t3-chat"],
     html[data-theme-id="grove"],
+    [data-sidebar-banner-theme="grove"],
     html[data-theme-id="ocean"],
+    [data-sidebar-banner-theme="ocean"],
     html[data-theme-id="ember"],
-    html[data-theme-id="iris"]
+    [data-sidebar-banner-theme="ember"],
+    html[data-theme-id="iris"],
+    [data-sidebar-banner-theme="iris"]
   ) {
     --stage-art-celeste-highlight: var(--stage-art-highlight);
     --stage-art-celeste-secondary: var(--stage-art-secondary);

@@ -427,6 +427,7 @@ function resolveEnvironmentIdentificationMode(input: {
 export function useEnvironmentIdentificationMode(): EnvironmentIdentificationMode {
   const settingsHydrated = useClientSettingsHydrated();
   const mode = useClientSettings((settings) => settings.environmentIdentificationMode);
+  const bannerTheme = useClientSettings((settings) => settings.sidebarBannerTheme);
   const { resolvedTheme, theme, themeHalves } = useTheme();
   const previewSidebarArtwork = useSyncExternalStore(
     subscribeToThemePreview,
@@ -439,7 +440,8 @@ export function useEnvironmentIdentificationMode(): EnvironmentIdentificationMod
     mode,
     settingsHydrated,
     paletteThemeActive: previewSidebarArtwork !== null || activeThemeDefinition !== null,
-    paletteThemeAllowsArtwork: previewSidebarArtwork ?? themeAllowsSidebarArtwork(activeTheme),
+    paletteThemeAllowsArtwork:
+      bannerTheme !== "theme" || (previewSidebarArtwork ?? themeAllowsSidebarArtwork(activeTheme)),
   });
 }
 

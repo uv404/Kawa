@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentIdentificationMode } from "@t3tools/contracts";
 import { useId } from "react";
 
+import { useClientSettings } from "../hooks/useSettings";
 import { APP_STAGE_LABEL } from "../branding";
 import { resolveServerBackedAppStageLabel } from "../branding.logic";
 import { primaryServerConfigAtom } from "../state/server";
@@ -52,9 +53,11 @@ export function useSidebarStageBackdropVariant(
 }
 
 export function SidebarStageBackdrop({ variant }: { variant: SidebarStageBackdropVariant }) {
+  const bannerTheme = useClientSettings((settings) => settings.sidebarBannerTheme);
   return (
     <div
       aria-hidden
+      data-sidebar-banner-theme={bannerTheme === "theme" ? undefined : bannerTheme}
       className="sidebar-stage-backdrop pointer-events-none absolute inset-x-0 top-0 z-0 h-20 select-none overflow-hidden"
     >
       <StageBackdropArt variant={variant} />
