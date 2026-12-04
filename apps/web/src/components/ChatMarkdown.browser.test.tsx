@@ -157,6 +157,40 @@ vi.mock(import("../hooks/useSettings"), async (original) => {
   return { ...actual, useClientSettings };
 });
 
+const fencePlugin = vi.hoisted(() => ({
+  id: "code-fence",
+  revision: "1",
+  manifest: {
+    id: "code-fence",
+    name: "Code fence",
+    description: "",
+    version: "1.0.0",
+    views: [
+      { id: "fence-card", title: "Card", icon: "square", entry: "v.tsx", placements: ["chat"] },
+    ],
+    codeFenceRenderers: [{ languages: ["fence-demo"], view: "fence-card" }],
+  },
+}));
+vi.mock(import("../state/plugins"), async (original) => ({
+  ...(await original()),
+  usePlugins: () => [fencePlugin as never],
+}));
+const fenceMounts = vi.hoisted(() => ({ count: 0 }));
+vi.mock(import("./plugins/pluginViews"), async (original) => {
+  const { useState } = await import("react");
+  function FenceCard({ input }: { input?: unknown }) {
+    const [mount] = useState(() => ++fenceMounts.count);
+    const fence = input as { code: string; status: string };
+    return (
+      <p data-testid="fence-card">
+        {fence.status} {fence.code.split("\n").length} lines, mount {mount}
+      </p>
+    );
+  }
+  const load = Promise.resolve({ ok: true as const, View: FenceCard });
+  return { ...(await original()), pluginViewLoad: () => load };
+});
+
 import ChatMarkdown from "./ChatMarkdown";
 import {
   chatMarkdownClipboardPayload,
@@ -1245,5 +1279,32 @@ describe("ChatMarkdown host media", () => {
       expect(screen.container.textContent).toContain(MISSING_FILE_ACCESS_MESSAGE),
     );
     expect(screen.container.textContent).not.toContain("Retry video");
+  });
+});
+
+describe("ChatMarkdown plugin code fences", () => {
+  it("renders a claimed fence in the plugin's view, live and mounted once while it streams", async () => {
+    setup();
+    fenceMounts.count = 0;
+    const message = (text: string, isStreaming: boolean) => (
+      <ChatMarkdown
+        cwd="/tmp/project"
+        text={text}
+        isStreaming={isStreaming}
+        pluginCodeFences
+        threadRef={{ environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("t") }}
+      />
+    );
+    await using screen = await render(message("Intro\n\n```fence-demo\na", true));
+    const card = screen.getByTestId("fence-card");
+    await expect.element(card).toHaveTextContent("streaming 1 lines, mount 1");
+    await screen.rerender(message("Intro\n\n```fence-demo\na\nb", true));
+    await expect.element(card).toHaveTextContent("streaming 2 lines, mount 1");
+    await screen.rerender(message("Intro\n\n```fence-demo\na\nb\n```\n\nAfter", true));
+    await expect.element(card).toHaveTextContent("closed 2 lines, mount 1");
+    await screen.rerender(message("Intro\n\n```fence-demo\na\nb", false));
+    await expect.element(card).toHaveTextContent("unclosed 2 lines");
+    await screen.rerender(message("```python\nprint(1)\n```", false));
+    await expect.element(screen.getByText("print(1)")).toBeInTheDocument();
   });
 });

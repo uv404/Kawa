@@ -1,0 +1,26 @@
+{
+  "id": "code-fence",
+  "name": "Code fence",
+  "description": "Renders fence-demo code blocks as a card that shows their status, and fence-broken ones with a view that crashes.",
+  "version": "1.0.0",
+  "views": [
+    {
+      "id": "fence-card",
+      "title": "Fence card",
+      "icon": "square",
+      "entry": "views/FenceCard.tsx",
+      "placements": ["chat"]
+    },
+    {
+      "id": "broken-fence",
+      "title": "Broken fence",
+      "icon": "square",
+      "entry": "views/BrokenFence.tsx",
+      "placements": ["chat"]
+    }
+  ],
+  "codeFenceRenderers": [
+    { "languages": ["fence-demo"], "view": "fence-card" },
+    { "languages": ["fence-broken"], "view": "broken-fence" }
+  ]
+}

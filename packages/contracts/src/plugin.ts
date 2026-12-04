@@ -97,6 +97,17 @@ const PluginToolCallDisplay = Schema.Struct({
   view: KebabCaseId,
 });
 
+/** Renders fenced code blocks of these languages in assistant messages with one of its views. */
+const PluginCodeFenceRenderer = Schema.Struct({
+  /** Fence info strings such as `mermaid`, matched without case. */
+  languages: Schema.Array(TrimmedNonEmptyString),
+  /**
+   * A `views` id; the view gets `input` = `{ code, language, status }`, where status is
+   * `streaming`, `closed`, or `unclosed` (the reply ended before the fence did).
+   */
+  view: KebabCaseId,
+});
+
 /** Renders the forms its server code asks for with `api.ui.requestInput({ rendererId, … })`. */
 const PluginPendingInteraction = Schema.Struct({
   /** The `rendererId` server code passes. */
@@ -132,6 +143,7 @@ export const PluginManifest = Schema.Struct({
   /** Names of servers in the shared MCP server list whose tools this plugin's server code calls. */
   mcpServers: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   toolCallDisplays: Schema.optionalKey(Schema.Array(PluginToolCallDisplay)),
+  codeFenceRenderers: Schema.optionalKey(Schema.Array(PluginCodeFenceRenderer)),
   pendingInteractions: Schema.optionalKey(Schema.Array(PluginPendingInteraction)),
   /**
    * Workflow files in the plugin folder, such as `workflows/review.ts`, run by the workflow engine
