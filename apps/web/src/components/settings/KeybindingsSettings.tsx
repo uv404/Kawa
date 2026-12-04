@@ -86,6 +86,7 @@ import {
   buildKeybindingCommandOptions,
   buildWhenVariableOptions,
   commandLabel,
+  matchesSearchQuery,
   DEFAULT_WHEN_VARIABLE,
   isKnownWhenVariable,
   keybindingConflictLabels,
@@ -1271,9 +1272,7 @@ function NewKeybindingCommandSelect({
       items={commandOptions}
       defaultOpen
       itemToStringLabel={labelFor}
-      filter={(command, query) =>
-        `${command} ${labelFor(command)}`.toLowerCase().includes(query.trim().toLowerCase())
-      }
+      filter={(command, query) => matchesSearchQuery(`${command} ${labelFor(command)}`, query)}
       autoHighlight
       value={draft.commandDraft || null}
       onValueChange={(value) => value && draft.setCommandDraft(value)}
