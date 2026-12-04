@@ -47,8 +47,12 @@ merging into `next`.
    vp i
    vp run typecheck
    vp test run <test files of every conflicted area>
+   VP_NODE_VERSION="$(node -p 'require("./package.json").engines.node')" vp run --filter t3 build:exe
    vp run check:changed <tag> --concurrency 1
    ```
+   Build the executable before landing: its import guard catches file-backed dependency loading
+   failures that source tests and the dev server cannot. Pin `VP_NODE_VERSION` for nested package
+   commands too; the server package's broader Node range can otherwise select a different runtime.
    Against the tag, `check:changed` covers every fork change on top of the new upstream code.
    `vp run typecheck` can show a misleading error far from the cause. Run
    `../../node_modules/.bin/effect-tsgo tsrs --noEmit` in that package to see every error. One

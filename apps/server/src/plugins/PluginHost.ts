@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off - worker threads for plugin code, and a raw recursive watch that keeps null-filename events.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
+import * as NodeModule from "node:module";
 import * as NodeURL from "node:url";
 import * as NodeWorkerThreads from "node:worker_threads";
 
@@ -24,7 +25,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import * as Esbuild from "esbuild";
+import type { Plugin as EsbuildPlugin } from "esbuild";
 
 import {
   draftPluginKey,
@@ -58,6 +59,9 @@ import * as PluginCheck from "./pluginCheck.ts";
 import * as Connectors from "./Connectors.ts";
 import * as PluginStorage from "./PluginStorage.ts";
 import * as PluginToolInput from "./pluginToolInput.ts";
+
+// esbuild needs its adjacent platform binary when loaded from a single-executable.
+const Esbuild = NodeModule.createRequire(import.meta.url)("esbuild") as typeof import("esbuild");
 
 /** Answers one `api.<namespace>.<op>(args)` call; `manifest` and `pluginId` (a draft's key) are the caller's. */
 export type PluginApiHandler = (
@@ -241,7 +245,7 @@ const detailOf = (cause: unknown) => {
 const SHARED_RUNTIME_MODULES =
   /^(?:react|react\/jsx-runtime|react-dom|tonicode|tonicode\/ui|lucide-react|recharts|@dnd-kit\/(?:core|sortable|utilities|modifiers))$/;
 const SHARED_RUNTIME_NAMESPACE = "tonicode-runtime";
-const sharedRuntimeModules: Esbuild.Plugin = {
+const sharedRuntimeModules: EsbuildPlugin = {
   name: "tonicode-shared-runtime",
   setup(build) {
     build.onResolve({ filter: SHARED_RUNTIME_MODULES }, (args) => ({
