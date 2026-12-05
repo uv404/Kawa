@@ -7309,6 +7309,7 @@
   "7091b38857ecfc7b": "Dla trybu ciemnego",
   "26561a1523aa23d3": "Zmień wygląd",
   "5e351fc3c9f2c301": "Przełącz edytor motywów",
+  "99e5c2c7a0ca0b19": "Change brand",
   "02c340f8d0bb7649": "Bieżący",
   "2f385da7651ca4b1": ["Uprawnienia: ", ["label"]],
   "f0d4573b2e03e2a7": "Uprawnienia",
@@ -14016,6 +14017,13 @@
   ],
   "e91952ce5869d80c": "teraz",
   "edf393ff951b533a": "Witamy w T3 Code",
+  "851f15eec2ea8e4e": [
+    "Welcome to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85e54785ad23f0a9": [
     "Konfigurowanie",
     " ",
@@ -16673,6 +16681,17 @@
   "739ae9d3715dd287": "Nie udało się skopiować wersji do schowka.",
   "159a22a3fe191ef2": "Nie udało się skopiować wersji",
   "e747678bca485d48": ["Kopiuj wersję ", ["version"]],
+  "7e6027bf1edccc9b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", based on ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "18040c4f55f3b533": "Wersja",
   "fd1d2853467e6195": "Kopiuj wersję",
   "9b43664a04147b5d": "Nie udało się przygotować ACP.",
@@ -17087,6 +17106,9 @@
   "70f2226cebb3a0b0": "Przywróć domyślne instrukcje nazywania gałęzi",
   "fbda18083a6279a9": "Mieszane. Wprowadź instrukcje, które mają obowiązywać dla wszystkich wybranych celów.",
   "dbbca9164c6ebe4b": "Użyj julius/, po którym następuje identyfikator zgłoszenia i krótki opis.",
+  "28c2cefe1a239bc2": "Brand",
+  "8be0a6a66dff1775": "The app's name, logo, fonts and default theme on this device.",
+  "5908af812ae17d90": "Reset brand to default",
   "39960648c227d717": "brak plików cookie",
   "71d689a2e5a69553": [
     [
@@ -22368,6 +22390,7 @@
   "814fc53dfb629524": "wygląd jasny ciemny systemowy tryb",
   "8892e553d5365d77": "Motywy",
   "3dd10a16cd11acfb": "wygląd kolory paleta własne import",
+  "09e1213918768010": "app name logo fonts favicon kawa",
   "72710f5a2462e0da": "kolory obramowania interfejs",
   "b6ed2aab885b4c44": "przezroczystość przezroczyste pełne menu dialogi composer",
   "621bd3cfb98d4ac9": "czerwony zielony niebieski pomarańczowy dodania usunięcia zmiany liczby paleta daltonizm",
@@ -22643,6 +22666,7 @@
   "2fbd421139ce3c29": "Wstecz",
   "c4828c33d09ed09c": "Do przodu",
   "18600b36873c0a35": "Strona główna T3 Code",
+  "9e9cf54808a7ff24": [["app"], " home"],
   "b1b6544a2908aef6": "Zgłoszenia",
   "883cb1fd1467ce6f": "Użycie",
   "aba2fe3ecdb4e1ed": [

@@ -15,6 +15,8 @@ import {
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import { useActiveBrand } from "../../brand";
+import { AppMark } from "../AppMark";
 import { T3Wordmark } from "../T3Wordmark";
 import {
   resolveEnvironmentIdentificationPillLabel,
@@ -171,9 +173,10 @@ function HistoryNavigationButton({
 
 function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
   const gt = useGT();
+  const brand = useActiveBrand();
   return (
     <Link
-      aria-label={gt`T3 Code home`}
+      aria-label={brand === null ? gt`T3 Code home` : gt`${{ app: brand.name }} home`}
       className={cn(
         "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
         onBackdrop ? "text-white" : "text-foreground",
@@ -186,6 +189,15 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 }
 
 function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
+  const brand = useActiveBrand();
+  if (brand !== null) {
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium tracking-tight">
+        <AppMark aria-hidden className="size-4 shrink-0" />
+        <span className="truncate">{brand.name}</span>
+      </span>
+    );
+  }
   return (
     <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
       <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />

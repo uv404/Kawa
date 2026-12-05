@@ -1,7 +1,11 @@
 import { BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react";
+import { useAtomValue } from "@effect/atom-react";
+import { FlagIcon, MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react";
 
+import { brandOptionsAtom, setBrandChoice, useActiveBrand } from "../brand";
+import { DEFAULT_BRAND_CHOICE } from "../brand.logic";
+import { APP_BASE_NAME } from "../branding";
 import { m } from "../i18n/messages";
 import { useCustomThemes } from "../hooks/useCustomThemes";
 import { useEnvironmentThemeDefinitions } from "../hooks/useEnvironmentTheme";
@@ -68,6 +72,8 @@ export function useCommandPaletteThemeItems() {
   const themeCards = useThemeCards();
   const gt = useGT();
   const messages = useMessages();
+  const brandOptions = useAtomValue(brandOptionsAtom);
+  const activeBrand = useActiveBrand();
 
   const changeThemeItem: CommandPaletteSubmenuItem = {
     kind: "submenu",
@@ -172,5 +178,43 @@ export function useCommandPaletteThemeItems() {
     },
   };
 
-  return { changeThemeItem, changeAppearanceItem, themeEditorItem };
+  const brandChoices = [
+    { id: DEFAULT_BRAND_CHOICE, name: APP_BASE_NAME },
+    ...brandOptions.map((option) => ({ id: option.pluginId, name: option.brand.name })),
+  ];
+  const changeBrandItem: CommandPaletteSubmenuItem | null =
+    brandOptions.length === 0
+      ? null
+      : {
+          kind: "submenu",
+          value: "action:change-brand",
+          searchTerms: ["change brand", "logo", "app name", "appearance"],
+          title: gt`Change brand`,
+          icon: <FlagIcon className={ITEM_ICON_CLASS} />,
+          addonIcon: <FlagIcon className={ADDON_ICON_CLASS} />,
+          groups: [
+            {
+              value: "brands",
+              label: gt`Change brand`,
+              items: brandChoices.map(({ id, name }) => ({
+                kind: "action",
+                value: `brand:${id}`,
+                title: name,
+                searchTerms: [name, "brand"],
+                icon: <FlagIcon className={ITEM_ICON_CLASS} />,
+                titleTrailingContent:
+                  (activeBrand?.pluginId ?? DEFAULT_BRAND_CHOICE) === id ? (
+                    <span className="text-xs text-muted-foreground/70">
+                      <T context="the theme or mode in use now">Current</T>
+                    </span>
+                  ) : undefined,
+                run: async () => {
+                  if (!setBrandChoice(id)) notifyThemeSaveFailure();
+                },
+              })),
+            },
+          ],
+        };
+
+  return { changeThemeItem, changeAppearanceItem, changeBrandItem, themeEditorItem };
 }

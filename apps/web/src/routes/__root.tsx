@@ -14,6 +14,7 @@ import { msg, T, useGT, Var } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { useAppNames } from "../brand";
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
@@ -121,6 +122,7 @@ export const Route = createRootRoute({
 });
 
 function RootRouteNotFoundView() {
+  const { displayName } = useAppNames();
   return (
     <main className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-6">
       <div className="flex max-w-sm flex-col items-center gap-4 text-center">
@@ -129,7 +131,7 @@ function RootRouteNotFoundView() {
         </h1>
         <p className="text-sm text-muted-foreground">
           <T>
-            This link doesn't point to a page in <Var>{APP_DISPLAY_NAME}</Var>. Go home to choose a
+            This link doesn't point to a page in <Var>{displayName}</Var>. Go home to choose a
             project or start a thread.
           </T>
         </p>

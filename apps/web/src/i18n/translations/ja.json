@@ -6244,6 +6244,7 @@
   "7091b38857ecfc7b": "ダークモード用",
   "26561a1523aa23d3": "外観を変更",
   "5e351fc3c9f2c301": "テーマエディターの切り替え",
+  "99e5c2c7a0ca0b19": "Change brand",
   "02c340f8d0bb7649": "使用中",
   "2f385da7651ca4b1": ["権限: ", ["label"]],
   "f0d4573b2e03e2a7": "権限",
@@ -12370,6 +12371,13 @@
   ],
   "e91952ce5869d80c": "たった今",
   "edf393ff951b533a": "T3 Code へようこそ",
+  "851f15eec2ea8e4e": [
+    "Welcome to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85e54785ad23f0a9": [
     {
       "t": "span",
@@ -14552,6 +14560,17 @@
   "739ae9d3715dd287": "バージョンをクリップボードにコピーできませんでした。",
   "159a22a3fe191ef2": "バージョンをコピーできませんでした",
   "e747678bca485d48": ["バージョン ", ["version"], " をコピー"],
+  "7e6027bf1edccc9b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", based on ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "18040c4f55f3b533": "バージョン",
   "fd1d2853467e6195": "バージョンをコピー",
   "9b43664a04147b5d": "ACP を準備できませんでした。",
@@ -14961,6 +14980,9 @@
   "70f2226cebb3a0b0": "ブランチの命名の指示をデフォルトにリセット",
   "fbda18083a6279a9": "混在しています。選択したすべての対象に適用する指示を入力してください。",
   "dbbca9164c6ebe4b": "julius/ の後に Issue ID と短い説明を続けてください。",
+  "28c2cefe1a239bc2": "Brand",
+  "8be0a6a66dff1775": "The app's name, logo, fonts and default theme on this device.",
+  "5908af812ae17d90": "Reset brand to default",
   "39960648c227d717": "Cookie なし",
   "71d689a2e5a69553": [
     [
@@ -19993,6 +20015,7 @@
   "814fc53dfb629524": "外観 ライト ダーク システム モード appearance light dark",
   "8892e553d5365d77": "テーマ",
   "3dd10a16cd11acfb": "外観 色 パレット カスタム インポート appearance colors theme",
+  "09e1213918768010": "app name logo fonts favicon kawa",
   "72710f5a2462e0da": "色 境界線 インターフェイス colors borders",
   "b6ed2aab885b4c44": "透明 透過 不透明 メニュー ダイアログ 入力欄 transparency",
   "621bd3cfb98d4ac9": "赤 緑 青 オレンジ 追加 削除 変更 件数 パレット 色覚 colorblind",
@@ -20251,6 +20274,7 @@
   "2fbd421139ce3c29": "戻る",
   "c4828c33d09ed09c": "進む",
   "18600b36873c0a35": "T3 Code ホーム",
+  "9e9cf54808a7ff24": [["app"], " home"],
   "b1b6544a2908aef6": "Issue",
   "883cb1fd1467ce6f": "使用量",
   "aba2fe3ecdb4e1ed": [

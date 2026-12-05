@@ -6586,6 +6586,7 @@
   "7091b38857ecfc7b": "Para el modo oscuro",
   "26561a1523aa23d3": "Cambiar apariencia",
   "5e351fc3c9f2c301": "Mostrar u ocultar el editor de temas",
+  "99e5c2c7a0ca0b19": "Change brand",
   "02c340f8d0bb7649": "Actual",
   "2f385da7651ca4b1": ["Permisos: ", ["label"]],
   "f0d4573b2e03e2a7": "Permisos",
@@ -12922,6 +12923,13 @@
   ],
   "e91952ce5869d80c": "ahora",
   "edf393ff951b533a": "Te damos la bienvenida a T3 Code",
+  "851f15eec2ea8e4e": [
+    "Welcome to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85e54785ad23f0a9": [
     "Configurando",
     " ",
@@ -15357,6 +15365,17 @@
   "739ae9d3715dd287": "No se pudo copiar la versión al portapapeles.",
   "159a22a3fe191ef2": "No se pudo copiar la versión",
   "e747678bca485d48": ["Copiar la versión ", ["version"]],
+  "7e6027bf1edccc9b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", based on ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "18040c4f55f3b533": "Versión",
   "fd1d2853467e6195": "Copiar versión",
   "9b43664a04147b5d": "No se pudo preparar el ACP.",
@@ -15762,6 +15781,9 @@
   "70f2226cebb3a0b0": "Restablecer las instrucciones de nomenclatura de ramas al valor predeterminado",
   "fbda18083a6279a9": "Mixto. Introduce instrucciones para aplicarlas a todos los destinos seleccionados.",
   "dbbca9164c6ebe4b": "Usa julius/ seguido del ID de la issue y una descripción breve.",
+  "28c2cefe1a239bc2": "Brand",
+  "8be0a6a66dff1775": "The app's name, logo, fonts and default theme on this device.",
+  "5908af812ae17d90": "Reset brand to default",
   "39960648c227d717": "sin cookies",
   "71d689a2e5a69553": [
     [
@@ -20879,6 +20901,7 @@
   "814fc53dfb629524": "apariencia claro oscuro modo del sistema",
   "8892e553d5365d77": "Temas",
   "3dd10a16cd11acfb": "apariencia colores paleta personalizada importar",
+  "09e1213918768010": "app name logo fonts favicon kawa",
   "72710f5a2462e0da": "colores bordes interfaz",
   "b6ed2aab885b4c44": "transparente transparencia sólido menús diálogos cuadro mensaje compositor",
   "621bd3cfb98d4ac9": "rojo verde azul naranja adiciones eliminaciones cambios recuentos paleta daltonismo",
@@ -21144,6 +21167,7 @@
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
   "18600b36873c0a35": "Inicio de T3 Code",
+  "9e9cf54808a7ff24": [["app"], " home"],
   "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Uso",
   "aba2fe3ecdb4e1ed": [

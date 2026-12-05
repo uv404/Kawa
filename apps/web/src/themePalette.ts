@@ -374,10 +374,21 @@ export function publishedThemeDefinitions(
     .map(environmentThemeDefinition);
 }
 
+/** The active brand plugin's theme, listed beside the environment's own; see `brand.ts`. */
+export const brandThemesAtom = Atom.make<ReadonlyArray<EnvironmentTheme>>([]).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("web-brand-themes"),
+);
+
 // Every reconnect snapshot delivers a fresh but usually identical array; keeping the
 // previous one skips regenerating palettes and repainting the document for it.
 const publishedThemesAtom = Atom.make((get): ReadonlyArray<EnvironmentTheme> | null => {
-  const next = get(themeServerEnvironmentThemesAtom);
+  const environment = get(themeServerEnvironmentThemesAtom);
+  const brands = get(brandThemesAtom);
+  const next =
+    environment === null || brands.length === 0
+      ? environment
+      : [...environment, ...brands.filter((brand) => !environment.some((t) => t.id === brand.id))];
   const previous = Option.getOrNull(get.self<ReadonlyArray<EnvironmentTheme> | null>());
   return previous !== null && Equal.equals(previous, next) ? previous : next;
 }).pipe(Atom.withLabel("web-published-environment-themes"));

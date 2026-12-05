@@ -102,6 +102,19 @@ export async function fetchPluginFile(
   return response.blob();
 }
 
+/** Fetches a file a plugin's brand names, by the URL in its `brand` from the plugin list. */
+export async function fetchPluginBrandFile(
+  environmentId: EnvironmentId | null,
+  url: string,
+): Promise<Blob> {
+  if (!/^\/api\/plugins\/[a-z0-9-]+\/brand\//.test(url)) {
+    throw new Error(`Not a brand file URL: ${url}`);
+  }
+  const response = await fetchFromServer(environmentId, url);
+  if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+  return response.blob();
+}
+
 async function loadPluginView(
   environmentId: EnvironmentId | null,
   pluginId: string,

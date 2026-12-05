@@ -6634,6 +6634,7 @@
   "7091b38857ecfc7b": "Pour le mode sombre",
   "26561a1523aa23d3": "Changer l’apparence",
   "5e351fc3c9f2c301": "Afficher/masquer l’éditeur de thème",
+  "99e5c2c7a0ca0b19": "Change brand",
   "02c340f8d0bb7649": "Actuel",
   "2f385da7651ca4b1": ["Autorisations : ", ["label"]],
   "f0d4573b2e03e2a7": "Autorisations",
@@ -12994,6 +12995,13 @@
   ],
   "e91952ce5869d80c": "maintenant",
   "edf393ff951b533a": "Bienvenue dans T3 Code",
+  "851f15eec2ea8e4e": [
+    "Welcome to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85e54785ad23f0a9": [
     "Configuration de",
     " ",
@@ -15433,6 +15441,17 @@
   "739ae9d3715dd287": "Impossible de copier la version dans le presse-papiers.",
   "159a22a3fe191ef2": "Impossible de copier la version",
   "e747678bca485d48": ["Copier la version ", ["version"]],
+  "7e6027bf1edccc9b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", based on ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "18040c4f55f3b533": "Version",
   "fd1d2853467e6195": "Copier la version",
   "9b43664a04147b5d": "L’ACP n’a pas pu être préparé.",
@@ -15842,6 +15861,9 @@
   "70f2226cebb3a0b0": "Réinitialiser les instructions de nommage des branches à la valeur par défaut",
   "fbda18083a6279a9": "Mixte. Saisissez des instructions à appliquer à toutes les cibles sélectionnées.",
   "dbbca9164c6ebe4b": "Utilise julius/ suivi de l’ID du ticket et d’une courte description.",
+  "28c2cefe1a239bc2": "Brand",
+  "8be0a6a66dff1775": "The app's name, logo, fonts and default theme on this device.",
+  "5908af812ae17d90": "Reset brand to default",
   "39960648c227d717": "aucun cookie",
   "71d689a2e5a69553": [
     [
@@ -21009,6 +21031,7 @@
   "814fc53dfb629524": "apparence clair sombre système mode",
   "8892e553d5365d77": "Thèmes",
   "3dd10a16cd11acfb": "apparence couleurs palette personnalisée importer",
+  "09e1213918768010": "app name logo fonts favicon kawa",
   "72710f5a2462e0da": "couleurs bordures interface",
   "b6ed2aab885b4c44": "transparent transparence opaque menus boîtes de dialogue zone de saisie",
   "621bd3cfb98d4ac9": "rouge vert bleu orange ajouts suppressions modifications compteurs palette daltonien",
@@ -21264,6 +21287,7 @@
   "2fbd421139ce3c29": "Revenir en arrière",
   "c4828c33d09ed09c": "Avancer",
   "18600b36873c0a35": "Accueil T3 Code",
+  "9e9cf54808a7ff24": [["app"], " home"],
   "b1b6544a2908aef6": "Tickets",
   "883cb1fd1467ce6f": "Utilisation",
   "aba2fe3ecdb4e1ed": [

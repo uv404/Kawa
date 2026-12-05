@@ -143,8 +143,27 @@ function getSystemDark() {
   );
 }
 
+// The active brand's theme stands in for "system" until the device picks a theme of its own.
+let brandDefaultTheme: string | null = null;
+
+/** The theme a device with no theme choice shows: the active brand's, or "system". */
+export function defaultThemePreference(): Theme {
+  return brandDefaultTheme !== null && isKnownThemePreference(brandDefaultTheme)
+    ? brandDefaultTheme
+    : DEFAULT_THEME_SNAPSHOT.theme;
+}
+
+/** Sets the brand theme a device with no theme choice shows; null shows the stock theme. */
+export function setBrandDefaultTheme(themeId: string | null): void {
+  if (brandDefaultTheme === themeId) return;
+  brandDefaultTheme = themeId;
+  refreshTheme({ preservePreview: true });
+}
+
 function readStoredFollowSystem(theme: Theme): boolean {
-  if (typeof window === "undefined") return theme === "system";
+  // A brand's default theme has both appearances, so it follows the system like "system".
+  const followsByDefault = theme === "system" || theme === brandDefaultTheme;
+  if (typeof window === "undefined") return followsByDefault;
 
   try {
     const raw = window.localStorage.getItem(THEME_FOLLOW_SYSTEM_STORAGE_KEY);
@@ -152,7 +171,7 @@ function readStoredFollowSystem(theme: Theme): boolean {
     if (raw === "false") return false;
   } catch {}
 
-  return theme === "system";
+  return followsByDefault;
 }
 
 function isThemePreferenceMode(value: string | null): value is ThemePreferenceMode {
@@ -199,7 +218,22 @@ export function readThemePreference(): Theme {
   if (raw !== null && isKnownThemePreference(raw)) {
     return canonicalThemePreference(raw);
   }
-  return DEFAULT_THEME_SNAPSHOT.theme;
+  return defaultThemePreference();
+}
+
+/** Forgets the device's theme choice, so it shows the brand's theme or the stock one. */
+export function clearThemePreference(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    pipe(getStored(), readAppearanceModePreference, writeAppearanceModePreference);
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(THEME_HALVES_STORAGE_KEY);
+  } catch {
+    return false;
+  }
+  themeStorageReadFailure = null;
+  refreshTheme();
+  return true;
 }
 
 function writeThemePreference(theme: Theme): void {

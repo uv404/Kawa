@@ -1,6 +1,7 @@
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, Var } from "gt-react";
 
-import { APP_VERSION } from "../../branding";
+import { useActiveBrand } from "../../brand";
+import { APP_BASE_NAME, APP_VERSION } from "../../branding";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { InlineButton } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -8,6 +9,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function AboutVersionTitle() {
   const gt = useGT();
+  const brand = useActiveBrand();
   const { copyToClipboard } = useCopyToClipboard<void>({
     target: {
       target: "version",
@@ -27,6 +29,13 @@ export function AboutVersionTitle() {
 
   return (
     <span className="inline-flex items-baseline gap-2">
+      {brand === null ? null : (
+        <span>
+          <T>
+            <Var>{brand.name}</Var>, based on <Var>{APP_BASE_NAME}</Var>
+          </T>
+        </span>
+      )}
       <span>
         <T>Version</T>
       </span>

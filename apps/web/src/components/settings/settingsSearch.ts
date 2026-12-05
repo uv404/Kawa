@@ -367,6 +367,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     targetId: "appearance",
   },
   {
+    id: "brand",
+    title: msg("Brand"),
+    to: "/settings/appearance",
+    searchTerms: [msg("app name logo fonts favicon kawa")],
+  },
+  {
     // Prefixed because the slider control already owns the `appearance-contrast` id.
     id: "setting-appearance-contrast",
     title: msg("Contrast"),

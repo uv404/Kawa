@@ -6593,6 +6593,7 @@
   "7091b38857ecfc7b": "Para o modo escuro",
   "26561a1523aa23d3": "Mudar aparência",
   "5e351fc3c9f2c301": "Alternar editor de temas",
+  "99e5c2c7a0ca0b19": "Change brand",
   "02c340f8d0bb7649": "Atual",
   "2f385da7651ca4b1": ["Permissões: ", ["label"]],
   "f0d4573b2e03e2a7": "Permissões",
@@ -12956,6 +12957,13 @@
   ],
   "e91952ce5869d80c": "agora",
   "edf393ff951b533a": "Boas-vindas ao T3 Code",
+  "851f15eec2ea8e4e": [
+    "Welcome to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85e54785ad23f0a9": [
     "Configurando",
     " ",
@@ -15396,6 +15404,17 @@
   "739ae9d3715dd287": "Falha ao copiar a versão para a área de transferência.",
   "159a22a3fe191ef2": "Não foi possível copiar a versão",
   "e747678bca485d48": ["Copiar versão ", ["version"]],
+  "7e6027bf1edccc9b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", based on ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "18040c4f55f3b533": "Versão",
   "fd1d2853467e6195": "Copiar versão",
   "9b43664a04147b5d": "Não foi possível preparar o ACP.",
@@ -15801,6 +15820,9 @@
   "70f2226cebb3a0b0": "Redefinir as instruções de nomenclatura de branches para o padrão",
   "fbda18083a6279a9": "Misto. Digite instruções para aplicar a todos os destinos selecionados.",
   "dbbca9164c6ebe4b": "Use julius/ seguido do ID da issue e de uma descrição curta.",
+  "28c2cefe1a239bc2": "Brand",
+  "8be0a6a66dff1775": "The app's name, logo, fonts and default theme on this device.",
+  "5908af812ae17d90": "Reset brand to default",
   "39960648c227d717": "nenhum cookie",
   "71d689a2e5a69553": [
     [
@@ -20921,6 +20943,7 @@
   "814fc53dfb629524": "aparência clara escura sistema modo",
   "8892e553d5365d77": "Temas",
   "3dd10a16cd11acfb": "aparência cores paleta personalizada importar",
+  "09e1213918768010": "app name logo fonts favicon kawa",
   "72710f5a2462e0da": "cores bordas interface",
   "b6ed2aab885b4c44": "transparente transparência sólido menus caixas de diálogo editor de mensagens",
   "621bd3cfb98d4ac9": "vermelho verde azul laranja adições exclusões alterações contagens paleta daltonismo",
@@ -21176,6 +21199,7 @@
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
   "18600b36873c0a35": "Início do T3 Code",
+  "9e9cf54808a7ff24": [["app"], " home"],
   "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Uso",
   "aba2fe3ecdb4e1ed": [

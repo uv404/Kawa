@@ -56,11 +56,14 @@ import { TraitsPicker } from "../chat/TraitsPicker";
 import { isElectron } from "../../env";
 import { buildHostedChannelSelectionUrl, type HostedAppChannel } from "../../hostedPairing";
 import {
+  clearThemePreference,
+  defaultThemePreference,
   readAppearanceModePreference,
   readThemeHalves,
   readThemePreference,
   useTheme,
 } from "../../hooks/useTheme";
+import { brandChoiceAtom, setBrandChoice } from "../../brand";
 import {
   useScopedSettings,
   useScopedSettingsMixed,
@@ -500,6 +503,7 @@ export function useSettingsRestore(onRestored?: () => void) {
   } = useTheme();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  const brandChoice = useAtomValue(brandChoiceAtom);
 
   const isTextGenerationModelDirty = !Equal.equals(
     settings.textGenerationModelSelection ?? null,
@@ -508,7 +512,8 @@ export function useSettingsRestore(onRestored?: () => void) {
   const isBackgroundActivityDirty = hasChangedBackgroundActivitySettings(settings);
 
   const changedSettingLabels = [
-    ...(theme !== "system" ? [gt`Theme`] : []),
+    ...(theme !== defaultThemePreference() ? [gt`Theme`] : []),
+    ...(brandChoice !== null ? [gt`Brand`] : []),
     ...(!followSystem ? [gt`Follow system`] : []),
     ...(themeHalves !== null ? [gt`Theme mix`] : []),
     ...(settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast
@@ -687,7 +692,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       previousTheme = readThemePreference();
     } catch {}
     const liveHalves = readThemeHalves();
-    const needsThemeReset = previousTheme !== "system";
+    const needsThemeReset = previousTheme !== defaultThemePreference();
     const needsMixReset = liveHalves !== null;
     const needsFollowSystemReset = readAppearanceModePreference(previousTheme) !== "system";
     const notifyThemeRestoreFailure = () => {
@@ -706,10 +711,12 @@ export function useSettingsRestore(onRestored?: () => void) {
       if (previousHalves?.light) setThemeHalf("light", previousHalves.light);
       if (previousHalves?.dark) setThemeHalf("dark", previousHalves.dark);
     };
-    if (needsThemeReset && !setTheme("system")) {
+    // Forgetting the choice, not saving "system", lets the brand's default theme apply again.
+    if (needsThemeReset && !clearThemePreference()) {
       notifyThemeRestoreFailure();
       return;
     }
+    if (brandChoice !== null) setBrandChoice(null);
     if (needsMixReset && !clearThemeHalves()) {
       rollbackThemeState();
       notifyThemeRestoreFailure();
