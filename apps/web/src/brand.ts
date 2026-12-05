@@ -182,15 +182,19 @@ async function loadBrand(
   option: BrandOption,
 ): Promise<LoadedBrand> {
   const fetchFile = (url: string) => fetchPluginBrandFile(environmentId, url);
-  const [logo, favicon, themeText] = await Promise.all([
+  const loadTheme = (id: string, url: string) =>
+    fetchFile(url)
+      .then((blob) => blob.text())
+      .then((text): EnvironmentTheme => ({ id, ...decodeThemeFile(text) }));
+  const [logo, favicon, theme, ...moreThemes] = await Promise.all([
     fetchFile(option.brand.logoUrl).then(dataUrlOf),
     option.brand.faviconUrl === option.brand.logoUrl
       ? null
       : fetchFile(option.brand.faviconUrl).then(dataUrlOf),
-    fetchFile(option.brand.themeUrl).then((blob) => blob.text()),
+    loadTheme(option.pluginId, option.brand.themeUrl),
+    ...(option.brand.themes ?? []).map((extra) => loadTheme(extra.id, extra.url)),
   ]);
-  const theme: EnvironmentTheme = { id: option.pluginId, ...decodeThemeFile(themeText) };
-  appAtomRegistry.set(brandThemesAtom, [theme]);
+  appAtomRegistry.set(brandThemesAtom, [theme, ...moreThemes]);
   return {
     pluginId: option.pluginId,
     revision: option.revision,

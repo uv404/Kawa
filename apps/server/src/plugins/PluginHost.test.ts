@@ -1428,6 +1428,73 @@ describe("PluginHost", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live("lists a brand's extra themes by id and checks each one like the default", () =>
+    Effect.gen(function* () {
+      const theme = (name: string) =>
+        JSON.stringify({
+          name,
+          appearance: "light",
+          canvas: "#FBF7F0",
+          accent: "#F93F12",
+          variants: { dark: { canvas: "#161616" } },
+        });
+      const brand = {
+        name: "Pond",
+        logo: "brand/logo.svg",
+        theme: "brand/theme.json",
+        themes: ["brand/Charcoal.json", "themes/sumi-ink.json"],
+      };
+      yield* writePlugin("pond", {
+        "plugin.json": manifest("pond", { brand }),
+        "brand/logo.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
+        "brand/theme.json": theme("Pond"),
+        "brand/Charcoal.json": theme("Pond Charcoal"),
+        "themes/sumi-ink.json": theme("Pond Sumi"),
+      });
+      yield* writePlugin("bad-themes", {
+        "plugin.json": manifest("bad-themes", {
+          brand: { ...brand, themes: ["brand/extra.json", "other/extra.json", "brand/gone.json"] },
+        }),
+        "brand/logo.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
+        "brand/theme.json": theme("Bad"),
+        "brand/extra.json": "{ not json",
+        "other/extra.json": theme("Twin"),
+      });
+      const host = yield* PluginHost.PluginHost;
+      const plugins = yield* host.list();
+
+      expect(plugins.find((plugin) => plugin.id === "pond")?.brand?.themes).toEqual([
+        { id: "pond-charcoal", url: "/api/plugins/pond/brand/brand/Charcoal.json" },
+        { id: "pond-sumi-ink", url: "/api/plugins/pond/brand/themes/sumi-ink.json" },
+      ]);
+      expect((yield* host.check("pond")).findings).toEqual([]);
+      expect(yield* host.brandFile("pond", "themes/sumi-ink.json")).toBeDefined();
+
+      expect(plugins.find((plugin) => plugin.id === "bad-themes")?.brand).toBeUndefined();
+      const findings = (yield* host.check("bad-themes")).findings;
+      expect(findings).toEqual(
+        expect.arrayContaining([
+          {
+            level: "error",
+            where: "brand.themes[2]",
+            message: "brand/gone.json is not in the plugin folder.",
+          },
+          {
+            level: "error",
+            where: "brand.themes[1]",
+            message: 'gives the theme id "bad-themes-extra" twice; theme file names must differ.',
+          },
+        ]),
+      );
+      expect(
+        findings.some(
+          (finding) =>
+            finding.where === "brand.themes[0]" && finding.message.startsWith("not a theme file"),
+        ),
+      ).toBe(true);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("seeds the shipped Kawa plugin once, keeps a delete, and restores it on request", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1439,6 +1506,8 @@ describe("PluginHost", () => {
       const host = yield* startHost;
       const kawa = (yield* host.list()).find((plugin) => plugin.id === "kawa");
       expect(kawa?.brand?.name).toBe("Kawa");
+      expect(kawa?.brand?.themes?.map((theme) => theme.id)).toEqual(["kawa-sumi"]);
+      expect((yield* host.check("kawa")).findings).toEqual([]);
       expect((yield* host.check("kawa")).findings).toEqual([]);
 
       yield* host.remove("kawa");

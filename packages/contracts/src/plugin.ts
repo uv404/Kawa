@@ -149,6 +149,8 @@ export const PluginBrand = Schema.Struct({
   favicon: Schema.optionalKey(PluginFilePath),
   /** A theme file in the format Settings imports and `t3_theme_set` publishes, with light and dark. */
   theme: PluginFilePath,
+  /** More theme files the brand offers beside its default `theme`, each picked like any theme. */
+  themes: Schema.optionalKey(Schema.Array(PluginFilePath)),
   fonts: Schema.optionalKey(Schema.Array(PluginBrandFont)),
 });
 export type PluginBrand = typeof PluginBrand.Type;
@@ -163,8 +165,22 @@ export function pluginBrandFiles(brand: PluginBrand): ReadonlyArray<string> {
     brand.logo,
     ...(brand.favicon === undefined ? [] : [brand.favicon]),
     brand.theme,
+    ...(brand.themes ?? []),
     ...(brand.fonts ?? []).map((font) => font.file),
   ].map(pluginBrandFilePath);
+}
+
+/**
+ * The theme id of one of a brand's extra `themes`: the plugin id and the file's name, so a
+ * device's pick survives reordering. `plugin_check` rejects ids the theme system would refuse.
+ */
+export function pluginBrandThemeId(pluginId: string, file: string): string {
+  const stem = (pluginBrandFilePath(file).split("/").at(-1) ?? "").replace(/\.[^.]*$/, "");
+  const slug = stem
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${pluginId}-${slug}`;
 }
 
 export const pluginBrandFileUrl = (pluginId: string, file: string) =>
@@ -176,6 +192,10 @@ export const PluginBrandInfo = Schema.Struct({
   logoUrl: Schema.String,
   faviconUrl: Schema.String,
   themeUrl: Schema.String,
+  /** The brand's extra themes; optional so clients still read lists from older servers. */
+  themes: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ id: Schema.String, url: Schema.String })),
+  ),
   fonts: Schema.Array(
     Schema.Struct({
       family: Schema.String,

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "name": "Kawa",
+  "name": "Kawa Charcoal",
   "appearance": "light",
   "canvas": "#FBF7F0",
   "accent": "#F93F12",
@@ -15,20 +15,20 @@
   },
   "variants": {
     "dark": {
-      "canvas": "#050618",
-      "chrome": "#0B0D26",
-      "surface": "#0B0D26",
-      "surfaceRaised": "#12153A",
-      "surfaceOverlay": "#12153A",
-      "text": "#FBF7F0",
-      "textMuted": "#D1D2EE",
-      "border": "#262A5C",
+      "canvas": "#161616",
+      "chrome": "#1D1D1F",
+      "surface": "#1D1D1F",
+      "surfaceRaised": "#252527",
+      "surfaceOverlay": "#252527",
+      "text": "#F5EEE0",
+      "textMuted": "#B9B2A6",
+      "border": "#323235",
       "accent": "#F93F12",
-      "accentForeground": "#FBF7F0",
+      "accentForeground": "#FFFFFF",
       "focus": "#DEE4FF",
-      "secondary": "#1A1E4A",
-      "secondaryForeground": "#DEE4FF",
-      "accentSurface": "#3A1A12",
+      "secondary": "#252527",
+      "secondaryForeground": "#F5EEE0",
+      "accentSurface": "#2A2220",
       "accentSurfaceForeground": "#FAE2D9"
     }
   }

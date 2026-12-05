@@ -1,8 +1,10 @@
 import {
   EnvironmentThemeFile,
+  EnvironmentThemeId,
   environmentThemeFileHasColors,
   type PluginBrand,
   pluginBrandFilePath,
+  pluginBrandThemeId,
   type PluginSetting,
 } from "@t3tools/contracts";
 import { themeCssLoadsRemoteFiles } from "@t3tools/shared/themeCss";
@@ -283,27 +285,40 @@ export function workflowFindings(
   });
 }
 
+const isEnvironmentThemeId = Schema.is(EnvironmentThemeId);
 const decodeThemeFile = Schema.decodeUnknownExit(Schema.fromJsonString(EnvironmentThemeFile));
 const FONT_FILE = /\.(woff2|woff|ttf|otf)$/i;
 
+/** A brand theme file as read for checking: its size, and its text when small enough to read. */
+export interface BrandThemeFile {
+  readonly size: number;
+  readonly text?: string;
+}
+
 /**
- * Brand files that are missing or of the wrong kind, and a theme that would not load: too big,
+ * Brand files that are missing or of the wrong kind, and themes that would not load: too big,
  * not a theme file, without colors, or with CSS that fetches from the network.
  */
 export function brandFindings(input: {
+  readonly pluginId: string;
   readonly brand: PluginBrand;
   /** Brand files that exist, as `pluginBrandFilePath` writes them. */
   readonly present: ReadonlySet<string>;
-  readonly theme: { readonly size: number; readonly text?: string } | undefined;
+  /** The theme files that exist, by `pluginBrandFilePath`. */
+  readonly themes: ReadonlyMap<string, BrandThemeFile>;
 }): ReadonlyArray<PluginCheckFinding> {
   const { brand, present } = input;
   const findings: Array<PluginCheckFinding> = [];
   const error = (where: string, message: string) =>
     findings.push({ level: "error", where, message });
+  const extraThemes = (brand.themes ?? []).map(
+    (file, index) => [`brand.themes[${index}]`, file] as const,
+  );
   const files: ReadonlyArray<readonly [string, string]> = [
     ["brand.logo", brand.logo],
     ...(brand.favicon === undefined ? [] : [["brand.favicon", brand.favicon] as const]),
     ["brand.theme", brand.theme],
+    ...extraThemes,
     ...(brand.fonts ?? []).map((font, index) => [`brand.fonts[${index}].file`, font.file] as const),
   ];
   for (const [where, file] of files) {
@@ -316,28 +331,46 @@ export function brandFindings(input: {
       error(`brand.fonts[${index}].file`, "must be a .woff2, .woff, .ttf or .otf file.");
     }
   }
-  const { theme } = input;
-  if (theme === undefined) return findings;
+  const ids = new Set([input.pluginId]);
+  for (const [where, file] of extraThemes) {
+    const id = pluginBrandThemeId(input.pluginId, file);
+    if (!isEnvironmentThemeId(id)) {
+      error(where, `gives the theme id "${id}"; use a short file name of letters and digits.`);
+    } else if (ids.has(id)) {
+      error(where, `gives the theme id "${id}" twice; theme file names must differ.`);
+    }
+    ids.add(id);
+  }
+  for (const [where, file] of [["brand.theme", brand.theme] as const, ...extraThemes]) {
+    const theme = input.themes.get(pluginBrandFilePath(file));
+    if (theme !== undefined) findings.push(...themeFindings(where, theme));
+  }
+  return findings;
+}
+
+function themeFindings(where: string, theme: BrandThemeFile): ReadonlyArray<PluginCheckFinding> {
+  const error = (message: string): ReadonlyArray<PluginCheckFinding> => [
+    { level: "error", where, message },
+  ];
   if (theme.size > MAX_THEME_FILE_BYTES) {
-    error("brand.theme", `${theme.size} bytes, over the ${MAX_THEME_FILE_BYTES}-byte theme limit.`);
-    return findings;
+    return error(`${theme.size} bytes, over the ${MAX_THEME_FILE_BYTES}-byte theme limit.`);
   }
   const decoded = decodeThemeFile(theme.text ?? "");
   if (decoded._tag === "Failure") {
-    error("brand.theme", `not a theme file: ${String(decoded.cause).slice(0, 500)}`);
-    return findings;
+    return error(`not a theme file: ${String(decoded.cause).slice(0, 500)}`);
   }
+  const findings: Array<PluginCheckFinding> = [];
   if (!environmentThemeFileHasColors(decoded.value)) {
-    error("brand.theme", 'has no colors; set "canvas" and "accent", or "colors".');
+    findings.push(...error('has no colors; set "canvas" and "accent", or "colors".'));
   }
   if (decoded.value.css !== undefined && themeCssLoadsRemoteFiles(decoded.value.css)) {
-    error("brand.theme", "its CSS loads files from the network; airgapped machines cannot.");
+    findings.push(...error("its CSS loads files from the network; airgapped machines cannot."));
   }
   const other = decoded.value.appearance === "light" ? "dark" : "light";
   if (decoded.value.variants?.[other] === undefined) {
     findings.push({
       level: "warning",
-      where: "brand.theme",
+      where,
       message: `has no "variants.${other}", so the brand looks the same in ${other} mode.`,
     });
   }

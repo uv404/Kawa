@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "Kawa Sumi",
+  "appearance": "light",
+  "canvas": "#FBF7F0",
+  "accent": "#F93F12",
+  "colors": {
+    "text": "#050618",
+    "surfaceRaised": "#FFFFFF",
+    "accentSurface": "#FAE2D9",
+    "accentSurfaceForeground": "#83311A",
+    "secondary": "#DEE4FF",
+    "secondaryForeground": "#454BBB",
+    "focus": "#454BBB"
+  },
+  "variants": {
+    "dark": {
+      "canvas": "#17110F",
+      "chrome": "#1F1714",
+      "surface": "#1F1714",
+      "surfaceRaised": "#2A1F1B",
+      "surfaceOverlay": "#2A1F1B",
+      "text": "#FBF7F0",
+      "textMuted": "#E0CBC6",
+      "border": "#3B2C26",
+      "accent": "#F93F12",
+      "accentForeground": "#FBF7F0",
+      "focus": "#FDD970",
+      "secondary": "#2A1F1B",
+      "secondaryForeground": "#FAE2D9",
+      "accentSurface": "#3A1A12",
+      "accentSurfaceForeground": "#FAE2D9"
+    }
+  }
+}

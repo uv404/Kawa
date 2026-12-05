@@ -38,6 +38,7 @@ import {
   pluginBrandFilePath,
   pluginBrandFileUrl,
   pluginBrandFiles,
+  pluginBrandThemeId,
   type ConnectorError,
   type ConnectorSetInput,
   type PluginCallInput,
@@ -978,28 +979,26 @@ export const make = Effect.fn("PluginHost.make")(function* (
     brand: PluginBrand,
   ) {
     const dir = dirOf(pluginId);
+    const themeFiles = new Set([brand.theme, ...(brand.themes ?? [])].map(pluginBrandFilePath));
     const present = new Set<string>();
-    let themeSize: number | undefined;
+    const themes = new Map<string, PluginCheck.BrandThemeFile>();
     for (const file of pluginBrandFiles(brand)) {
       const info = yield* fs.stat(path.join(dir, file)).pipe(Effect.option);
       if (info._tag === "None" || info.value.type !== "File") continue;
       present.add(file);
-      if (file === pluginBrandFilePath(brand.theme)) themeSize = Number(info.value.size);
+      if (!themeFiles.has(file)) continue;
+      const size = Number(info.value.size);
+      const text =
+        size <= MAX_THEME_FILE_BYTES
+          ? yield* fs
+              .readFileString(path.join(dir, file))
+              .pipe(Effect.orElseSucceed(() => undefined))
+          : undefined;
+      themes.set(file, text === undefined ? { size } : { size, text });
     }
-    const text =
-      themeSize !== undefined && themeSize <= MAX_THEME_FILE_BYTES
-        ? yield* fs
-            .readFileString(path.join(dir, pluginBrandFilePath(brand.theme)))
-            .pipe(Effect.orElseSucceed(() => undefined))
-        : undefined;
-    return PluginCheck.brandFindings({
-      brand,
-      present,
-      theme:
-        themeSize === undefined
-          ? undefined
-          : { size: themeSize, ...(text === undefined ? {} : { text }) },
-    });
+    // A draft's themes keep the kept plugin's ids, so check them under that id.
+    const keptId = parseDraftPluginKey(pluginId)?.pluginId ?? pluginId;
+    return PluginCheck.brandFindings({ pluginId: keptId, brand, present, themes });
   });
 
   /** A kept plugin's brand goes to clients only when its files check out, so none half-loads. */
@@ -1016,6 +1015,14 @@ export const make = Effect.fn("PluginHost.make")(function* (
         logoUrl: url(brand.logo),
         faviconUrl: url(brand.favicon ?? brand.logo),
         themeUrl: url(brand.theme),
+        ...(brand.themes === undefined
+          ? {}
+          : {
+              themes: brand.themes.map((file) => ({
+                id: pluginBrandThemeId(info.id, file),
+                url: url(file),
+              })),
+            }),
         fonts: (brand.fonts ?? []).map((font) => ({
           family: font.family,
           url: url(font.file),
