@@ -15,7 +15,6 @@ import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "./u
 type WhatsNewEntry = (typeof entries)[number];
 
 const DISMISSED_KEY = "tonicode.whatsNew.dismissedHash";
-const CARD_ENTRY_COUNT = 3;
 
 const openAtom = Atom.make(false).pipe(Atom.keepAlive, Atom.withLabel("whats-new:open"));
 
@@ -52,25 +51,23 @@ export function WhatsNewCard() {
   return (
     <section
       aria-label={gt`What's new`}
-      className="rounded-xl border bg-card px-3 py-2 text-card-foreground"
+      className="flex items-center gap-2 rounded-xl border bg-card py-1 ps-3 pe-1 text-sm text-card-foreground"
     >
-      <div className="flex items-center gap-2">
-        <h2 className="flex-1 text-xs font-medium text-muted-foreground">
-          <T>What's new</T>
-        </h2>
-        <Button size="xs" variant="ghost" onClick={openWhatsNew}>
-          <T>See all</T>
-        </Button>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          aria-label={gt`Hide What's new`}
-          onClick={() => setDismissedHash(newest.hash)}
-        >
-          <XIcon />
-        </Button>
-      </div>
-      <WhatsNewList entries={entries.slice(0, CARD_ENTRY_COUNT)} showDate={false} />
+      <span className="shrink-0 text-xs font-medium text-muted-foreground">
+        <T>What's new</T>
+      </span>
+      <span className="min-w-0 flex-1 truncate">{newest.title}</span>
+      <Button size="xs" variant="ghost" onClick={openWhatsNew}>
+        <T>See all</T>
+      </Button>
+      <Button
+        size="icon-xs"
+        variant="ghost"
+        aria-label={gt`Hide What's new`}
+        onClick={() => setDismissedHash(newest.hash)}
+      >
+        <XIcon />
+      </Button>
     </section>
   );
 }
