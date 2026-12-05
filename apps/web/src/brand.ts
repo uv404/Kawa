@@ -8,7 +8,12 @@ import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { DEFAULT_SANS_FONT_STACK } from "./appearanceFonts";
-import { type BrandOption, brandOptions, resolveActiveBrand } from "./brand.logic";
+import {
+  type BrandOption,
+  brandOptions,
+  DEFAULT_INSTALLED_BRAND_PLUGIN_ID,
+  resolveActiveBrand,
+} from "./brand.logic";
 import { formatAppDisplayName } from "./branding.logic";
 import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
 import { fetchPluginBrandFile } from "./components/plugins/pluginViews";
@@ -95,6 +100,12 @@ export const brandOptionsAtom = Atom.make((get) => {
   const plugins = get(brandPluginsAtom);
   return plugins === null ? NO_BRAND_OPTIONS : brandOptions(plugins);
 }).pipe(Atom.withLabel("web-brand-options"));
+
+/** The shipped brand plugin was deleted from the environment, so Settings offers it back. */
+export const bundledBrandMissingAtom = Atom.make((get) => {
+  const plugins = get(brandPluginsAtom);
+  return plugins !== null && !plugins.some((p) => p.id === DEFAULT_INSTALLED_BRAND_PLUGIN_ID);
+}).pipe(Atom.withLabel("web-bundled-brand-missing"));
 
 // Undefined until the plugin list arrives, so a start keeps the cached brand meanwhile.
 const activeBrandOptionAtom = Atom.make((get): BrandOption | null | undefined => {

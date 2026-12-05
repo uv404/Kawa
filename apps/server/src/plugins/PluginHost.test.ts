@@ -1427,4 +1427,28 @@ describe("PluginHost", () => {
       expect(yield* host.brandFile("river", "../river/plugin.json")).toBeUndefined();
     }).pipe(Effect.provide(layerTest)),
   );
+
+  it.live("seeds the shipped Kawa plugin once, keeps a delete, and restores it on request", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const config = yield* ServerConfig.ServerConfig;
+      const bundledPluginsDir = path.join(import.meta.dirname, "../../bundled-plugins");
+      const startHost = PluginHost.make({ bundledPluginsDir });
+
+      const host = yield* startHost;
+      const kawa = (yield* host.list()).find((plugin) => plugin.id === "kawa");
+      expect(kawa?.brand?.name).toBe("Kawa");
+      expect((yield* host.check("kawa")).findings).toEqual([]);
+
+      yield* host.remove("kawa");
+      const restarted = yield* startHost;
+      expect((yield* restarted.list()).map((plugin) => plugin.id)).not.toContain("kawa");
+      expect(yield* fs.exists(path.join(config.pluginsDir, "kawa"))).toBe(false);
+
+      yield* restarted.restoreBundled("kawa");
+      expect((yield* restarted.list()).map((plugin) => plugin.id)).toContain("kawa");
+      expect((yield* restarted.restoreBundled("hello").pipe(Effect.flip)).reason).toBe("not-found");
+    }).pipe(Effect.provide(layerTest)),
+  );
 });

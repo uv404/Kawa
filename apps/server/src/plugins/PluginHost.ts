@@ -195,6 +195,8 @@ export class PluginHost extends Context.Service<
      * handler, so plugins cannot delay or change Tonicode.
      */
     readonly emit: (name: string, payload: unknown) => Effect.Effect<void>;
+    /** Copies a plugin shipped with the build into the plugins folder again, after a delete. */
+    readonly restoreBundled: (pluginId: string) => Effect.Effect<void, PluginError>;
     /** The absolute path of a file a kept plugin's `brand` names, for the brand file route. */
     readonly brandFile: (pluginId: string, file: string) => Effect.Effect<string | undefined>;
     /** Saves or (with `null`) deletes a connector's credential; plugins see the new status. */
@@ -507,6 +509,8 @@ export const make = Effect.fn("PluginHost.make")(function* (
     /** Agent tools run longer than view calls; past this, longer work belongs in a workflow. */
     readonly agentToolTimeLimit?: Duration.Input;
     readonly safeMode?: boolean;
+    /** Plugins shipped with the build, copied into the plugins folder on first start. */
+    readonly bundledPluginsDir?: string;
   } = {},
 ) {
   const config = yield* ServerConfig.ServerConfig;
@@ -2154,6 +2158,43 @@ export const make = Effect.fn("PluginHost.make")(function* (
     );
   });
 
+  const bundledDir = options.bundledPluginsDir;
+  const bundledIds =
+    bundledDir === undefined
+      ? []
+      : (yield* fs.readDirectory(bundledDir).pipe(Effect.orElseSucceed(() => []))).filter(
+          (name) => pluginFolderOfKey(name) !== undefined,
+        );
+  // A dot file, so the watcher, exports and the plugin list all skip it.
+  const seededMarker = (pluginId: string) => path.join(config.pluginsDir, `.seeded-${pluginId}`);
+  const copyBundled = Effect.fn("PluginHost.copyBundled")(function* (pluginId: string) {
+    if (bundledDir === undefined) return;
+    const target = dirOf(pluginId);
+    if (!(yield* fileExists(target))) yield* fs.copy(path.join(bundledDir, pluginId), target);
+    yield* fs.writeFileString(seededMarker(pluginId), "");
+  });
+  // Once per plugin: the marker stays after a delete, so deleting a shipped plugin sticks.
+  yield* fs.makeDirectory(config.pluginsDir, { recursive: true }).pipe(Effect.ignore);
+  yield* Effect.forEach(
+    bundledIds,
+    (pluginId) =>
+      fileExists(seededMarker(pluginId)).pipe(
+        Effect.flatMap((seeded) => (seeded ? Effect.void : copyBundled(pluginId))),
+        Effect.catch((error) =>
+          Effect.logWarning("could not seed a bundled plugin", { pluginId, error }),
+        ),
+      ),
+    { discard: true },
+  );
+
+  const restoreBundled = Effect.fn("PluginHost.restoreBundled")(function* (pluginId: string) {
+    if (!bundledIds.includes(pluginId)) {
+      return yield* new PluginError({ pluginId, reason: "not-found" });
+    }
+    yield* copyBundled(pluginId).pipe(Effect.mapError(writeFailed(pluginId)));
+    yield* refresh(new Set([pluginId]));
+  }, mutationLock.withPermits(1));
+
   const brandFile = (pluginId: string, file: string) =>
     Effect.sync(() => {
       const brand = loaded.get(pluginId)?.manifest?.brand;
@@ -2173,6 +2214,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     removeOldDrafts,
     callAgentTool,
     check,
+    restoreBundled,
     brandFile,
     reload,
     list,
@@ -2195,5 +2237,24 @@ export const make = Effect.fn("PluginHost.make")(function* (
   });
 });
 
+/** Plugins shipped with the build: beside the bundle in `dist/`, or `apps/server/` in the repo. */
+const findBundledPluginsDir = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const found = yield* Effect.findFirst(
+    [
+      path.join(import.meta.dirname, "bundled-plugins"),
+      path.join(import.meta.dirname, "../../bundled-plugins"),
+    ],
+    (dir) => fs.exists(dir).pipe(Effect.orElseSucceed(() => false)),
+  );
+  return Option.getOrUndefined(found);
+});
+
 // Connectors live behind the host: credentials stay on the main side, next to the workers.
-export const layer = Layer.effect(PluginHost, make()).pipe(Layer.provide(Connectors.layer));
+export const layer = Layer.effect(
+  PluginHost,
+  findBundledPluginsDir.pipe(
+    Effect.flatMap((dir) => make(dir === undefined ? {} : { bundledPluginsDir: dir })),
+  ),
+).pipe(Layer.provide(Connectors.layer));

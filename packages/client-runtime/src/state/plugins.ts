@@ -112,6 +112,10 @@ export function createPluginEnvironmentAtoms<R, E>(
       label: "environment-command:plugins:delete",
       tag: WS_METHODS.pluginsDelete,
     }),
+    restoreBundled: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:plugins:restore-bundled",
+      tag: WS_METHODS.pluginsRestoreBundled,
+    }),
     keepDraft: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:plugins:keep-draft",
       tag: WS_METHODS.pluginsKeepDraft,

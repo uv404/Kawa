@@ -1,0 +1,22 @@
+{
+  "id": "kawa",
+  "name": "Kawa",
+  "description": "The Kawa brand for Tonicode: many koi, one river. Name, logo, theme and the pond widget.",
+  "version": "1.0.0",
+  "server": "server/index.ts",
+  "brand": {
+    "name": "Kawa",
+    "logo": "brand/logo.svg",
+    "favicon": "brand/favicon.svg",
+    "theme": "brand/theme.json"
+  },
+  "views": [
+    {
+      "id": "pond",
+      "title": "Kawa pond",
+      "icon": "waves",
+      "entry": "views/Pond.tsx",
+      "placements": ["home-widget"]
+    }
+  ]
+}

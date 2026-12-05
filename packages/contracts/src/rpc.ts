@@ -596,6 +596,7 @@ export const WS_METHODS = {
   pluginsSetSetting: "plugins.setSetting",
   pluginsSetViewPlacements: "plugins.setViewPlacements",
   pluginsDelete: "plugins.delete",
+  pluginsRestoreBundled: "plugins.restoreBundled",
   pluginsKeepDraft: "plugins.keepDraft",
   pluginsDiscardDraft: "plugins.discardDraft",
   pluginsRemoveOldDrafts: "plugins.removeOldDrafts",
@@ -2045,6 +2046,12 @@ const WsPluginsDeleteRpc = Rpc.make(WS_METHODS.pluginsDelete, {
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
 });
 
+/** Copies a plugin shipped with the build back into the plugins folder after a delete. */
+const WsPluginsRestoreBundledRpc = Rpc.make(WS_METHODS.pluginsRestoreBundled, {
+  payload: PluginDeleteInput,
+  error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
+});
+
 const WsPluginsKeepDraftRpc = Rpc.make(WS_METHODS.pluginsKeepDraft, {
   payload: PluginKeepDraftInput,
   error: Schema.Union([PluginError, EnvironmentAuthorizationError]),
@@ -3073,6 +3080,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPluginsSetSettingRpc,
   WsPluginsSetViewPlacementsRpc,
   WsPluginsDeleteRpc,
+  WsPluginsRestoreBundledRpc,
   WsPluginsKeepDraftRpc,
   WsPluginsDiscardDraftRpc,
   WsPluginsRemoveOldDraftsRpc,

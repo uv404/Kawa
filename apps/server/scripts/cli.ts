@@ -100,6 +100,12 @@ const buildCmd = Command.make(
       } else {
         yield* Effect.logWarning("[cli] Web dist not found. Skipping client bundle.");
       }
+
+      // Plugins shipped with the build; the plugin host seeds them into the plugins folder once.
+      yield* fs.copy(
+        path.join(serverDir, "bundled-plugins"),
+        path.join(serverDir, "dist/bundled-plugins"),
+      );
     }),
 ).pipe(Command.withDescription("Build the server package (tsdown + bundle web client)."));
 

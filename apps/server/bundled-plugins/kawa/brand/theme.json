@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "Kawa",
+  "appearance": "light",
+  "canvas": "#FBF7F0",
+  "accent": "#F93F12",
+  "colors": {
+    "text": "#050618",
+    "surfaceRaised": "#FFFFFF",
+    "accentSurface": "#FAE2D9",
+    "accentSurfaceForeground": "#83311A",
+    "secondary": "#DEE4FF",
+    "secondaryForeground": "#454BBB",
+    "focus": "#454BBB"
+  },
+  "variants": {
+    "dark": {
+      "canvas": "#050618",
+      "chrome": "#0B0D26",
+      "surface": "#0B0D26",
+      "surfaceRaised": "#12153A",
+      "surfaceOverlay": "#12153A",
+      "text": "#FBF7F0",
+      "textMuted": "#D1D2EE",
+      "border": "#262A5C",
+      "accent": "#F93F12",
+      "accentForeground": "#FBF7F0",
+      "focus": "#DEE4FF",
+      "secondary": "#1A1E4A",
+      "secondaryForeground": "#DEE4FF",
+      "accentSurface": "#3A1A12",
+      "accentSurfaceForeground": "#FAE2D9"
+    }
+  }
+}

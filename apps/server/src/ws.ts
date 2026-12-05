@@ -2791,6 +2791,7 @@ export const layerWsRpc = (
         [WS_METHODS.pluginsSetProjectEnabled]: (input) => pluginHost.setProjectEnabled(input),
         [WS_METHODS.pluginsSetViewPlacements]: (input) => pluginHost.setViewPlacements(input),
         [WS_METHODS.pluginsDelete]: (input) => pluginHost.remove(input.pluginId),
+        [WS_METHODS.pluginsRestoreBundled]: (input) => pluginHost.restoreBundled(input.pluginId),
         [WS_METHODS.pluginsKeepDraft]: (input) => pluginHost.keepDraft(input).pipe(Effect.asVoid),
         [WS_METHODS.pluginsDiscardDraft]: (input) => pluginHost.discardDraft(input.pluginId),
         [WS_METHODS.pluginsRemoveOldDrafts]: () => pluginHost.removeOldDrafts(),
