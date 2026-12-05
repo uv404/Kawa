@@ -702,6 +702,17 @@
       </div>
     </div>
     <script>
+      // Paint the last active brand's icon instead of T3 Code's before the app mounts.
+      try {
+        const brand = JSON.parse(localStorage.getItem("t3code:active-brand:v1") ?? "null");
+        const logo = document.getElementById("boot-shell-logo");
+        if (logo && typeof brand?.favicon === "string" && brand.favicon.startsWith("data:image/")) {
+          logo.src = brand.favicon;
+          logo.alt = typeof brand.name === "string" ? brand.name : logo.alt;
+        }
+      } catch {}
+    </script>
+    <script>
       const migrationLabel = document.getElementById("boot-shell-progress");
       const readMigrationProgress = window.desktopBridge?.getDatabaseMigrationProgress;
       if (readMigrationProgress && migrationLabel) {
