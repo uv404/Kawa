@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest";
 
 import { parseWhatsNew } from "./generate-whats-new.ts";
 
-it("keeps user-facing feat and fix commits with clean titles", () => {
+it("keeps only new features, with clean titles", () => {
   const log = [
     "a1\x1f2026-12-05T10:00:00+02:00\x1ffeat(plugins): agents build plugins (#96)",
     "a2\x1f2026-12-05T09:00:00+02:00\x1ffix(web): plugin views load in project threads",
@@ -19,16 +19,8 @@ it("keeps user-facing feat and fix commits with clean titles", () => {
     {
       hash: "a1",
       date: "2026-12-05T10:00:00+02:00",
-      kind: "feat",
       scope: "plugins",
       title: "Agents build plugins",
-    },
-    {
-      hash: "a2",
-      date: "2026-12-05T09:00:00+02:00",
-      kind: "fix",
-      scope: "web",
-      title: "Plugin views load in project threads",
     },
   ]);
 });

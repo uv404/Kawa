@@ -8,7 +8,6 @@ import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import entries from "~/whatsNew.json";
 
-import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "./ui/dialog";
 
@@ -35,7 +34,7 @@ export function WhatsNewDialogHost() {
           </DialogTitle>
         </DialogHeader>
         <DialogPanel>
-          <WhatsNewList entries={entries} showDate />
+          <WhatsNewList entries={entries} />
         </DialogPanel>
       </DialogPopup>
     </Dialog>
@@ -72,28 +71,17 @@ export function WhatsNewCard() {
   );
 }
 
-function WhatsNewList(props: {
-  readonly entries: ReadonlyArray<WhatsNewEntry>;
-  readonly showDate: boolean;
-}) {
-  const gt = useGT();
+function WhatsNewList(props: { readonly entries: ReadonlyArray<WhatsNewEntry> }) {
   const locale = useLocale();
   const dateFormat = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
   return (
     <ul className="space-y-1.5">
       {props.entries.map((entry) => (
         <li key={entry.hash} className="flex items-baseline gap-2 text-sm">
-          <Badge size="sm" variant={entry.kind === "feat" ? "info" : "success"}>
-            {entry.kind === "feat"
-              ? gt({ context: "tag on an added feature" })`New`
-              : gt({ context: "tag on a bug fix" })`Fixed`}
-          </Badge>
           <span className="min-w-0 flex-1">{entry.title}</span>
-          {props.showDate ? (
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {dateFormat.format(new Date(entry.date))}
-            </span>
-          ) : null}
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {dateFormat.format(new Date(entry.date))}
+          </span>
         </li>
       ))}
     </ul>

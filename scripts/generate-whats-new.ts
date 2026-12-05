@@ -13,29 +13,25 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 export interface WhatsNewEntry {
   readonly hash: string;
   readonly date: string;
-  readonly kind: "feat" | "fix";
   readonly scope: string;
   readonly title: string;
 }
 
 const MAX_ENTRIES = 40;
 const EXCLUDED_SCOPES = new Set(["build", "ci", "hooks", "sync", "test"]);
-// Fork merges leave fixes that only make the build typecheck again.
-const EXCLUDED_TITLE = /typecheck/i;
-const SUBJECT = /^(feat|fix)\(([^)]+)\)!?: (.+?)(?: \(#\d+\))?$/;
+const SUBJECT = /^feat\(([^)]+)\)!?: (.+?)(?: \(#\d+\))?$/;
 
-/** Unscoped commits and maintenance scopes are not user-facing. */
+/** Only new features: fixes, unscoped commits and maintenance scopes are not news to users. */
 export function toWhatsNewEntry(commit: {
   readonly hash: string;
   readonly date: string;
   readonly subject: string;
 }): WhatsNewEntry | null {
-  const [, kind, scope = "", title = ""] = SUBJECT.exec(commit.subject) ?? [];
-  if (kind === undefined || EXCLUDED_SCOPES.has(scope) || EXCLUDED_TITLE.test(title)) return null;
+  const [, scope, title] = SUBJECT.exec(commit.subject) ?? [];
+  if (scope === undefined || title === undefined || EXCLUDED_SCOPES.has(scope)) return null;
   return {
     hash: commit.hash,
     date: commit.date,
-    kind: kind === "feat" ? "feat" : "fix",
     scope,
     title: title.charAt(0).toUpperCase() + title.slice(1),
   };
