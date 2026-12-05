@@ -9,11 +9,14 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
+import { useAtomValue } from "@effect/atom-react";
 import { useState, type ReactElement } from "react";
+import { useActiveBrand } from "../../brand";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
 import {
+  brandThemesAtom,
   getThemeDefinition,
   singleAppearanceOf,
   getThemeModes,
@@ -473,9 +476,9 @@ function CustomThemeCollectionCard({
   onUse: (theme: ThemeDefinition) => void;
   onUseMode: (theme: ThemeDefinition, mode: ThemeMode) => void;
   onDuplicate: (theme: ThemeDefinition) => void;
-  onEdit: (theme: ThemeDefinition) => void;
-  onDownload: (theme: ThemeDefinition) => void;
-  onRemove: (theme: ThemeDefinition) => void;
+  onEdit?: (theme: ThemeDefinition) => void;
+  onDownload?: (theme: ThemeDefinition) => void;
+  onRemove?: (theme: ThemeDefinition) => void;
 }) {
   const [variantIndex, setVariantIndex] = useState(() => {
     const activeIndex = themes.findIndex((theme) => activeModesFor(theme.id).length > 0);
@@ -505,10 +508,10 @@ function CustomThemeCollectionCard({
     <ThemeLibraryCard
       activeModes={activeModesFor(theme.id)}
       isActive={false}
-      onDownload={() => onDownload(theme)}
       onDuplicate={() => onDuplicate(theme)}
-      onEdit={() => onEdit(theme)}
-      onRemove={() => onRemove(theme)}
+      {...(onDownload ? { onDownload: () => onDownload(theme) } : {})}
+      {...(onEdit ? { onEdit: () => onEdit(theme) } : {})}
+      {...(onRemove ? { onRemove: () => onRemove(theme) } : {})}
       onUse={selectCollectionDefaults}
       onUseMode={(mode) => onUseMode(theme, mode)}
       theme={getThemeCardDefinition(theme)}
@@ -566,6 +569,22 @@ export function ThemeLibrary({
   const gt = useGT();
   const openThemeEditor = useThemeEditorStore((store) => store.openThemeEditor);
   const environmentThemes = useEnvironmentThemeDefinitions();
+  // A brand's themes share one card, like an imported VS Code theme's variants.
+  const brandThemeIds = new Set(useAtomValue(brandThemesAtom).map((brandTheme) => brandTheme.id));
+  const activeBrand = useActiveBrand();
+  const listedEnvironmentThemes = environmentThemes.filter(
+    // Saved themes win id resolution; show only their card to avoid duplicate keys.
+    (environmentTheme) => !customThemes.some((theme) => theme.id === environmentTheme.id),
+  );
+  const brandCollection: ReadonlyArray<ThemeDefinition> =
+    activeBrand === null
+      ? []
+      : listedEnvironmentThemes
+          .filter((environmentTheme) => brandThemeIds.has(environmentTheme.id))
+          .map((brandTheme) => ({
+            ...brandTheme,
+            collection: { id: `brand:${activeBrand.pluginId}`, label: activeBrand.name },
+          }));
   const [themeRemovalTarget, setThemeRemovalTarget] = useState<{
     theme: ThemeDefinition;
     collectionThemes: ReadonlyArray<ThemeDefinition>;
@@ -811,10 +830,29 @@ export function ThemeLibrary({
           />
         );
       })}
-      {environmentThemes
+      {brandCollection.length > 0 ? (
+        <CustomThemeCollectionCard
+          activeModesFor={pickedModesFor}
+          onDuplicate={(brandTheme) =>
+            openThemeEditor({
+              editingThemeId: null,
+              seedThemeId: brandTheme.id,
+              seedName: gt`${{ label: brandTheme.label }} copy`,
+              initialAppearance,
+            })
+          }
+          onUse={(brandTheme) => {
+            const half = singleAppearanceOf(brandTheme);
+            if (half === null) persistTheme(brandTheme.id);
+            else assignHalf(half, brandTheme.id);
+          }}
+          onUseMode={(brandTheme, mode) => handlePairPick(brandTheme.id)(mode)}
+          themes={brandCollection}
+        />
+      ) : null}
+      {listedEnvironmentThemes
         .filter(
-          // Saved themes win id resolution; show only their card to avoid duplicate keys.
-          (environmentTheme) => !customThemes.some((theme) => theme.id === environmentTheme.id),
+          (environmentTheme) => !brandCollection.some((theme) => theme.id === environmentTheme.id),
         )
         .map((environmentTheme) => (
           <ThemeLibraryCard

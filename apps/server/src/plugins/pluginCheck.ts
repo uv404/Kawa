@@ -343,12 +343,17 @@ export function brandFindings(input: {
   }
   for (const [where, file] of [["brand.theme", brand.theme] as const, ...extraThemes]) {
     const theme = input.themes.get(pluginBrandFilePath(file));
-    if (theme !== undefined) findings.push(...themeFindings(where, theme));
+    // Extra themes may be one appearance only: a second dark for the brand, say.
+    if (theme !== undefined) findings.push(...themeFindings(where, theme, where === "brand.theme"));
   }
   return findings;
 }
 
-function themeFindings(where: string, theme: BrandThemeFile): ReadonlyArray<PluginCheckFinding> {
+function themeFindings(
+  where: string,
+  theme: BrandThemeFile,
+  needsBothAppearances: boolean,
+): ReadonlyArray<PluginCheckFinding> {
   const error = (message: string): ReadonlyArray<PluginCheckFinding> => [
     { level: "error", where, message },
   ];
@@ -367,7 +372,7 @@ function themeFindings(where: string, theme: BrandThemeFile): ReadonlyArray<Plug
     findings.push(...error("its CSS loads files from the network; airgapped machines cannot."));
   }
   const other = decoded.value.appearance === "light" ? "dark" : "light";
-  if (decoded.value.variants?.[other] === undefined) {
+  if (needsBothAppearances && decoded.value.variants?.[other] === undefined) {
     findings.push({
       level: "warning",
       where,
