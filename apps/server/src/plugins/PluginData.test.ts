@@ -3,10 +3,15 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   IssueListEntry,
   type IssueListInput,
+  OrchestrationV2ThreadShell,
+  ProjectId,
+  ProviderInstanceId,
   PullRequestListEntry,
   type PullRequestListInput,
+  ThreadId,
 } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -69,6 +74,42 @@ const mergeRequest = Schema.decodeSync(PullRequestListEntry)({
   labels: [],
 });
 
+const NOW = DateTime.makeUnsafe("2026-11-01T00:00:00.000Z");
+const shell = (id: string, status: OrchestrationV2ThreadShell["status"]) =>
+  ({
+    id: ThreadId.make(id),
+    projectId: ProjectId.make("project-1"),
+    title: id,
+    providerInstanceId: ProviderInstanceId.make("codex"),
+    modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test-model" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    worktreePath: null,
+    activeProviderThreadId: null,
+    lineage: { rootThreadId: ThreadId.make(id), parentThreadId: null, relationshipToParent: null },
+    forkedFrom: null,
+    createdBy: "user",
+    creationSource: "web",
+    activeRunId: null,
+    latestVisibleMessage: null,
+    hasActionableProposedPlan: false,
+    itemCount: 0,
+    visibleItemCount: 0,
+    deletedAt: null,
+    branch: null,
+    status,
+    pendingRuntimeRequest: null,
+    pendingBackgroundTasks: [],
+    providerInstanceHistory: [],
+    latestRunId: null,
+    latestUserMessageAt: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+    archivedAt: null,
+    settledOverride: null,
+    settledAt: null,
+  }) satisfies OrchestrationV2ThreadShell;
+
 const seen: { issues?: IssueListInput; pullRequests?: PullRequestListInput } = {};
 
 // Only the read methods plugins reach; anything else would throw, which is the read-only check.
@@ -101,7 +142,15 @@ const layerData = Layer.mergeAll(
       }),
   }),
   Layer.mock(ProjectService.ProjectService)({}),
-  Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+  Layer.mock(ThreadManagementService.ThreadManagementService)({
+    getShellSnapshot: () =>
+      Effect.succeed({
+        schemaVersion: 1,
+        snapshotSequence: 0,
+        threads: [shell("swimming", "running"), shell("resting", "idle")],
+        archivedThreads: [shell("reeds", "failed")],
+      }),
+  }),
 );
 
 const layerTest = PluginData.layer.pipe(
@@ -178,6 +227,36 @@ it.live("rejects invalid input and anything that is not a read", () =>
       "threads",
       "issues",
       "pullRequests",
+    ]);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.live("thread summaries carry each thread's status, so a widget can count running agents", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const { pluginsDir } = yield* ServerConfig.ServerConfig;
+    const folder = path.join(pluginsDir, "pond");
+    yield* fs.makeDirectory(folder, { recursive: true });
+    yield* fs.writeFileString(
+      path.join(folder, "plugin.json"),
+      JSON.stringify({
+        id: "pond",
+        name: "pond",
+        description: "",
+        version: "1.0.0",
+        server: "server.ts",
+      }),
+    );
+    yield* fs.writeFileString(
+      path.join(folder, "server.ts"),
+      `export default (api) => ({ threads: () => api.tonicode.threads() });`,
+    );
+    const host = yield* PluginHost.PluginHost;
+    expect(yield* host.call({ pluginId: "pond", method: "threads" })).toEqual([
+      expect.objectContaining({ id: "swimming", status: "running", archived: false }),
+      expect.objectContaining({ id: "resting", status: "idle", archived: false }),
+      expect.objectContaining({ id: "reeds", status: "failed", archived: true }),
     ]);
   }).pipe(Effect.provide(layerTest)),
 );

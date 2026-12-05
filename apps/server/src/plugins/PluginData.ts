@@ -40,6 +40,7 @@ const threadSummary = (thread: typeof OrchestrationV2ThreadShell.Encoded, archiv
   title: thread.title,
   branch: thread.branch,
   worktreePath: thread.worktreePath,
+  status: thread.status,
   archived,
 });
 

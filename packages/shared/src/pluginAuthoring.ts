@@ -38,7 +38,7 @@ Only "id", "name", "description" and "version" are required. Agent tools and pal
 - api.storage.plugin / .project(id) / .thread(id): get, set, delete, keys, readFile, writeFile, listFiles, fileUrl. Large data goes in storage files; return a fileUrl, not the data.
 - api.publish(channel, value) pushes to views that use useChannel(channel).
 - api.settings() returns each declared setting's saved value, or its default.
-- api.connectors.fetch(id, path, init) calls a connector's API; the host adds the credential. api.mcp.tools(server, { projectId }) and api.mcp.call(server, tool, args, { projectId }) call MCP servers; pass the projectId a view sends to reach that project's servers too. api.tonicode.projects(), threads(), issues(), pullRequests() read the app's data.
+- api.connectors.fetch(id, path, init) calls a connector's API; the host adds the credential. api.mcp.tools(server, { projectId }) and api.mcp.call(server, tool, args, { projectId }) call MCP servers; pass the projectId a view sends to reach that project's servers too. api.tonicode.projects(), threads(), issues(), pullRequests() read the app's data; each thread has id, projectId, title, branch, worktreePath, archived and status (idle, or its latest run's status such as running, waiting, completed or failed).
 - api.on(name, handler) handles "thread.created", "thread.deleted" and "turn.finished"; list them in plugin.json "events" so they arrive even when nothing of the plugin is open.
 - api.spawn(...) starts processes that are stopped with the plugin; use it for every child process.
 - Agent tools get progress(text) and threadId, and stop after 3 minutes; longer work belongs in a workflow.
