@@ -1,0 +1,282 @@
+[
+  {
+    "hash": "eef23d5bd1",
+    "date": "2026-12-05T21:08:59+02:00",
+    "kind": "fix",
+    "scope": "plugins",
+    "title": "Kawa uses the brand book's symbol for its logo and icon"
+  },
+  {
+    "hash": "a6373d1609",
+    "date": "2026-12-05T20:52:46+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Kawa's orange icon replaces T3 on the startup screen"
+  },
+  {
+    "hash": "67ad0046be",
+    "date": "2026-12-05T20:33:02+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Kawa's dark themes share one card and set every color"
+  },
+  {
+    "hash": "ae72e33e8d",
+    "date": "2026-12-05T20:07:14+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Brands ship extra themes; Kawa defaults to a charcoal dark"
+  },
+  {
+    "hash": "dd164a5e70",
+    "date": "2026-12-05T19:21:38+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Kawa ships with Tonicode as a default-installed brand plugin"
+  },
+  {
+    "hash": "a57670f542",
+    "date": "2026-12-05T19:12:17+02:00",
+    "kind": "feat",
+    "scope": "web",
+    "title": "The active brand renames and restyles the app window"
+  },
+  {
+    "hash": "19714fd5ab",
+    "date": "2026-12-05T19:01:12+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Brand block in plugin.json, checked and listed"
+  },
+  {
+    "hash": "b7195d4ba8",
+    "date": "2026-12-05T18:54:15+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Thread summaries carry status for plugins"
+  },
+  {
+    "hash": "ec97c46a7e",
+    "date": "2026-12-05T04:57:54+02:00",
+    "kind": "feat",
+    "scope": "web",
+    "title": "Airgap builds hide the phone app store links in Settings"
+  },
+  {
+    "hash": "6ae98a6c3f",
+    "date": "2026-12-04T15:25:53+02:00",
+    "kind": "feat",
+    "scope": "web",
+    "title": "Choose sidebar banner colors independently"
+  },
+  {
+    "hash": "6d24514614",
+    "date": "2026-12-04T14:57:50+02:00",
+    "kind": "fix",
+    "scope": "plugins",
+    "title": "Honor environment scope when importing and opening views"
+  },
+  {
+    "hash": "84f65f602c",
+    "date": "2026-12-04T03:15:03+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Plugins render fenced code blocks, live while the reply streams"
+  },
+  {
+    "hash": "ae9978bea9",
+    "date": "2026-12-04T02:43:32+02:00",
+    "kind": "fix",
+    "scope": "airgap",
+    "title": "Muse no longer asks api.meta.ai for its latest version"
+  },
+  {
+    "hash": "287b12ee8b",
+    "date": "2026-12-04T01:57:05+02:00",
+    "kind": "feat",
+    "scope": "web",
+    "title": "Html_render pages can call tools and message the agent"
+  },
+  {
+    "hash": "6777857667",
+    "date": "2026-12-04T01:41:59+02:00",
+    "kind": "fix",
+    "scope": "plugins",
+    "title": "Show Claude tool progress on the active call"
+  },
+  {
+    "hash": "06d133ff59",
+    "date": "2026-12-04T01:40:42+02:00",
+    "kind": "fix",
+    "scope": "desktop",
+    "title": "Load plugin tools and previews offline on Windows"
+  },
+  {
+    "hash": "8298ae412f",
+    "date": "2026-12-02T22:04:54+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Plugins ship workflows and start and signal them from server code"
+  },
+  {
+    "hash": "ac1300ca6d",
+    "date": "2026-12-01T23:30:53+02:00",
+    "kind": "fix",
+    "scope": "server",
+    "title": "Validate plugin form payloads and drop unused exports"
+  },
+  {
+    "hash": "c26d6d8882",
+    "date": "2026-12-01T22:45:50+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Forms the agent waits on with api.ui.requestInput"
+  },
+  {
+    "hash": "57b8316101",
+    "date": "2026-12-01T22:40:13+02:00",
+    "kind": "feat",
+    "scope": "workflows",
+    "title": "Built-in continue wakes a thread after a wait or a signal"
+  },
+  {
+    "hash": "9e365abe4c",
+    "date": "2026-12-01T22:31:38+02:00",
+    "kind": "feat",
+    "scope": "airgap",
+    "title": "Offline transfer package and headless Chrome from disk"
+  },
+  {
+    "hash": "cdf80fc397",
+    "date": "2026-12-01T22:31:38+02:00",
+    "kind": "feat",
+    "scope": "ssh",
+    "title": "Remote environments install the t3 runtime without internet"
+  },
+  {
+    "hash": "7e259d84a1",
+    "date": "2026-12-01T21:59:52+02:00",
+    "kind": "feat",
+    "scope": "workflows",
+    "title": "On by default, and a thread lists the runs it started"
+  },
+  {
+    "hash": "def9c78cd9",
+    "date": "2026-12-01T21:30:07+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Events start the server code of plugins that declare them"
+  },
+  {
+    "hash": "366bd0e06b",
+    "date": "2026-12-01T21:24:33+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Plugin MCP calls reach project servers and reuse a running server"
+  },
+  {
+    "hash": "162dd319db",
+    "date": "2026-12-01T20:03:07+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "A pin from chat carries the view's input; Make it live sends"
+  },
+  {
+    "hash": "b91c5d1899",
+    "date": "2026-12-01T20:01:35+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Draft disk use, Remove old drafts, and cleanup of orphaned drafts"
+  },
+  {
+    "hash": "cbfa6e281d",
+    "date": "2026-12-01T19:57:09+02:00",
+    "kind": "feat",
+    "scope": "web",
+    "title": "Airgap builds never show the GitHub star prompt"
+  },
+  {
+    "hash": "e765b4598d",
+    "date": "2026-12-01T19:54:56+02:00",
+    "kind": "feat",
+    "scope": "airgap",
+    "title": "Stop background internet calls in airgap mode"
+  },
+  {
+    "hash": "7202ca7fec",
+    "date": "2026-12-01T19:53:47+02:00",
+    "kind": "feat",
+    "scope": "telemetry",
+    "title": "Airgap mode sends no usage data or relay traces"
+  },
+  {
+    "hash": "d6f2bd5f8b",
+    "date": "2026-12-01T19:52:17+02:00",
+    "kind": "feat",
+    "scope": "desktop",
+    "title": "Airgap builds never check for updates"
+  },
+  {
+    "hash": "e2b70233ec",
+    "date": "2026-12-01T19:51:16+02:00",
+    "kind": "feat",
+    "scope": "airgap",
+    "title": "Add T3CODE_AIRGAP build flag"
+  },
+  {
+    "hash": "3367c8e848",
+    "date": "2026-12-01T19:46:54+02:00",
+    "kind": "fix",
+    "scope": "plugins",
+    "title": "Turning a plugin off for a project hides its agent tools there"
+  },
+  {
+    "hash": "be0c48c868",
+    "date": "2026-12-01T19:40:50+02:00",
+    "kind": "fix",
+    "scope": "plugins",
+    "title": "Marketplace on top of the Plugins tab, names in replace prompts"
+  },
+  {
+    "hash": "e792aaf606",
+    "date": "2026-12-01T01:00:36+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Plugin settings section"
+  },
+  {
+    "hash": "8791676dc5",
+    "date": "2026-12-01T00:59:57+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Team plugin marketplace on GitLab"
+  },
+  {
+    "hash": "94ab5b535b",
+    "date": "2026-12-01T00:50:30+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Custom display for a plugin's own tool calls"
+  },
+  {
+    "hash": "14acd30f79",
+    "date": "2026-12-01T00:37:47+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Plugins install the skills they need"
+  },
+  {
+    "hash": "25a7fee786",
+    "date": "2026-12-01T00:32:10+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Export and import plugins as zip"
+  },
+  {
+    "hash": "95ccf2384f",
+    "date": "2026-12-01T00:24:14+02:00",
+    "kind": "feat",
+    "scope": "plugins",
+    "title": "Fix a failed plugin with an agent"
+  }
+]

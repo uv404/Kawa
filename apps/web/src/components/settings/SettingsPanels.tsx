@@ -41,6 +41,7 @@ import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../..
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
+import { openWhatsNew } from "../WhatsNew";
 import {
   canCheckForUpdate,
   getDesktopUpdateActionError,
@@ -2540,6 +2541,15 @@ export function AboutSettingsPanel() {
           </>
         )}
         <MobileAppSettingsRow />
+        <SettingsRow
+          {...setting("whats-new")}
+          description={gt`Recent features and fixes in Tonicode.`}
+          control={
+            <Button size="sm" variant="outline" onClick={openWhatsNew}>
+              <T context="verb, opens a list">View</T>
+            </Button>
+          }
+        />
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}

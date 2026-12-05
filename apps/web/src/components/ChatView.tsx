@@ -331,6 +331,7 @@ import {
 } from "./chat/composerPromptHistory";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { PluginHomeWidgets } from "./plugins/PluginHomeWidgets";
+import { WhatsNewCard } from "./WhatsNew";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import {
   BranchRestoreConfirmHost,
@@ -4024,7 +4025,8 @@ export default function ChatView(props: ChatViewProps) {
                     </div>
                   ) : null}
                   {isDraftHeroState && !embedded ? (
-                    <div className="absolute inset-x-0 top-full pt-4 [@media(max-height:34rem)]:hidden">
+                    <div className="absolute inset-x-0 top-full flex flex-col gap-3 pt-4 [@media(max-height:34rem)]:hidden">
+                      {composerBannerItems.length === 0 ? <WhatsNewCard /> : null}
                       <PluginHomeWidgets
                         environmentId={environmentId}
                         projectId={activeProject?.id ?? null}
