@@ -299,7 +299,7 @@ export function useMissingMcpServers(
 export function McpServerNeededButton({ name }: { readonly name: string }) {
   const gt = useGT();
   return (
-    <Button size="xs" variant="outline" render={<Link to="/settings/mcp-servers" />}>
+    <Button size="xs" variant="outline" render={<Link to="/settings/tools" />}>
       {gt`Needs ${{ name }} · Add it`}
     </Button>
   );

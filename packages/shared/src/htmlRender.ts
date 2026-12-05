@@ -309,6 +309,29 @@ export function htmlRenderError(id: string | number, message: string) {
 // window.t3 sends those requests and resolves with the host's answer.
 const BRIDGE_SCRIPT = `var Q={},J=0,R=function(m,p){return new Promise(function(y,n){var i="t3-rpc-"+(++J);Q[i]=[y,n];window.parent.postMessage({jsonrpc:"2.0",id:i,method:m,params:p},"*");});};window.addEventListener("message",function(e){var d=e.data,c=d&&typeof d.id==="string"&&Q.hasOwnProperty(d.id)?Q[d.id]:null;if(e.source!==window.parent||!c||d.method!==undefined)return;delete Q[d.id];if(d.error)c[1](new Error(String(d.error.message||"Request failed.")));else c[0](d.result);});window.t3={callTool:function(n,a){return R(${JSON.stringify(BRIDGE_METHODS[0])},{name:n,arguments:a||{}});},sendMessage:function(t){return R(${JSON.stringify(BRIDGE_METHODS[1])},{role:"user",content:[{type:"text",text:String(t)}]});},updateModelContext:function(t){return R(${JSON.stringify(BRIDGE_METHODS[2])},t===undefined||t===null?{}:{content:[{type:"text",text:String(t)}]});}};`;
 
+export const HTML_RENDER_FULLSCREEN_PARAM = "t3-fullscreen";
+
+// Served with the fullscreen document so previously published pages get the bridge too.
+export const HTML_RENDER_ESCAPE_SCRIPT = `<script>
+if (window.parent !== window) {
+  window.addEventListener("keydown", (event) => {
+    if (!event.isTrusted || event.key !== "Escape" || event.isComposing || event.repeat ||
+        document.fullscreenElement || document.querySelector(":modal")) return;
+    // Register during capture to run after the page's existing bubble listeners.
+    const forward = (bubbled) => {
+      if (bubbled !== event || event.defaultPrevented || event.cancelBubble) return;
+      window.parent.postMessage({
+        jsonrpc: "2.0",
+        method: ${JSON.stringify(KEY_DOWN_METHOD)},
+        params: { key: event.key, code: event.code },
+      }, "*");
+    };
+    window.addEventListener("keydown", forward);
+    setTimeout(() => window.removeEventListener("keydown", forward));
+  }, true);
+}
+</script>`;
+
 export function readHtmlRenderContentHeight(data: unknown): number | undefined {
   if (typeof data !== "object" || data === null) return undefined;
   const { jsonrpc, method, params } = data as Record<string, unknown>;

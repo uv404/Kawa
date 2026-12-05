@@ -31,6 +31,8 @@ export function useMcpAppBridge(props: {
   readonly onSendMessage: ((text: string) => Promise<void>) | undefined;
   /** The user's answer, or undefined when no dialog can be shown. */
   readonly ask: (message: string) => Promise<boolean> | undefined;
+  /** Throws when the document that asked is gone, so a stale page cannot act after an await. */
+  readonly requireCurrent?: () => void;
 }): Pick<McpAppHostOptions, "callTool" | "sendMessage" | "updateModelContext"> {
   const callToolCommand = useAtomCommand(mcpAppEnvironment.callTool, { reportFailure: false });
   const toolInfo = useAtomCommand(mcpAppEnvironment.toolInfo, { reportFailure: false });
@@ -52,6 +54,7 @@ export function useMcpAppBridge(props: {
   >(async ({ name, arguments: args }) => {
     const { environmentId, server } = props;
     const info = await toolInfo({ environmentId, input: { ...scope, name } });
+    props.requireCurrent?.();
     if (info._tag !== "Success") throw commandFailure(info);
     if (!info.value.callable) {
       throw new McpAppHostRefusal({ message: "This app cannot call that tool." });
@@ -61,6 +64,7 @@ export function useMcpAppBridge(props: {
         `${m(msg`Allow ${{ server }} to run ${{ tool: info.value.title ?? name }}?`)}\n${JSON.stringify(args, null, 2)}`,
       );
     }
+    props.requireCurrent?.();
     const result = await callToolCommand({
       environmentId,
       input: { ...scope, name, arguments: args },
@@ -75,6 +79,7 @@ export function useMcpAppBridge(props: {
       throw new McpAppHostRefusal({ message: "Messages are not available here." });
     }
     await approve(`${m(msg`Send this message from ${{ server: props.server }}?`)}\n${text}`);
+    props.requireCurrent?.();
     await send(text);
   });
 
