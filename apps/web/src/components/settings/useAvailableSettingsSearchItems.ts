@@ -1,6 +1,7 @@
 import { useMessages } from "gt-react";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
 import { AuthEnvironmentMaintainScope } from "@t3tools/contracts";
+import { isAirgapBuild } from "@t3tools/shared/airgap";
 
 import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
@@ -81,6 +82,7 @@ export function useAvailableSettingsSearchItems() {
   return filterAvailableSettingsSearchItems({
     localEnvironmentDisabled,
     hasCloudPublicConfig: cloudPublicConfig,
+    isAirgap: isAirgapBuild,
     hasEnvironment,
     hasProviderSettingsEnvironment,
     canManageLocalBackend,

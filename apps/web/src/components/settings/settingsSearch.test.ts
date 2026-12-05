@@ -200,6 +200,21 @@ describe("searchSettings", () => {
     expect(searchSettings("update track")).toEqual([]);
   });
 
+  it("hides the mobile app store row in airgap builds only", () => {
+    const availability = {
+      hasCloudPublicConfig: false,
+      hasEnvironment: false,
+      hasProviderSettingsEnvironment: false,
+      canManageLocalBackend: false,
+      isWslSettingsRowVisible: false,
+      hasThreadAutoSettlement: false,
+    };
+    const ids = (isAirgap: boolean) =>
+      filterAvailableSettingsSearchItems({ ...availability, isAirgap }).map((item) => item.id);
+    expect(ids(false)).toContain("mobile-app");
+    expect(ids(true)).not.toContain("mobile-app");
+  });
+
   it("hides settings whose controls are unavailable", () => {
     const available = filterAvailableSettingsSearchItems({
       hasCloudPublicConfig: false,

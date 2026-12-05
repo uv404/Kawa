@@ -66,6 +66,7 @@ export interface SettingsSearchItem {
   readonly releaseChannelOnly?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly cloudOnly?: boolean;
+  readonly hiddenInAirgap?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
   readonly localBackendManagementOnly?: boolean;
@@ -84,6 +85,7 @@ export interface SettingsSearchItem {
 export interface SettingsSearchAvailability {
   readonly localEnvironmentDisabled?: boolean;
   readonly hasCloudPublicConfig: boolean;
+  readonly isAirgap?: boolean;
   readonly hasEnvironment: boolean;
   readonly hasProviderSettingsEnvironment: boolean;
   readonly canManageLocalBackend: boolean;
@@ -1023,6 +1025,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Mobile app"),
     to: "/settings/about",
     searchTerms: [msg("phone tablet iPhone iPad iOS Android App Store Google Play QR")],
+    hiddenInAirgap: true,
   },
   {
     id: "welcome-page",
@@ -1750,6 +1753,7 @@ export function filterAvailableSettingsSearchItems(
   return items.filter(
     (item) =>
       (!item.cloudOnly || availability.hasCloudPublicConfig) &&
+      (!item.hiddenInAirgap || availability.isAirgap !== true) &&
       (!item.environmentOnly || availability.hasEnvironment) &&
       (!item.providerSettingsOnly || availability.hasProviderSettingsEnvironment) &&
       (!item.localBackendManagementOnly || availability.canManageLocalBackend) &&

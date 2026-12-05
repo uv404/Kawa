@@ -30,7 +30,8 @@ environment at start. The web app follows the build only, so build it with the f
   unavailable unless a cached list exists.
 - **ACP Registry.** Registry agents cannot be listed or installed.
 - **Themes.** Theme search is hidden. Import a theme file instead.
-- **Star prompt.** T3 Code never asks you to star it on GitHub.
+- **Star prompt and app store links.** T3 Code never asks you to star it on GitHub, and Settings
+  does not show the phone app's App Store and Google Play links.
 
 Agents still reach their own services. Claude Code needs a route to its API, such as a company
 gateway set in its environment.

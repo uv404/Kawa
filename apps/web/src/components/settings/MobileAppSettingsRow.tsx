@@ -1,3 +1,4 @@
+import { isAirgapBuild } from "@t3tools/shared/airgap";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 
 import { AndroidIcon, AppleIcon } from "../Icons";
@@ -26,6 +27,7 @@ export function MobileAppSettingsRow() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const m = useMessages();
+  if (isAirgapBuild) return null;
   return (
     <SettingsRow
       {...searchableSetting("mobile-app")}
