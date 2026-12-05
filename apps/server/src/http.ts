@@ -585,6 +585,31 @@ const isProjectId = Schema.is(ProjectId);
 const PLUGIN_STORAGE_PATH =
   /^\/api\/plugins\/([a-z0-9-]+(?:@[A-Za-z0-9_~-]+)?)\/storage\/([^/]+)\/([^/]+)$/;
 
+const PLUGIN_BRAND_PATH = /^\/api\/plugins\/([a-z0-9-]+)\/brand\/(.+)$/;
+
+/** Serves only the files a kept plugin's `brand` names: its logo, favicon, theme and fonts. */
+const pluginBrandFileResponse = Effect.fn("http.pluginBrandFile")(function* (
+  match: RegExpExecArray,
+) {
+  const [, pluginId = "", encoded = ""] = match;
+  const relative = yield* Effect.try({
+    try: () => encoded.split("/").map(decodeURIComponent).join("/"),
+    catch: () => "malformed URL",
+  }).pipe(Effect.orElseSucceed(() => undefined));
+  const pluginHost = yield* PluginHost.PluginHost;
+  const file = relative === undefined ? undefined : yield* pluginHost.brandFile(pluginId, relative);
+  if (file === undefined) return HttpServerResponse.text("Not Found", { status: 404 });
+  return yield* HttpServerResponse.file(file, {
+    headers: {
+      "content-type": Option.getOrElse(Mime.getType(file), () => "application/octet-stream"),
+      "cache-control": "private, no-cache",
+      "x-content-type-options": "nosniff",
+      // The logo is SVG: opened directly, it must not run as a page of the app's origin.
+      "content-security-policy": "sandbox",
+    },
+  }).pipe(Effect.orElseSucceed(() => HttpServerResponse.text("Not Found", { status: 404 })));
+});
+
 const pluginStorageFileResponse = Effect.fn("http.pluginStorageFile")(function* (
   match: RegExpExecArray,
 ) {
@@ -622,6 +647,10 @@ export const layerPluginViewRoute = HttpRouter.add(
     const storageMatch = url && PLUGIN_STORAGE_PATH.exec(url.pathname);
     if (storageMatch) {
       return yield* pluginStorageFileResponse(storageMatch);
+    }
+    const brandMatch = url && PLUGIN_BRAND_PATH.exec(url.pathname);
+    if (brandMatch) {
+      return yield* pluginBrandFileResponse(brandMatch);
     }
     const match = url && PLUGIN_VIEW_PATH.exec(url.pathname);
     if (!url || !match) {

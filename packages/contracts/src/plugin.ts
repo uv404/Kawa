@@ -116,6 +116,77 @@ const PluginPendingInteraction = Schema.Struct({
   view: KebabCaseId,
 });
 
+/** A file inside the plugin folder: never a URL, an absolute path or `..`, so nothing loads from the network. */
+const PluginFilePath = TrimmedNonEmptyString.check(
+  Schema.makeFilter(
+    (value) =>
+      !/^[a-z][a-z0-9+.-]*:/i.test(value) &&
+      !/^[\\/]/.test(value) &&
+      !value.split(/[\\/]/).includes(".."),
+    { message: 'Expected a file inside the plugin folder, such as "brand/logo.svg", not a URL' },
+  ),
+);
+
+export const PluginBrandFont = Schema.Struct({
+  /** The CSS font family the brand's text uses. */
+  family: TrimmedNonEmptyString,
+  /** A .woff2, .woff, .ttf or .otf file inside the plugin folder. */
+  file: PluginFilePath,
+  weight: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 }))),
+  style: Schema.optionalKey(Schema.Literals(["normal", "italic"])),
+});
+export type PluginBrandFont = typeof PluginBrandFont.Type;
+
+/**
+ * Replaces the app's in-window name, logo, favicon, default theme and fonts while it is the
+ * device's active brand. Every asset is a local file, for airgapped machines.
+ */
+export const PluginBrand = Schema.Struct({
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(32)),
+  /** An SVG file. */
+  logo: PluginFilePath,
+  /** The browser tab icon; the logo when omitted. */
+  favicon: Schema.optionalKey(PluginFilePath),
+  /** A theme file in the format Settings imports and `t3_theme_set` publishes, with light and dark. */
+  theme: PluginFilePath,
+  fonts: Schema.optionalKey(Schema.Array(PluginBrandFont)),
+});
+export type PluginBrand = typeof PluginBrand.Type;
+
+/** A brand file as served and checked: `/` separators, no leading `./`. */
+export const pluginBrandFilePath = (file: string) =>
+  file.replaceAll("\\", "/").replace(/^\.\//, "");
+
+/** Files a brand names, relative to the plugin folder; only these are served as brand files. */
+export function pluginBrandFiles(brand: PluginBrand): ReadonlyArray<string> {
+  return [
+    brand.logo,
+    ...(brand.favicon === undefined ? [] : [brand.favicon]),
+    brand.theme,
+    ...(brand.fonts ?? []).map((font) => font.file),
+  ].map(pluginBrandFilePath);
+}
+
+export const pluginBrandFileUrl = (pluginId: string, file: string) =>
+  `/api/plugins/${pluginId}/brand/${pluginBrandFilePath(file).split("/").map(encodeURIComponent).join("/")}`;
+
+/** A kept plugin's brand as clients load it: its files are fetched from the brand file route. */
+export const PluginBrandInfo = Schema.Struct({
+  name: Schema.String,
+  logoUrl: Schema.String,
+  faviconUrl: Schema.String,
+  themeUrl: Schema.String,
+  fonts: Schema.Array(
+    Schema.Struct({
+      family: Schema.String,
+      url: Schema.String,
+      weight: PluginBrandFont.fields.weight,
+      style: PluginBrandFont.fields.style,
+    }),
+  ),
+});
+export type PluginBrandInfo = typeof PluginBrandInfo.Type;
+
 export const PluginEventName = Schema.Literals([
   "thread.created",
   "thread.deleted",
@@ -180,6 +251,7 @@ export const PluginManifest = Schema.Struct({
       }),
     ),
   ),
+  brand: Schema.optionalKey(PluginBrand),
 });
 export type PluginManifest = typeof PluginManifest.Type;
 
@@ -226,6 +298,8 @@ export const PluginInfo = Schema.Struct({
   ),
   /** Safe mode is on: no plugin code runs, whatever `disabled` (the saved choice) says. */
   safeMode: Schema.optionalKey(Schema.Boolean),
+  /** A kept plugin's `brand` whose files all check out; clients pick the active one. */
+  brand: Schema.optionalKey(PluginBrandInfo),
 });
 export type PluginInfo = typeof PluginInfo.Type;
 

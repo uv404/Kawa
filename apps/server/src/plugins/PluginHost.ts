@@ -34,6 +34,10 @@ import {
   PLUGIN_MANIFEST_FILE_NAME,
   PluginError,
   PluginManifestFromJson,
+  type PluginBrand,
+  pluginBrandFilePath,
+  pluginBrandFileUrl,
+  pluginBrandFiles,
   type ConnectorError,
   type ConnectorSetInput,
   type PluginCallInput,
@@ -53,6 +57,7 @@ import {
 } from "@t3tools/contracts";
 import { PLUGIN_SHOW_MAX_INPUT_BYTES } from "@t3tools/shared/toolOutput";
 import * as ServerConfig from "../config.ts";
+import { MAX_THEME_FILE_BYTES } from "../environmentTheme.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { resolveClaudeUserConfigDir } from "../provider/ClaudeSkillSettings.ts";
 import * as PluginCheck from "./pluginCheck.ts";
@@ -190,6 +195,8 @@ export class PluginHost extends Context.Service<
      * handler, so plugins cannot delay or change Tonicode.
      */
     readonly emit: (name: string, payload: unknown) => Effect.Effect<void>;
+    /** The absolute path of a file a kept plugin's `brand` names, for the brand file route. */
+    readonly brandFile: (pluginId: string, file: string) => Effect.Effect<string | undefined>;
     /** Saves or (with `null`) deletes a connector's credential; plugins see the new status. */
     readonly setConnectorCredential: (
       input: ConnectorSetInput,
@@ -961,6 +968,60 @@ export const make = Effect.fn("PluginHost.make")(function* (
       Effect.orElseSucceed(() => true),
     );
 
+  /** What `plugin_check` says about a brand; reads only the files it names. */
+  const brandFindings = Effect.fn("PluginHost.brandFindings")(function* (
+    pluginId: string,
+    brand: PluginBrand,
+  ) {
+    const dir = dirOf(pluginId);
+    const present = new Set<string>();
+    let themeSize: number | undefined;
+    for (const file of pluginBrandFiles(brand)) {
+      const info = yield* fs.stat(path.join(dir, file)).pipe(Effect.option);
+      if (info._tag === "None" || info.value.type !== "File") continue;
+      present.add(file);
+      if (file === pluginBrandFilePath(brand.theme)) themeSize = Number(info.value.size);
+    }
+    const text =
+      themeSize !== undefined && themeSize <= MAX_THEME_FILE_BYTES
+        ? yield* fs
+            .readFileString(path.join(dir, pluginBrandFilePath(brand.theme)))
+            .pipe(Effect.orElseSucceed(() => undefined))
+        : undefined;
+    return PluginCheck.brandFindings({
+      brand,
+      present,
+      theme:
+        themeSize === undefined
+          ? undefined
+          : { size: themeSize, ...(text === undefined ? {} : { text }) },
+    });
+  });
+
+  /** A kept plugin's brand goes to clients only when its files check out, so none half-loads. */
+  const withBrand = Effect.fn("PluginHost.withBrand")(function* (info: PluginInfo) {
+    const brand = info.manifest?.brand;
+    if (brand === undefined || parseDraftPluginKey(info.id) !== undefined) return info;
+    const findings = yield* brandFindings(info.id, brand);
+    if (findings.some((finding) => finding.level === "error")) return info;
+    const url = (file: string) => pluginBrandFileUrl(info.id, file);
+    return {
+      ...info,
+      brand: {
+        name: brand.name,
+        logoUrl: url(brand.logo),
+        faviconUrl: url(brand.favicon ?? brand.logo),
+        themeUrl: url(brand.theme),
+        fonts: (brand.fonts ?? []).map((font) => ({
+          family: font.family,
+          url: url(font.file),
+          ...(font.weight === undefined ? {} : { weight: font.weight }),
+          ...(font.style === undefined ? {} : { style: font.style }),
+        })),
+      },
+    } satisfies PluginInfo;
+  });
+
   /** Loads the manifest and builds every entry, so a build error shows before anything opens. */
   const load = Effect.fn("PluginHost.load")(function* (pluginId: string, revision: string) {
     const manifest = yield* loadManifest(pluginId).pipe(Effect.result);
@@ -1055,7 +1116,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
                 }
                 if (revision === undefined) loaded.delete(id);
                 else {
-                  const info = yield* load(id, revision);
+                  const info = yield* withBrand(yield* load(id, revision));
                   loaded.set(id, info);
                   // Open views keep their channels, so the edited server code starts for them now.
                   const server = info.manifest?.server;
@@ -1805,6 +1866,9 @@ export const make = Effect.fn("PluginHost.make")(function* (
       findings.push(...PluginCheck.pendingInteractionFindings(manifest.success));
       findings.push(...PluginCheck.codeFenceRendererFindings(manifest.success));
       findings.push(...PluginCheck.settingsFindings(manifest.success));
+      if (manifest.success.brand !== undefined) {
+        findings.push(...(yield* brandFindings(pluginId, manifest.success.brand)));
+      }
       const methods = requiredMethods(manifest.success);
       if (methods.length > 0 && server === undefined) {
         findings.push({
@@ -2090,6 +2154,16 @@ export const make = Effect.fn("PluginHost.make")(function* (
     );
   });
 
+  const brandFile = (pluginId: string, file: string) =>
+    Effect.sync(() => {
+      const brand = loaded.get(pluginId)?.manifest?.brand;
+      return brand !== undefined &&
+        parseDraftPluginKey(pluginId) === undefined &&
+        pluginBrandFiles(brand).includes(file)
+        ? path.join(dirOf(pluginId), file)
+        : undefined;
+    });
+
   return PluginHost.of({
     createDraft,
     keepDraft,
@@ -2099,6 +2173,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     removeOldDrafts,
     callAgentTool,
     check,
+    brandFile,
     reload,
     list,
     diskUse,

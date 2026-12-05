@@ -1339,4 +1339,92 @@ describe("PluginHost", () => {
       expect((yield* host.createDraft("a/b", "notes").pipe(Effect.flip)).reason).toBe("not-found");
     }).pipe(Effect.provide(layerTest)),
   );
+
+  it.live("lists a brand only when its files check out, and plugin_check names each problem", () =>
+    Effect.gen(function* () {
+      const theme = JSON.stringify({
+        name: "River",
+        appearance: "light",
+        canvas: "#FBF7F0",
+        accent: "#F93F12",
+        variants: { dark: { background: "#050618" } },
+      });
+      const brand = {
+        name: "River",
+        logo: "brand/logo.svg",
+        theme: "brand/theme.json",
+        fonts: [{ family: "River Sans", file: "brand/river.woff2", weight: 400 }],
+      };
+      yield* writePlugin("river", {
+        "plugin.json": manifest("river", { brand }),
+        "brand/logo.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
+        "brand/theme.json": theme,
+        "brand/river.woff2": "font",
+      });
+      yield* writePlugin("broken-brand", {
+        "plugin.json": manifest("broken-brand", {
+          brand: { ...brand, logo: "brand/logo.png", fonts: [{ family: "X", file: "x.woff2" }] },
+        }),
+        "brand/logo.png": "png",
+        "brand/theme.json": JSON.stringify({
+          name: "Remote",
+          appearance: "dark",
+          canvas: "#000000",
+          accent: "#ffffff",
+          css: "body { background: url(https://example.com/a.png); }",
+        }),
+      });
+      yield* writePlugin("remote-font", {
+        "plugin.json": manifest("remote-font", {
+          brand: { ...brand, fonts: [{ family: "X", file: "https://fonts.example/x.woff2" }] },
+        }),
+      });
+      const host = yield* PluginHost.PluginHost;
+      const plugins = yield* host.list();
+      const river = plugins.find((plugin) => plugin.id === "river");
+      expect(river?.brand).toEqual({
+        name: "River",
+        logoUrl: "/api/plugins/river/brand/brand/logo.svg",
+        faviconUrl: "/api/plugins/river/brand/brand/logo.svg",
+        themeUrl: "/api/plugins/river/brand/brand/theme.json",
+        fonts: [
+          { family: "River Sans", url: "/api/plugins/river/brand/brand/river.woff2", weight: 400 },
+        ],
+      });
+      expect((yield* host.check("river")).findings).toEqual([]);
+
+      expect(plugins.find((plugin) => plugin.id === "broken-brand")?.brand).toBeUndefined();
+      expect((yield* host.check("broken-brand")).findings).toEqual(
+        expect.arrayContaining([
+          { level: "error", where: "brand.logo", message: "must be an SVG file." },
+          {
+            level: "error",
+            where: "brand.fonts[0].file",
+            message: "x.woff2 is not in the plugin folder.",
+          },
+          {
+            level: "error",
+            where: "brand.theme",
+            message: "its CSS loads files from the network; airgapped machines cannot.",
+          },
+          {
+            level: "warning",
+            where: "brand.theme",
+            message: 'has no "variants.light", so the brand looks the same in light mode.',
+          },
+        ]),
+      );
+      const remote = (yield* host.check("remote-font")).findings;
+      expect(remote).toHaveLength(1);
+      expect(remote[0]?.message).toContain("not a URL");
+
+      const path = yield* Path.Path;
+      const { pluginsDir } = yield* ServerConfig.ServerConfig;
+      expect(yield* host.brandFile("river", "brand/logo.svg")).toBe(
+        path.join(pluginsDir, "river", "brand/logo.svg"),
+      );
+      expect(yield* host.brandFile("river", "plugin.json")).toBeUndefined();
+      expect(yield* host.brandFile("river", "../river/plugin.json")).toBeUndefined();
+    }).pipe(Effect.provide(layerTest)),
+  );
 });
