@@ -63,3 +63,4 @@ Shared vocabulary across T3 Code. Architecture and lifecycle constraints belong 
 | Marketplace          | The one team Git repo (GitLab) plugins are installed and updated from. Its main branch is the current version of every plugin; rollback is a revert.                 |
 | Publish              | Sending a plugin to the marketplace as a merge request with a changed `version`; merging publishes it.                                                               |
 | Safe mode            | Starting with every plugin off, so a broken plugin can be disabled or removed.                                                                                       |
+| Brand                | A plugin's in-window name, logo, favicon, default theme and fonts. Kawa shows until a device picks another.                                                          |

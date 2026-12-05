@@ -2,11 +2,21 @@
 
 Plugins add UI and capabilities, and the agent writes most of them. Vocabulary is in the [glossary](./00_glossary.md#plugins).
 
-## Plugins add; they never replace built-in UI
+## Plugins add; they replace built-in UI only at a declared extension point
 
 Plugins contribute views in placements and additions in slots, next to the built-in UI. They cannot replace the composer, thread list, or message rendering. A replaceable core component has to be rewritten into a pluggable form, and every upstream change to it then conflicts with forks that merge upstream often. Adding needs only a small mount point at each placement.
 
+A plugin may replace built-in UI only where a declared extension point allows it, and only what that point names. The brand is the first: a team gives its fork its own identity (the shipped Kawa brand), and a brand replaces the in-window name, logo, favicon, default theme and fonts, nothing else. Each extension point reads data from `plugin.json` through a few reading points (`brand.ts` in the web app), so upstream changes to the components around them still merge, and turning the plugin off, safe mode, or the device's own choice returns exactly the built-in UI.
+
 Wrapping (a plugin takes over a part but renders the built-in one inside it) stays available for a specific part if a real need appears.
+
+## A brand is data, picked per device, and on by default only for Kawa
+
+A brand is a `brand` block in `plugin.json` naming local files: an SVG logo, a favicon, a theme file in the format the theme library imports, and font files. Airgapped machines cannot fetch anything, so `plugin_check` rejects URLs and theme CSS that loads remote files, and the server serves only the files a kept plugin's brand names. The plugin list carries URLs, not file contents, because it is pushed again on every plugin change.
+
+Which brand shows is client state per device, like the theme: one resolver (`brand.logic.ts`) takes the plugin list, the device's choice and safe mode. Only the plugin Tonicode ships (Kawa, seeded into the plugins folder on first start) applies to a device that never chose; any other brand needs a pick, so installing a plugin never rebrands someone by surprise. A seed marker keeps a deleted Kawa deleted, and Settings → Appearance restores it. Agents cannot change a device's brand in v1: there is no server relay to devices, and the theme MCP tools keep working.
+
+The brand's theme joins the published themes, so the theme library lists and selects it with no second theme mechanism, and it stands in for "system" only while the device has no theme choice of its own. Fonts load as `FontFace` objects from bytes, which the desktop's font CSP allows without a URL, and set `--font-sans` in a stylesheet so the user's own font still wins. The last active brand (name, logo and favicon as data URLs, theme id) is cached so a start paints it before connecting.
 
 ## Views run in the app window, not in a sandbox
 
