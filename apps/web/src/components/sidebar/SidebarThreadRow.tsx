@@ -1,3 +1,4 @@
+import { useBrandText } from "../../brand";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -985,6 +986,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           className: "text-muted-foreground",
         }
       : runStatus;
+  const brandStatusLabel = useBrandText(
+    status === "working" && thread.goal?.status !== "active"
+      ? "status.running"
+      : status === "waiting"
+        ? "status.waiting"
+        : status === "failed"
+          ? "status.failed"
+          : topStatus?.icon === "done"
+            ? "status.done"
+            : null,
+    topStatus?.label ?? "",
+  );
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
@@ -1209,7 +1222,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
+    statusLabel: pendingSync ? gt`Pending` : brandStatusLabel || null,
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1524,7 +1537,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
           >
             <AlarmClockIcon aria-hidden className="size-4 shrink-0" />
-            <span role="status">{topStatus.label}</span>
+            <span role="status">{brandStatusLabel}</span>
           </button>
         }
         label={
@@ -1539,7 +1552,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {/* Not a live region: a collapsed sidebar is inert, so
             BackgroundThreadAnnouncer and the open thread's
             timeline speak status changes instead. */}
-        {topStatus.label}
+        {brandStatusLabel}
         {status === "preparing" || status === "working" ? (
           <span aria-hidden>
             <WorkingDuration
@@ -1880,7 +1893,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} className="size-3" />
-                      {topStatus.label}
+                      {brandStatusLabel}
                     </span>
                   ) : (
                     <span className="text-xs">

@@ -36,3 +36,47 @@ export function resolveActiveBrand(input: {
   const wanted = input.choice ?? DEFAULT_INSTALLED_BRAND_PLUGIN_ID;
   return options.find((option) => option.pluginId === wanted) ?? null;
 }
+
+type BrandVocabulary = NonNullable<PluginBrandInfo["vocabulary"]>;
+export type BrandNounTerm = "agent" | "subagent" | "project" | "thread" | "worktree" | "merge";
+export type BrandTextTerm = Exclude<keyof BrandVocabulary, BrandNounTerm | "locales">;
+
+function localizedVocabulary(vocabulary: BrandVocabulary | undefined, locale: string) {
+  return { ...vocabulary?.locales?.[locale.split("-")[0]!], ...vocabulary?.locales?.[locale] };
+}
+
+export function resolveBrandText(
+  brand: PluginBrandInfo | undefined,
+  term: BrandTextTerm,
+  locale: string,
+  fallback: string,
+): string {
+  return (
+    localizedVocabulary(brand?.vocabulary, locale)?.[term] ?? brand?.vocabulary?.[term] ?? fallback
+  );
+}
+
+export function resolveBrandNoun(
+  brand: PluginBrandInfo | undefined,
+  term: BrandNounTerm,
+  locale: string,
+  fallback: string,
+  count?: number,
+): string {
+  const vocabulary = brand?.vocabulary;
+  const localized = {
+    ...vocabulary?.locales?.[locale.split("-")[0]!]?.[term],
+    ...vocabulary?.locales?.[locale]?.[term],
+  };
+  const defaults = vocabulary?.[term];
+  const form = count === undefined ? "other" : new Intl.PluralRules(locale).select(count);
+  const label = count === 0 ? (localized?.zero ?? defaults?.zero) : undefined;
+  return (
+    label ??
+    localized?.[form] ??
+    defaults?.[form] ??
+    (form === "one" ? undefined : localized?.other) ??
+    (form === "one" ? undefined : defaults?.other) ??
+    fallback
+  );
+}

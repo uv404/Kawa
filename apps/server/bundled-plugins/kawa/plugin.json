@@ -2,14 +2,55 @@
   "id": "kawa",
   "name": "Kawa",
   "description": "The Kawa brand for Tonicode: many koi, one river. Name, logo, theme and the pond widget.",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "server": "server/index.ts",
   "brand": {
     "name": "Kawa",
     "logo": "brand/logo.svg",
     "favicon": "brand/favicon.svg",
     "theme": "brand/theme.json",
-    "themes": ["brand/sumi.json"]
+    "themes": ["brand/sumi.json"],
+    "vocabulary": {
+      "agent": {
+        "one": "Koi",
+        "other": "Koi"
+      },
+      "project": {
+        "one": "Tributary",
+        "other": "Tributaries"
+      },
+      "thread": {
+        "one": "Fry",
+        "other": "Fry"
+      },
+      "subagent": {
+        "one": "Fry",
+        "other": "Fry"
+      },
+      "merge": {
+        "one": "Confluence",
+        "other": "Confluences"
+      },
+      "status.running": "Swimming",
+      "status.waiting": "Waiting in the river",
+      "status.failed": "Caught in the reeds",
+      "status.done": "Resting",
+      "emptyState.title": "Many koi, one river.",
+      "emptyState.body": "Choose a tributary and start a conversation with your koi.",
+      "composer.placeholder": "Where should the river take us?"
+    },
+    "fonts": [
+      {
+        "family": "Zen Maru Gothic",
+        "file": "brand/ZenMaruGothic-Latin-Regular.woff2",
+        "weight": 400
+      },
+      {
+        "family": "Zen Maru Gothic",
+        "file": "brand/ZenMaruGothic-Latin-Bold.woff2",
+        "weight": 700
+      }
+    ]
   },
   "views": [
     {

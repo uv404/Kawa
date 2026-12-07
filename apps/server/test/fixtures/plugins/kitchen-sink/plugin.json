@@ -1,12 +1,27 @@
 {
   "id": "kitchen-sink",
   "name": "Kitchen sink",
-  "description": "A view using the app's select, a sortable list and a themed chart.",
+  "description": "Shared controls, a sortable board, a filterable resizable table, charts, overlays and view states.",
   "version": "1.0.0",
   "settings": [
-    { "key": "team", "title": "Team", "type": "text", "default": "core" },
-    { "key": "rows", "title": "Rows", "type": "number", "default": 5 },
-    { "key": "compact", "title": "Compact", "type": "boolean", "default": false },
+    {
+      "key": "team",
+      "title": "Team",
+      "type": "text",
+      "default": "core"
+    },
+    {
+      "key": "rows",
+      "title": "Rows",
+      "type": "number",
+      "default": 5
+    },
+    {
+      "key": "compact",
+      "title": "Compact",
+      "type": "boolean",
+      "default": false
+    },
     {
       "key": "sort",
       "title": "Sort",
@@ -22,6 +37,14 @@
       "icon": "layout-dashboard",
       "entry": "views/Board.tsx",
       "placements": ["side-panel", "page", "home-widget"]
+    },
+    {
+      "id": "overlays",
+      "title": "Overlay checks",
+      "icon": "panel-top",
+      "entry": "views/Overlays.tsx",
+      "placements": ["status-item", "home-widget", "side-panel", "page"]
     }
-  ]
+  ],
+  "server": "server/index.ts"
 }

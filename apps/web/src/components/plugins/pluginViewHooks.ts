@@ -12,7 +12,13 @@ import {
 } from "react";
 
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
-import { pluginEnvironment } from "~/state/plugins";
+import { pluginEnvironment, usePluginSnapshot } from "~/state/plugins";
+import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import { useNavigate } from "@tanstack/react-router";
+import { type ThreadId } from "@t3tools/contracts";
+import { readThreadGrid, updateThreadGrid, useThreadGrid } from "../../threadGridStore";
+import { resolveThreadLayoutCommand, type ThreadLayoutCommand } from "../../threadLayoutCommands";
+import { buildThreadRouteParams } from "../../threadRoutes";
 
 const PLUGIN_REFRESH_MIN_MS = 30_000;
 
@@ -30,6 +36,59 @@ const usePluginViewTarget = () => {
   if (target === null) throw new Error("Plugin hooks only work inside a plugin view.");
   return target;
 };
+
+/** Device-owned layout actions. Opening a thread uses the plugin's environment by default. */
+export function usePluginLayout() {
+  const view = usePluginViewTarget();
+  const [state] = useThreadGrid();
+  const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
+  const primaryPlugins = usePluginSnapshot(primaryEnvironmentId);
+  const plugins = usePluginSnapshot(view.environmentId);
+  const safeMode =
+    (primaryPlugins?.some((plugin) => plugin.safeMode) ?? false) ||
+    (plugins?.some((plugin) => plugin.safeMode) ?? false);
+  const navigate = useNavigate();
+  const run = (command: ThreadLayoutCommand) => {
+    if (safeMode) return { ok: false as const, reason: "safe-mode" as const };
+    if (!view.shown) return { ok: false as const, reason: "view-hidden" as const };
+    const result = resolveThreadLayoutCommand(readThreadGrid(), command);
+    if (!result.ok) return result;
+    updateThreadGrid(() => result.state);
+    if (result.target?.kind === "server")
+      void navigate({
+        to: "/$environmentId/$threadId",
+        params: buildThreadRouteParams(result.target.threadRef),
+      });
+    else if (result.target?.kind === "draft")
+      void navigate({ to: "/draft/$draftId", params: { draftId: result.target.draftId } });
+    else if (command.method === "part.hide" || command.method === "part.focus")
+      void navigate({ to: "/" });
+    return { ok: true as const, part: result.part };
+  };
+  return {
+    mode: safeMode ? "classic" : state.mode,
+    focusedPart: safeMode || state.mode === "classic" ? "main" : state.focusedPartId,
+    parts:
+      safeMode || state.mode === "classic"
+        ? ["main"]
+        : ["t1", "t2", "t3", "t4"].filter((id) => !state.hidden.some((hidden) => hidden === id)),
+    openThread: (input: { threadId: ThreadId; environmentId?: EnvironmentId; part?: string }) =>
+      run({
+        method: "thread.open",
+        part: input.part,
+        target: {
+          kind: "server",
+          threadRef: {
+            environmentId: input.environmentId ?? view.environmentId,
+            threadId: input.threadId,
+          },
+        },
+      }),
+    focusPart: (part: string) => run({ method: "part.focus", part }),
+    showPart: (part: string) => run({ method: "part.show", part }),
+    hidePart: (part: string) => run({ method: "part.hide", part }),
+  };
+}
 
 /** Shown in its placement and the app is in the foreground. */
 const useViewActive = (shown: boolean) =>
@@ -66,6 +125,35 @@ export function usePluginRefresh<T>(
 ): { readonly value: T | undefined; readonly error: string | undefined } {
   const target = usePluginViewTarget();
   const active = useViewActive(target.shown);
+  return useRefresh(load, everyMs, active);
+}
+
+export function usePluginPreviewRefresh<T>(load: () => Promise<T>, everyMs: number) {
+  return useRefresh(load, everyMs, true);
+}
+
+export function pluginPreviewChannel(): undefined {
+  return undefined;
+}
+
+const unavailablePreviewLayout = () => ({
+  ok: false as const,
+  reason: "preview-unavailable" as const,
+});
+
+export function pluginPreviewLayout() {
+  return {
+    mode: "classic" as const,
+    focusedPart: null,
+    parts: [] as string[],
+    openThread: unavailablePreviewLayout,
+    focusPart: unavailablePreviewLayout,
+    showPart: unavailablePreviewLayout,
+    hidePart: unavailablePreviewLayout,
+  };
+}
+
+function useRefresh<T>(load: () => Promise<T>, everyMs: number, active: boolean) {
   const [state, setState] = useState<{ readonly value: T | undefined; readonly error?: string }>({
     value: undefined,
   });

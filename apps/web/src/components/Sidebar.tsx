@@ -1,3 +1,4 @@
+import { useBrandText } from "../brand";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
@@ -949,6 +950,7 @@ function readRouteThreadKey(router: AnyRouter): string | null {
 
 export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
   const gt = useGT();
+  const workingLabel = useBrandText("status.running", gt({ context: "sidebar section" })`Working`);
   const messages = useMessages();
   const {
     projects,
@@ -3928,7 +3930,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="working-shelf-header"
                               marker="working-header"
                               className="mt-auto"
-                              label={gt({ context: "sidebar section" })`Working`}
+                              label={workingLabel}
                               count={workingThreads.length}
                               toggle={{
                                 expanded: workingShelfExpanded,

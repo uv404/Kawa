@@ -6,7 +6,7 @@ Plugins add UI and capabilities, and the agent writes most of them. Vocabulary i
 
 Plugins contribute views in placements and additions in slots, next to the built-in UI. They cannot replace the composer, thread list, or message rendering. A replaceable core component has to be rewritten into a pluggable form, and every upstream change to it then conflicts with forks that merge upstream often. Adding needs only a small mount point at each placement.
 
-A plugin may replace built-in UI only where a declared extension point allows it, and only what that point names. The brand is the first: a team gives its fork its own identity (the shipped Kawa brand), and a brand replaces the in-window name, logo, favicon, default theme and fonts, nothing else. Each extension point reads data from `plugin.json` through a few reading points (`brand.ts` in the web app), so upstream changes to the components around them still merge, and turning the plugin off, safe mode, or the device's own choice returns exactly the built-in UI.
+A plugin may replace built-in UI only where a declared extension point allows it, and only what that point names. The brand is the first: a team gives its fork its own identity (the shipped Kawa brand), and a brand supplies the in-window name, logo, favicon, default theme, fonts and a limited vocabulary. Vocabulary applies to standalone labels, with the translated built-in label as fallback. Each extension point reads data from `plugin.json` through a few reading points (`brand.ts` in the web app), so upstream changes to the components around them still merge, and turning the plugin off, safe mode, or the device's own choice returns exactly the built-in UI.
 
 Wrapping (a plugin takes over a part but renders the built-in one inside it) stays available for a specific part if a real need appears.
 
@@ -18,6 +18,12 @@ Which brand shows is client state per device, like the theme: one resolver (`bra
 
 The brand's theme joins the published themes, so the theme library lists and selects it with no second theme mechanism, and it stands in for "system" only while the device has no theme choice of its own. Fonts load as `FontFace` objects from bytes, which the desktop's font CSP allows without a URL, and set `--font-sans` in a stylesheet so the user's own font still wins. The last active brand (name, logo and favicon as data URLs, theme id) is cached so a start paints it before connecting.
 
+Vocabulary changes standalone labels and the default composer hint. It never rewrites rendered sentences or translation hashes. The closed term set is in the brand schema; locale and base-language overrides fall back to the brand's default text, then the translated built-in label. Nouns carry explicit plural forms because Kawa's irregular words cannot be derived from English suffixes. `brand.logic.ts` owns resolution so switching brands, disabling a plugin and safe mode share the same fallback.
+
+Bundled plugin upgrades compare installed files with the previous seed fingerprints. A local edit or deletion survives subsequent builds, and a changed manifest makes the whole plugin user-owned. Empty markers from older builds can migrate only a recognized shipped Kawa manifest. The marker survives plugin removal so an upgrade cannot undo deletion. Runtime archives carry the same bundled plugin folder beside the executable.
+
+Draft brands are available only to the isolated `plugin_preview` origin. Its route serves the selected brand's validated files, and its page renders the name, logo, theme and fonts before capture. It never changes the device's brand choice or publishes draft brand assets through the ordinary brand route.
+
 ## Views run in the app window, not in a sandbox
 
 Plugin views are React components rendered in the app's own window with its component library and theme, inside an error boundary. Sandboxed iframes (how `html_render` works) were rejected because views need the real components, drag and drop across the app, and to stay cheap when many are always on (home widgets, status items). This is full trust, acceptable only where every plugin comes from a trusted team.
@@ -27,6 +33,25 @@ A view shares the host's React through `globalThis.__tonicodePluginRuntime`, so 
 The shared set (React, `tonicode`, `tonicode/ui`, `lucide-react`, `recharts`, `@dnd-kit/*`) is the plugins' contract with the app: an upstream bump of one of these libraries reaches every kept plugin. The heavy ones load the first time a view imports one; the client reads the runtime lookups in the built source before it runs the view, so the app's own bundle does not grow. Charts use the theme's `--chart-1…5` tokens, which are built on semantic colors, so they follow light, dark and custom themes.
 
 An error boundary catches thrown errors, not hangs: a view with an infinite loop freezes the window. Safe mode and crash detection on the next start are the way out, and the agent's text-only check loop is meant to catch problems before the user sees them.
+
+## Shared UI stays small because every kept plugin uses the app's version
+
+Controls are exported through `pluginUiModule.ts`; app navigation, editor and document-rendering
+state stays private. Tables compose the existing table controls with view-owned sorting, filtering
+and column widths; boards compose the shared dnd-kit modules. Keeping those recipes in the
+kitchen-sink fixture avoids another grid or board dependency that an upstream merge must preserve.
+The shared-export compatibility snapshot makes dropped names visible during an upstream update.
+
+A drag context belongs to one mounted view. Cross-view dragging and chat autoscroll have no shared
+ownership contract, so v1 uses explicit actions there. Plugin file-drop targets are excluded from
+composer attachments. Views opt in to file drops and consume their events. Overlay primitives portal
+to the document; views use focused-element keyboard handlers so they do not take over app shortcuts.
+Status items use a compact view with portaled controls, while larger views adapt to their container.
+Large lists are paged at the source; no host virtualization API is promised to plugins.
+
+The view bundler diagnoses unshared bare imports before they accidentally resolve from the host's
+node_modules. A plugin's own installed browser dependencies continue to bundle, while React and
+the shared controls always come from the host to preserve hook and theme ownership.
 
 ## Safe mode is server state; the crash offer belongs to the window
 
@@ -131,3 +156,9 @@ How to build a plugin is text in `packages/shared/src/pluginAuthoring.ts`, retur
 ## Events notify; they never wait
 
 Server code subscribes with `api.on(name, handler)` (`thread.created`, `thread.deleted`, `turn.finished`). The host follows live application events and only posts a message to each subscribed worker: it never waits for a handler, and a handler's result or error stays in the worker, so a slow or broken plugin cannot delay or change Tonicode. `turn.finished` is a run reaching a terminal status; runs are updated again after they end, so recent run ids are de-duplicated. Server code subscribes when it starts, so a plugin lists the events it handles in `"events"` in `plugin.json`, and the host starts its server code to deliver one when nothing of it is running, as it does for agent tools. Each delivery waits for the worker to finish starting, because its `api.on` subscriptions are only known then, and the event stream forks each emit so a slow start holds up nobody.
+
+## Layout ownership stays on the device
+
+The built-in four-thread grid uses stable part ids and stores environment-qualified thread assignments on the device. Sticky focus determines which pane receives sidebar navigation and global chat commands. Draft promotion updates the owning pane independently of the current route. The URL follows the focused conversation, while Settings retains its own route. Missing or archived threads clear only their pane, and disconnected environments keep their assignments.
+
+Plugin views access this boundary through `useLayout` from `tonicode`. Its bounded open, focus, show and hide commands resolve explicit part ids and return the actual recipient. Unknown or hidden targets and a layout with no visible chat return explicit results. Opening an already visible thread focuses its existing pane, preventing competing composers and scroll owners. Classic has one implicit `main` part. Safe mode uses Classic and rejects plugin layout commands. This is a client-owned navigation boundary, so server plugins cannot change another device's layout.

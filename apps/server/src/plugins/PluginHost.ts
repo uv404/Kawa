@@ -35,6 +35,7 @@ import {
   PluginError,
   PluginManifestFromJson,
   type PluginBrand,
+  type PluginBrandInfo,
   pluginBrandFilePath,
   pluginBrandFileUrl,
   pluginBrandFiles,
@@ -62,6 +63,7 @@ import { MAX_THEME_FILE_BYTES } from "../environmentTheme.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { resolveClaudeUserConfigDir } from "../provider/ClaudeSkillSettings.ts";
 import * as PluginCheck from "./pluginCheck.ts";
+import { seedBundledPlugin } from "./bundledPlugins.ts";
 import * as Connectors from "./Connectors.ts";
 import * as PluginStorage from "./PluginStorage.ts";
 import * as PluginToolInput from "./pluginToolInput.ts";
@@ -199,7 +201,12 @@ export class PluginHost extends Context.Service<
     /** Copies a plugin shipped with the build into the plugins folder again, after a delete. */
     readonly restoreBundled: (pluginId: string) => Effect.Effect<void, PluginError>;
     /** The absolute path of a file a kept plugin's `brand` names, for the brand file route. */
-    readonly brandFile: (pluginId: string, file: string) => Effect.Effect<string | undefined>;
+    readonly brandFile: (
+      pluginId: string,
+      file: string,
+      preview?: boolean,
+    ) => Effect.Effect<string | undefined>;
+    readonly previewBrand: (pluginId: string) => Effect.Effect<PluginBrandInfo | undefined>;
     /** Saves or (with `null`) deletes a connector's credential; plugins see the new status. */
     readonly setConnectorCredential: (
       input: ConnectorSetInput,
@@ -262,6 +269,34 @@ const sharedRuntimeModules: EsbuildPlugin = {
       path: args.path,
       namespace: SHARED_RUNTIME_NAMESPACE,
     }));
+    build.onResolve({ filter: /^[^./\\]/ }, async (args) => {
+      if (
+        args.kind === "entry-point" ||
+        args.kind === "url-token" ||
+        args.pluginData?.tonicodeResolve
+      )
+        return;
+      const resolved = await build.resolve(args.path, {
+        kind: args.kind,
+        importer: args.importer,
+        resolveDir: args.resolveDir,
+        pluginData: { tonicodeResolve: true },
+      });
+      const pluginModules = `${build.initialOptions.absWorkingDir!.replaceAll("\\", "/")}/node_modules/`;
+      if (
+        resolved.errors.length === 0 &&
+        resolved.path.replaceAll("\\", "/").startsWith(pluginModules)
+      ) {
+        return { ...resolved, pluginData: undefined };
+      }
+      return {
+        errors: [
+          {
+            text: `Plugin view import "${args.path}" is not shared. Use tonicode/ui for controls and tables, recharts for charts, or @dnd-kit/core and @dnd-kit/sortable for drag and drop. Keep navigation in view state. Other browser dependencies must be installed in this plugin's own package.json and node_modules.`,
+          },
+        ],
+      };
+    });
     build.onLoad({ filter: /.*/, namespace: SHARED_RUNTIME_NAMESPACE }, (args) => ({
       contents: `module.exports = globalThis.__tonicodePluginRuntime[${JSON.stringify(args.path)}];`,
       loader: "js",
@@ -1002,9 +1037,13 @@ export const make = Effect.fn("PluginHost.make")(function* (
   });
 
   /** A kept plugin's brand goes to clients only when its files check out, so none half-loads. */
-  const withBrand = Effect.fn("PluginHost.withBrand")(function* (info: PluginInfo) {
+  const withBrand = Effect.fn("PluginHost.withBrand")(function* (
+    info: PluginInfo,
+    preview = false,
+  ) {
     const brand = info.manifest?.brand;
-    if (brand === undefined || parseDraftPluginKey(info.id) !== undefined) return info;
+    if (brand === undefined || (!preview && parseDraftPluginKey(info.id) !== undefined))
+      return info;
     const findings = yield* brandFindings(info.id, brand);
     if (findings.some((finding) => finding.level === "error")) return info;
     const url = (file: string) => pluginBrandFileUrl(info.id, file);
@@ -1015,6 +1054,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
         logoUrl: url(brand.logo),
         faviconUrl: url(brand.favicon ?? brand.logo),
         themeUrl: url(brand.theme),
+        ...(brand.vocabulary === undefined ? {} : { vocabulary: brand.vocabulary }),
         ...(brand.themes === undefined
           ? {}
           : {
@@ -2176,17 +2216,20 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const seededMarker = (pluginId: string) => path.join(config.pluginsDir, `.seeded-${pluginId}`);
   const copyBundled = Effect.fn("PluginHost.copyBundled")(function* (pluginId: string) {
     if (bundledDir === undefined) return;
-    const target = dirOf(pluginId);
-    if (!(yield* fileExists(target))) yield* fs.copy(path.join(bundledDir, pluginId), target);
-    yield* fs.writeFileString(seededMarker(pluginId), "");
+    yield* seedBundledPlugin({
+      source: path.join(bundledDir, pluginId),
+      target: dirOf(pluginId),
+      marker: seededMarker(pluginId),
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+    );
   });
-  // Once per plugin: the marker stays after a delete, so deleting a shipped plugin sticks.
   yield* fs.makeDirectory(config.pluginsDir, { recursive: true }).pipe(Effect.ignore);
   yield* Effect.forEach(
     bundledIds,
     (pluginId) =>
-      fileExists(seededMarker(pluginId)).pipe(
-        Effect.flatMap((seeded) => (seeded ? Effect.void : copyBundled(pluginId))),
+      copyBundled(pluginId).pipe(
         Effect.catch((error) =>
           Effect.logWarning("could not seed a bundled plugin", { pluginId, error }),
         ),
@@ -2198,15 +2241,25 @@ export const make = Effect.fn("PluginHost.make")(function* (
     if (!bundledIds.includes(pluginId)) {
       return yield* new PluginError({ pluginId, reason: "not-found" });
     }
+    if (!(yield* fileExists(dirOf(pluginId)))) {
+      yield* fs
+        .remove(seededMarker(pluginId), { force: true })
+        .pipe(Effect.mapError(writeFailed(pluginId)));
+    }
     yield* copyBundled(pluginId).pipe(Effect.mapError(writeFailed(pluginId)));
     yield* refresh(new Set([pluginId]));
   }, mutationLock.withPermits(1));
 
-  const brandFile = (pluginId: string, file: string) =>
+  const previewBrand = Effect.fn("PluginHost.previewBrand")(function* (pluginId: string) {
+    const info = (yield* list()).find((plugin) => plugin.id === pluginId);
+    return info === undefined ? undefined : (yield* withBrand(info, true)).brand;
+  });
+
+  const brandFile = (pluginId: string, file: string, preview = false) =>
     Effect.sync(() => {
       const brand = loaded.get(pluginId)?.manifest?.brand;
       return brand !== undefined &&
-        parseDraftPluginKey(pluginId) === undefined &&
+        (preview || parseDraftPluginKey(pluginId) === undefined) &&
         pluginBrandFiles(brand).includes(file)
         ? path.join(dirOf(pluginId), file)
         : undefined;
@@ -2223,6 +2276,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     check,
     restoreBundled,
     brandFile,
+    previewBrand,
     reload,
     list,
     diskUse,

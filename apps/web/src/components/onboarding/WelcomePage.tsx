@@ -52,7 +52,7 @@ import { hasCloudPublicConfig } from "../../cloud/publicConfig";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { retryClerkLoad, useClerkLoadFailed } from "../clerk/clerkLoadFailure";
-import { useActiveBrand } from "../../brand";
+import { useActiveBrand, useBrandPluralLabel, useBrandText } from "../../brand";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
 import { completeOnboarding } from "../../onboarding/firstRun";
 import {
@@ -141,6 +141,8 @@ export function WelcomePage({
   const { environments } = useEnvironments();
   const gt = useGT();
   const brand = useActiveBrand();
+  const emptyTitle = useBrandText("emptyState.title", "");
+  const emptyBody = useBrandText("emptyState.body", "");
   const label =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
     gt`this computer`;
@@ -293,7 +295,9 @@ export function WelcomePage({
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
           <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-12 pb-8 sm:pt-20">
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              {brand === null ? (
+              {emptyTitle !== "" ? (
+                emptyTitle
+              ) : brand === null ? (
                 <T>Welcome to T3 Code</T>
               ) : (
                 <T>
@@ -310,6 +314,9 @@ export function WelcomePage({
                 .
               </T>
             </p>
+            {emptyBody !== "" ? (
+              <p className="mt-2 text-sm text-muted-foreground">{emptyBody}</p>
+            ) : null}
             <div className="mt-10 border-t border-border/60">
               <AgentsSection
                 environmentId={environmentId}
@@ -490,6 +497,7 @@ function AgentsSection({
 }) {
   const { providers, serverConfig, checking, found, available } = useWelcomeAgents(environmentId);
   const gt = useGT();
+  const sectionLabel = useBrandPluralLabel("agent", gt`Agents`);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
@@ -689,7 +697,7 @@ function AgentsSection({
   ].filter((note) => note !== null);
 
   return (
-    <WelcomeSection title={gt`Agents`}>
+    <WelcomeSection title={sectionLabel}>
       {found.map((provider) => (
         <AgentRow
           key={provider.instanceId}
@@ -840,6 +848,7 @@ function FindProjectsSection({
   readonly onFind: () => void;
 }) {
   const gt = useGT();
+  const sectionLabel = useBrandPluralLabel("project", gt`Projects`);
   const { label: importSourcesLabel, count: importSourceCount } =
     useImportSourcesLabel(environmentId);
   const { providers, serverConfig } = useWelcomeAgents(environmentId);
@@ -870,7 +879,7 @@ function FindProjectsSection({
   };
   if (importSourceCount === 0) return null;
   return (
-    <WelcomeSection title={gt`Projects`}>
+    <WelcomeSection title={sectionLabel}>
       <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 py-1">
         <RowIcon>
           <FolderSearchIcon className="size-4" />
@@ -923,6 +932,7 @@ function ProjectsSection({
   readonly initiallyReviewing: boolean;
 }) {
   const gt = useGT();
+  const sectionLabel = useBrandPluralLabel("project", gt`Projects`);
   const m = useMessages();
   const { label: importSourcesLabel } = useImportSourcesLabel(environmentId);
   const [reviewing, setReviewing] = useState(initiallyReviewing);
@@ -939,7 +949,7 @@ function ProjectsSection({
   if (scan === undefined) return null;
   if (scan.isPending && candidates.length === 0) {
     return (
-      <WelcomeSection title={gt`Projects`}>
+      <WelcomeSection title={sectionLabel}>
         <p className="text-sm leading-10 text-muted-foreground">
           <T>
             Looking for projects in your <Var>{importSourcesLabel}</Var> history…
@@ -955,7 +965,7 @@ function ProjectsSection({
   );
   if (scan.error !== null && candidates.length === 0) {
     return (
-      <WelcomeSection title={gt`Projects`}>
+      <WelcomeSection title={sectionLabel}>
         <div
           role="alert"
           className="flex min-h-10 items-center justify-between gap-3 text-sm text-muted-foreground"
@@ -968,7 +978,7 @@ function ProjectsSection({
   }
   if (candidates.length === 0) {
     return scan.data?.truncated ? (
-      <WelcomeSection title={gt`Projects`}>
+      <WelcomeSection title={sectionLabel}>
         <p className="text-xs leading-10 text-muted-foreground" role="status">
           {m(SCAN_LIMIT_MESSAGE)}
         </p>
@@ -987,7 +997,7 @@ function ProjectsSection({
     selected.length < candidates.length &&
     !(selected.length === defaultKeys.length && defaultKeys.every((key) => selectedKeys.has(key)));
   return (
-    <WelcomeSection title={gt`Projects`}>
+    <WelcomeSection title={sectionLabel}>
       <div className="flex min-h-10 items-center gap-3 py-1">
         <label className="flex min-w-0 flex-1 items-center gap-3">
           <RowIcon>

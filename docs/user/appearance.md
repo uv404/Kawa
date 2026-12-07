@@ -93,3 +93,11 @@ Place a JPEG, PNG, or WebP file (up to 16 MB) next to a published theme file wit
 ```
 
 Delete the image file to remove it.
+
+## Four-thread grid
+
+Choose **Settings → Appearance → Thread layout → Four-thread grid**, or use **Layout: Four-thread grid** in the command palette. The grid starts with the current thread and recent threads from your sidebar's project scope. Each pane has its own conversation and composer.
+
+Click a pane before choosing another thread from the sidebar or command palette. That selection replaces the focused pane. Selecting a thread already visible focuses its existing pane. Pane assignments and focus are remembered on this device.
+
+Hide panes with their close buttons and restore them with **Show all panes**. **Reset grid** clears the saved assignments and chooses recent threads again. **Classic layout** returns to one conversation while keeping your grid saved. Safe mode uses Classic. On narrow windows the panes stack vertically.

@@ -135,7 +135,12 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       event.stopPropagation();
       return;
     }
-    if (!input.enabled || isCommandPaletteOpen()) return;
+    if (
+      !input.enabled ||
+      isCommandPaletteOpen() ||
+      (event.target instanceof Element && event.target.closest("[data-tonicode-plugin]"))
+    )
+      return;
     const inSideChatPane = sideChatOwnerFor(event.target) !== null;
     const terminalFocusOwner = getTerminalFocusOwner();
     if (event.defaultPrevented && terminalFocusOwner === null) return;

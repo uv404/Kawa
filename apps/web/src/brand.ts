@@ -5,10 +5,15 @@ import {
   type EnvironmentTheme,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { useLocale } from "gt-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { DEFAULT_SANS_FONT_STACK } from "./appearanceFonts";
 import {
+  resolveBrandNoun,
+  resolveBrandText,
+  type BrandNounTerm,
+  type BrandTextTerm,
   type BrandOption,
   brandOptions,
   DEFAULT_INSTALLED_BRAND_PLUGIN_ID,
@@ -47,6 +52,7 @@ function readStorage(key: string): string | null {
 
 function readCachedBrand(): LoadedBrand | null {
   try {
+    if (readStorage(BRAND_CHOICE_STORAGE_KEY) === "default") return null;
     const value = JSON.parse(readStorage(ACTIVE_BRAND_STORAGE_KEY) ?? "null") as unknown;
     if (value === null || typeof value !== "object") return null;
     const brand = value as Record<string, unknown>;
@@ -115,6 +121,18 @@ const activeBrandOptionAtom = Atom.make((get): BrandOption | null | undefined =>
     : resolveActiveBrand({ plugins, choice: get(brandChoiceAtom) });
 }).pipe(Atom.withLabel("web-active-brand-option"));
 
+export function useBrandPluralLabel(term: BrandNounTerm, fallback: string): string {
+  const activeBrand = useAtomValue(activeBrandOptionAtom);
+  const locale = useLocale();
+  return resolveBrandNoun(activeBrand?.brand, term, locale, fallback);
+}
+
+export function useBrandText(term: BrandTextTerm | null, fallback: string): string {
+  const activeBrand = useAtomValue(activeBrandOptionAtom);
+  const locale = useLocale();
+  return term === null ? fallback : resolveBrandText(activeBrand?.brand, term, locale, fallback);
+}
+
 export const loadedBrandAtom = Atom.make<LoadedBrand | null>(
   typeof window === "undefined" ? null : readCachedBrand(),
 ).pipe(Atom.keepAlive, Atom.withLabel("web-loaded-brand"));
@@ -149,6 +167,7 @@ const BRAND_FONT_STYLE_ID = "t3-brand-fonts";
 async function applyBrandFonts(
   environmentId: EnvironmentId | null,
   option: BrandOption | null,
+  isCurrent: () => boolean,
 ): Promise<void> {
   for (const face of brandFonts) document.fonts.delete(face);
   brandFonts = [];
@@ -165,6 +184,7 @@ async function applyBrandFonts(
       return face.load();
     }),
   );
+  if (!isCurrent()) return;
   for (const face of faces) document.fonts.add(face);
   brandFonts = faces;
   const families = [...new Set(option.brand.fonts.map((font) => font.family))]
@@ -180,6 +200,7 @@ async function applyBrandFonts(
 async function loadBrand(
   environmentId: EnvironmentId | null,
   option: BrandOption,
+  isCurrent: () => boolean,
 ): Promise<LoadedBrand> {
   const fetchFile = (url: string) => fetchPluginBrandFile(environmentId, url);
   const loadTheme = (id: string, url: string) =>
@@ -194,7 +215,7 @@ async function loadBrand(
     loadTheme(option.pluginId, option.brand.themeUrl),
     ...(option.brand.themes ?? []).map((extra) => loadTheme(extra.id, extra.url)),
   ]);
-  appAtomRegistry.set(brandThemesAtom, [theme, ...moreThemes]);
+  if (isCurrent()) appAtomRegistry.set(brandThemesAtom, [theme, ...moreThemes]);
   return {
     pluginId: option.pluginId,
     revision: option.revision,
@@ -237,33 +258,40 @@ export function startBrandSync(): () => void {
   let syncedKey: string | null | undefined;
   const sync = (option: BrandOption | null | undefined) => {
     if (option === undefined) return;
-    const key = option === null ? null : `${option.pluginId}@${option.revision}`;
+    const environmentId = appAtomRegistry.get(localEnvironmentIdAtom);
+    const key = option === null ? null : `${environmentId}:${option.pluginId}@${option.revision}`;
     if (key === syncedKey) return;
     syncedKey = key;
     const run = ++generation;
-    const environmentId = appAtomRegistry.get(localEnvironmentIdAtom);
+    const isCurrent = () => run === generation;
     // The primary environment is reached over HTTP; others through the connection.
     const target =
       environmentId === appAtomRegistry.get(primaryEnvironmentIdAtom) ? null : environmentId;
-    void applyBrandFonts(target, option).catch((error: unknown) => {
+    void applyBrandFonts(target, option, isCurrent).catch((error: unknown) => {
       console.warn("Could not load the brand fonts", error);
     });
     if (option === null) {
       showBrand(null);
       return;
     }
-    void loadBrand(target, option).then(
+    void loadBrand(target, option, isCurrent).then(
       (brand) => {
         if (run === generation) showBrand(brand);
       },
       (error: unknown) => {
         if (run !== generation) return;
         console.warn(`Could not load the ${option.brand.name} brand`, error);
+        generation++;
+        void applyBrandFonts(null, null, () => false);
         showBrand(null);
       },
     );
   };
   const unsubscribe = subscribeAtomChanges(activeBrandOptionAtom, sync);
   sync(appAtomRegistry.get(activeBrandOptionAtom));
-  return unsubscribe;
+  return () => {
+    generation++;
+    unsubscribe();
+    void applyBrandFonts(null, null, () => false);
+  };
 }

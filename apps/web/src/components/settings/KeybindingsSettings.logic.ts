@@ -399,14 +399,6 @@ export function matchesSearchQuery(text: string, query: string): boolean {
   return text.normalize("NFC").toLowerCase().includes(query.trim().normalize("NFC").toLowerCase());
 }
 
-export function commandMatchesQuery(
-  command: KeybindingCommand,
-  query: string,
-  resolve: MessageResolver = m,
-): boolean {
-  return matchesSearchQuery(`${command} ${commandLabel(command, resolve)}`, query);
-}
-
 export function filterKeybindingRows(
   rows: ReadonlyArray<KeybindingRow>,
   query: string,

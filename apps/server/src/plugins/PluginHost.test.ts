@@ -3,6 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   isPluginEnabledForProject,
   pluginViewPlacements,
@@ -203,12 +204,42 @@ describe("PluginHost", () => {
         "@dnd-kit/core",
         "@dnd-kit/sortable",
         "@dnd-kit/utilities",
+        "@dnd-kit/modifiers",
         "lucide-react",
       ]) {
         expect(board).toContain(`globalThis.__tonicodePluginRuntime[${JSON.stringify(shared)}]`);
       }
       // Shared, not bundled: the view carries none of the libraries' own code.
       expect(board).not.toContain("recharts-surface");
+      expect(yield* host.buildView("kitchen-sink", "overlays")).toContain(
+        'globalThis.__tonicodePluginRuntime["react-dom"]',
+      );
+
+      yield* writePlugin("imports", {
+        "plugin.json": manifest("imports", {
+          views: [
+            { id: "main", title: "Imports", icon: "box", entry: "View.tsx", placements: ["page"] },
+          ],
+        }),
+        "View.tsx":
+          'import { useRouter } from "@tanstack/react-router"; export default function View() { return useRouter(); }',
+      });
+      expect((yield* host.check("imports")).findings).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            message: expect.stringContaining(
+              'Plugin view import "@tanstack/react-router" is not shared. Use tonicode/ui',
+            ),
+          }),
+        ]),
+      );
+      yield* writePlugin("imports", {
+        "View.tsx":
+          'import { value } from "private-helper"; export default function View() { return value; }',
+        "node_modules/private-helper/package.json": '{"name":"private-helper","main":"index.js"}',
+        "node_modules/private-helper/index.js": 'export const value = "private plugin dependency";',
+      });
+      expect(yield* host.buildView("imports", "main")).toContain("private plugin dependency");
 
       const result = yield* host.call({
         pluginId: "hello",
@@ -343,7 +374,7 @@ describe("PluginHost", () => {
         Effect.flip,
       );
       expect(error).toMatchObject({ reason: "build-failed" });
-      expect(error.message).toContain("views/Greeting.tsx");
+      expect(error.message).toMatch(/views[\\/]+Greeting\.tsx/);
       expect(error.message).not.toContain(pluginsDir);
     }).pipe(Effect.provide(layerTest)),
   );
@@ -515,8 +546,8 @@ describe("PluginHost", () => {
 
   it.live("measures each plugin folder with node_modules but without following links", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
+      const platform = yield* HostProcess.Platform;
       const { pluginsDir } = yield* ServerConfig.ServerConfig;
       const pluginJson = manifest("sized");
       yield* writePlugin("sized", {
@@ -525,9 +556,12 @@ describe("PluginHost", () => {
       });
       yield* writePlugin("other", { "plugin.json": manifest("other") });
       // A pnpm-style link to another folder must not be counted twice.
-      yield* fs.symlink(
-        path.join(pluginsDir, "other"),
-        path.join(pluginsDir, "sized", "node_modules", "other"),
+      yield* Effect.sync(() =>
+        NodeFS.symlinkSync(
+          path.join(pluginsDir, "other"),
+          path.join(pluginsDir, "sized", "node_modules", "other"),
+          platform === "win32" ? "junction" : "dir",
+        ),
       );
       yield* (yield* PluginHost.PluginHost).list();
 
@@ -1425,6 +1459,16 @@ describe("PluginHost", () => {
       );
       expect(yield* host.brandFile("river", "plugin.json")).toBeUndefined();
       expect(yield* host.brandFile("river", "../river/plugin.json")).toBeUndefined();
+      const draft = yield* host.createDraft("brand-preview", "river");
+      expect(
+        (yield* host.list()).find((plugin) => plugin.id === draft.pluginId)?.brand,
+      ).toBeUndefined();
+      expect((yield* host.previewBrand(draft.pluginId))?.name).toBe("River");
+      expect(yield* host.brandFile(draft.pluginId, "brand/logo.svg")).toBeUndefined();
+      expect(yield* host.brandFile(draft.pluginId, "brand/logo.svg", true)).toBe(
+        path.join(draft.folder, "brand/logo.svg"),
+      );
+      expect(yield* host.brandFile(draft.pluginId, "../river/plugin.json", true)).toBeUndefined();
     }).pipe(Effect.provide(layerTest)),
   );
 
@@ -1508,9 +1552,34 @@ describe("PluginHost", () => {
       expect(kawa?.brand?.name).toBe("Kawa");
       expect(kawa?.brand?.themes?.map((theme) => theme.id)).toEqual(["kawa-sumi"]);
       expect((yield* host.check("kawa")).findings).toEqual([]);
-      expect((yield* host.check("kawa")).findings).toEqual([]);
 
-      yield* host.remove("kawa");
+      const folder = path.join(config.pluginsDir, "kawa");
+      const manifest = path.join(folder, "plugin.json");
+      const oldManifest =
+        '{\n  "id": "kawa",\n  "name": "Kawa",\n  "description": "The Kawa brand for Tonicode: many koi, one river. Name, logo, theme and the pond widget.",\n  "version": "1.3.0",\n  "server": "server/index.ts",\n  "brand": {\n    "name": "Kawa",\n    "logo": "brand/logo.svg",\n    "favicon": "brand/favicon.svg",\n    "theme": "brand/theme.json",\n    "themes": ["brand/sumi.json"]\n  },\n  "views": [\n    {\n      "id": "pond",\n      "title": "Kawa pond",\n      "icon": "waves",\n      "entry": "views/Pond.tsx",\n      "placements": ["home-widget"]\n    }\n  ]\n}\n';
+      for (const file of [
+        "ZenMaruGothic-Latin-Regular.woff2",
+        "ZenMaruGothic-Latin-Bold.woff2",
+        "OFL-ZenMaruGothic.txt",
+      ]) {
+        yield* fs.remove(path.join(folder, "brand", file));
+      }
+      const themePath = path.join(folder, "brand", "theme.json");
+      const customized = (yield* fs.readFileString(themePath)) + "\n";
+      yield* fs.writeFileString(themePath, customized);
+      yield* fs.writeFileString(path.join(config.pluginsDir, ".seeded-kawa"), "");
+      yield* fs.writeFileString(manifest, oldManifest);
+      const upgraded = yield* startHost;
+      const upgradedKawa = (yield* upgraded.list()).find((plugin) => plugin.id === "kawa");
+      expect(upgradedKawa?.brand?.fonts.map((font) => font.weight)).toEqual([400, 700]);
+      expect(upgradedKawa?.brand?.vocabulary?.project?.other).toBe("Tributaries");
+      expect(yield* fs.readFileString(themePath)).toBe(customized);
+      const editedManifest = oldManifest.replace('"name": "Kawa"', '"name": "My Kawa"');
+      yield* fs.writeFileString(manifest, editedManifest);
+      yield* startHost;
+      expect(yield* fs.readFileString(manifest)).toBe(editedManifest);
+
+      yield* upgraded.remove("kawa");
       const restarted = yield* startHost;
       expect((yield* restarted.list()).map((plugin) => plugin.id)).not.toContain("kawa");
       expect(yield* fs.exists(path.join(config.pluginsDir, "kawa"))).toBe(false);

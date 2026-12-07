@@ -1,4 +1,5 @@
-import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+import { Outlet, createFileRoute, redirect, useLocation } from "@tanstack/react-router";
+import { useAtomValue } from "@effect/atom-react";
 
 import { ThreadRouteView } from "../components/ThreadRouteView";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
@@ -8,16 +9,29 @@ import { resolveThreadRouteTarget } from "../threadRoutes";
 import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
 import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
+import { ThreadGridView } from "../components/ThreadGridView";
+import { useThreadGrid } from "../threadGridStore";
+import { usePluginSnapshot } from "../state/plugins";
+import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
   const { shownTarget, modalOpen } = useShownThreadRouteTarget();
+  const [grid] = useThreadGrid();
+  const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
+  const plugins = usePluginSnapshot(primaryEnvironmentId);
+  const safeMode = plugins?.some((plugin) => plugin.safeMode) ?? false;
+  const pathname = useLocation({ select: (location) => location.pathname });
   return (
     <>
       {shownTarget?.kind === "server" && !modalOpen ? (
         <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
       ) : null}
-      {shownTarget ? (
+      {grid.mode === "grid" &&
+      !safeMode &&
+      (shownTarget !== null || pathname === "/" || modalOpen) ? (
+        <ThreadGridView target={shownTarget} background={modalOpen} />
+      ) : shownTarget ? (
         <ThreadRouteView target={shownTarget} background={modalOpen} />
       ) : modalOpen ? (
         <SidebarInset className="h-dvh" />

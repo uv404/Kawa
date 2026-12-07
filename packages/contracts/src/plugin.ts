@@ -137,6 +137,36 @@ export const PluginBrandFont = Schema.Struct({
 });
 export type PluginBrandFont = typeof PluginBrandFont.Type;
 
+const PluginBrandNoun = Schema.Struct({
+  one: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(32))),
+  other: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(32))),
+  zero: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(32))),
+  two: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(32))),
+  few: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(32))),
+  many: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(32))),
+});
+
+const PluginBrandVocabularyTerms = Schema.Struct({
+  agent: Schema.optionalKey(PluginBrandNoun),
+  subagent: Schema.optionalKey(PluginBrandNoun),
+  project: Schema.optionalKey(PluginBrandNoun),
+  thread: Schema.optionalKey(PluginBrandNoun),
+  worktree: Schema.optionalKey(PluginBrandNoun),
+  merge: Schema.optionalKey(PluginBrandNoun),
+  "status.running": Schema.optionalKey(TrimmedNonEmptyString),
+  "status.waiting": Schema.optionalKey(TrimmedNonEmptyString),
+  "status.failed": Schema.optionalKey(TrimmedNonEmptyString),
+  "status.done": Schema.optionalKey(TrimmedNonEmptyString),
+  "emptyState.title": Schema.optionalKey(TrimmedNonEmptyString),
+  "emptyState.body": Schema.optionalKey(TrimmedNonEmptyString),
+  "composer.placeholder": Schema.optionalKey(TrimmedNonEmptyString),
+});
+
+const PluginBrandVocabulary = Schema.Struct({
+  ...PluginBrandVocabularyTerms.fields,
+  locales: Schema.optionalKey(Schema.Record(Schema.String, PluginBrandVocabularyTerms)),
+});
+
 /**
  * Replaces the app's in-window name, logo, favicon, default theme and fonts while it is the
  * device's active brand. Every asset is a local file, for airgapped machines.
@@ -152,6 +182,7 @@ export const PluginBrand = Schema.Struct({
   /** More theme files the brand offers beside its default `theme`, each picked like any theme. */
   themes: Schema.optionalKey(Schema.Array(PluginFilePath)),
   fonts: Schema.optionalKey(Schema.Array(PluginBrandFont)),
+  vocabulary: Schema.optionalKey(PluginBrandVocabulary),
 });
 export type PluginBrand = typeof PluginBrand.Type;
 
@@ -192,6 +223,7 @@ export const PluginBrandInfo = Schema.Struct({
   logoUrl: Schema.String,
   faviconUrl: Schema.String,
   themeUrl: Schema.String,
+  vocabulary: Schema.optionalKey(PluginBrandVocabulary),
   /** The brand's extra themes; optional so clients still read lists from older servers. */
   themes: Schema.optionalKey(
     Schema.Array(Schema.Struct({ id: Schema.String, url: Schema.String })),

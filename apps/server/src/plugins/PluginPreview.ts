@@ -1,4 +1,9 @@
-import { PLUGIN_PREVIEW_PATH, type PluginPreviewInput, type ThreadId } from "@t3tools/contracts";
+import {
+  PLUGIN_PREVIEW_PATH,
+  type PluginPreviewInput,
+  type PluginBrandInfo,
+  type ThreadId,
+} from "@t3tools/contracts";
 import {
   clampHtmlRenderHeight,
   injectHtmlRenderBootstrap,
@@ -119,6 +124,23 @@ const make = Effect.gen(function* () {
           }),
       ),
     );
+    const brand = yield* host.previewBrand(input.pluginId);
+    const brandFiles = new Map<string, string>();
+    if (brand !== undefined) {
+      const urls = [
+        brand.logoUrl,
+        brand.faviconUrl,
+        brand.themeUrl,
+        ...(brand.themes ?? []).map((theme) => theme.url),
+        ...brand.fonts.map((font) => font.url),
+      ];
+      const prefix = `/api/plugins/${input.pluginId}/brand/`;
+      for (const url of urls) {
+        const file = url.slice(prefix.length).split("/").map(decodeURIComponent).join("/");
+        const location = yield* host.brandFile(input.pluginId, file, true);
+        if (location !== undefined) brandFiles.set(url, location);
+      }
+    }
     const signal = yield* Effect.abortSignal;
     return yield* Effect.tryPromise({
       try: async () => {
@@ -191,9 +213,15 @@ const make = Effect.gen(function* () {
           }
         });
 
-        await page.addInitScript((preview) => {
-          Object.assign(globalThis, { __tonicodePluginPreview: preview });
-        }, input);
+        await page.addInitScript(
+          (preview: { input: PluginPreviewInput; brand?: PluginBrandInfo }) => {
+            Object.assign(globalThis, {
+              __tonicodePluginPreview: preview.input,
+              __tonicodePluginPreviewBrand: preview.brand,
+            });
+          },
+          { input, ...(brand === undefined ? {} : { brand }) },
+        );
         if (input.appearance !== undefined)
           await page.emulateMedia({ colorScheme: input.appearance });
         // Serve the installed web build at an isolated origin. Only this view and its call binding
@@ -210,6 +238,8 @@ const make = Effect.gen(function* () {
               ? route.fulfill({ path: path.join(staticDir, "index.html") })
               : route.abort("blockedbyclient");
           }
+          const brandFile = brandFiles.get(url.pathname);
+          if (brandFile !== undefined) return route.fulfill({ path: brandFile });
           if (url.pathname === viewPath) {
             return route.fulfill({ body: bundle, contentType: "text/javascript" });
           }

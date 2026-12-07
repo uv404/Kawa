@@ -6,6 +6,7 @@ import {
   EnvironmentId,
   ProviderInstanceId,
   ThreadId,
+  PluginManifest,
   type PluginPreviewInput,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -14,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as ServerConfig from "../config.ts";
@@ -28,6 +30,8 @@ import * as PluginHost from "./PluginHost.ts";
 import * as PluginPreview from "./PluginPreview.ts";
 import * as PluginStorage from "./PluginStorage.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+
+const decodeManifestJson = Schema.decodeEffect(Schema.fromJsonString(PluginManifest));
 
 const threadId = ThreadId.make("plugin-preview-test");
 const input = {
@@ -121,7 +125,7 @@ it.live("reports an undeclared placement and a missing view file through MCP", (
     const missingView = yield* call({});
     expect(missingView.report).toContain("Accessibility snapshot\nUnavailable.");
     expect(missingView.report).toContain("View errors\n- hello: Plugin build failed");
-    expect(missingView.report).toContain("views/Greeting.tsx");
+    expect(missingView.report).toMatch(/views[\\/]+Greeting\.tsx/);
   }).pipe(
     Effect.provide(
       testLayer.pipe(
@@ -198,6 +202,46 @@ it.live.skipIf(!chromeExecutable)("renders both plugin fixtures through MCP in C
     expect(failure.report).toContain("Greeting could not load");
     expect(failure.report).toContain("missingMethod: broken-hello: Plugin server code failed");
     expect(failure.report).toContain('no method "missingMethod"');
+
+    const host = yield* PluginHost.PluginHost;
+    const draft = yield* host.createDraft(threadId, "hello");
+    const draftManifestPath = path.join(draft.folder, "plugin.json");
+    const draftManifest = yield* decodeManifestJson(yield* fs.readFileString(draftManifestPath));
+    yield* fs.copy(
+      path.join(import.meta.dirname, "../../bundled-plugins/kawa/brand"),
+      path.join(draft.folder, "brand"),
+    );
+    yield* fs.writeFileString(
+      draftManifestPath,
+      JSON.stringify({
+        ...draftManifest,
+        brand: {
+          name: "River preview",
+          logo: "brand/logo.svg",
+          theme: "brand/theme.json",
+          fonts: [{ family: "Zen Maru Gothic", file: "brand/ZenMaruGothic-Latin-Regular.woff2" }],
+        },
+      }),
+    );
+    yield* fs.writeFileString(
+      path.join(draft.folder, "views", "Greeting.tsx"),
+      `
+      import { useRefresh, useChannel, useLayout } from "tonicode";
+      export default function Greeting({ call }) {
+        const { value, error } = useRefresh(() => call("greet", { name: "Tonicode" }), 30000);
+        const channel = useChannel("status");
+        const layout = useLayout();
+        return <p>{error ?? value?.message ?? "Loading…"} {String(channel)} {layout.focusPart("t1").reason}</p>;
+      }
+      `,
+    );
+    yield* host.reload(draft.pluginId);
+    const branded = yield* call({ pluginId: draft.pluginId });
+    expect(branded.report).toContain("River preview");
+    expect(branded.report).toContain(`Hello, Tonicode, from ${draft.pluginId}'s server code.`);
+    expect(branded.report).toContain("preview-unavailable");
+    expect(branded.report).toContain("View errors\nNone.");
+    expect((yield* host.list()).find((plugin) => plugin.id === "hello")?.brand).toBeUndefined();
 
     for (const { result, report } of [hello, failure]) {
       const image = htmlRenderFromToolItem({

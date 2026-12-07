@@ -12,7 +12,14 @@ import { readDesktopPrimaryBearerToken } from "~/environments/primary/desktopAut
 
 import { fetchPluginResource } from "../../state/plugins";
 
-import { usePluginChannel, usePluginRefresh } from "./pluginViewHooks";
+import {
+  usePluginChannel,
+  usePluginRefresh,
+  usePluginLayout,
+  usePluginPreviewRefresh,
+  pluginPreviewChannel,
+  pluginPreviewLayout,
+} from "./pluginViewHooks";
 
 export type PluginCall = (method: string, input?: unknown) => Promise<unknown>;
 export type PluginFetchFile = (url: string) => Promise<Blob>;
@@ -58,11 +65,22 @@ export function sharedModulesOf(source: string): ReadonlyArray<string> {
 }
 
 async function installSharedRuntime(source: string) {
+  const hooks = globalThis.__tonicodePluginPreview
+    ? {
+        useChannel: pluginPreviewChannel,
+        useRefresh: usePluginPreviewRefresh,
+        useLayout: pluginPreviewLayout,
+      }
+    : {
+        useChannel: usePluginChannel,
+        useRefresh: usePluginRefresh,
+        useLayout: usePluginLayout,
+      };
   const runtime = (globalThis.__tonicodePluginRuntime ??= {
     react: React,
     "react/jsx-runtime": JsxRuntime,
     "react-dom": ReactDOM,
-    tonicode: { useChannel: usePluginChannel, useRefresh: usePluginRefresh },
+    tonicode: hooks,
   });
   await Promise.all(
     sharedModulesOf(source).map(async (name) => {
