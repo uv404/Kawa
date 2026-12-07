@@ -51,7 +51,6 @@ import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
-import { ThreadLayoutSettings } from "./ThreadLayoutSettings";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
   artwork: msg("Artwork"),
@@ -189,7 +188,6 @@ export function AppearanceSettingsPanel() {
       </SettingsSection>
 
       <BrandSettingsSection />
-      <ThreadLayoutSettings />
 
       <SettingsSection
         id="sidebar-banner"

@@ -269,7 +269,6 @@ exports[`preserves the shared exports kept plugin views can import 1`] = `
   ],
   "tonicode": [
     "useChannel",
-    "useLayout",
     "useRefresh",
   ],
   "tonicode/ui": [

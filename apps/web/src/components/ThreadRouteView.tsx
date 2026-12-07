@@ -58,15 +58,9 @@ export function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: 
 export function ThreadRouteView({
   target,
   background = false,
-  gridPane,
 }: {
   target: ThreadRouteTarget;
   background?: boolean;
-  gridPane?: {
-    id: string;
-    focused: boolean;
-    onTargetChange: (target: ThreadRouteTarget | null) => void;
-  };
 }) {
   const navigate = useNavigate();
   // Matches still name the thread being left while a navigation away from it loads.
@@ -149,27 +143,12 @@ export function ThreadRouteView({
   const renderState = resolveThreadRouteRenderState({
     bootstrapComplete,
     serverThreadExists: serverThreadShell !== null,
-    serverThreadDeleted:
-      serverThreadShell?.deletedAt != null || serverThreadShell?.archivedAt != null,
+    serverThreadDeleted: serverThreadShell?.deletedAt != null,
     unlistedThreadDetail,
     draftThreadExists: draftThread !== null,
     environmentUnreachable,
   });
   const environmentHasAnyThreads = environmentThreadRefs.length > 0 || environmentHasDraftThreads;
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reconciles persisted pane ownership with draft promotion and authoritative thread removal
-  useEffect(() => {
-    if (!gridPane) return;
-    if (target.kind === "draft" && draftSession === null && draftRedirect) {
-      gridPane.onTargetChange({ kind: "server", threadRef: draftRedirect });
-    } else if (
-      (target.kind === "server" && renderState === "missing") ||
-      hiddenByTagFilter ||
-      (target.kind === "draft" && draftSession === null && !draftRedirect)
-    ) {
-      gridPane.onTargetChange(null);
-    }
-  }, [gridPane, target, draftSession, draftRedirect, renderState, hiddenByTagFilter]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops and navigates the router home once a server thread is confirmed missing
   useEffect(() => {
@@ -180,13 +159,12 @@ export function ThreadRouteView({
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
       // A navigation under way, such as archive opening the project's draft, is not replaced.
-      if (environmentHasAnyThreads && !gridPane && !background && !navigating) {
+      if (environmentHasAnyThreads && !background && !navigating) {
         void navigate({ to: "/", replace: true });
       }
     }
   }, [
     background,
-    gridPane,
     bootstrapComplete,
     environmentHasAnyThreads,
     navigate,
@@ -209,7 +187,6 @@ export function ThreadRouteView({
     } else if (draftSession) {
       view = (
         <ChatView
-          gridPartId={gridPane?.id}
           key={target.draftId}
           draftId={target.draftId}
           environmentId={draftSession.environmentId}
@@ -234,7 +211,6 @@ export function ThreadRouteView({
       // Same slot and key as the server route renders, so the swap keeps this instance.
       view = (
         <ChatView
-          gridPartId={gridPane?.id}
           key={target.draftId}
           environmentId={draftRedirect.environmentId}
           threadId={draftRedirect.threadId}
@@ -261,7 +237,6 @@ export function ThreadRouteView({
   } else if (renderState === "ready" || (renderState === "loading" && serverThreadShell !== null)) {
     view = (
       <ChatView
-        gridPartId={gridPane?.id}
         key={nextHandoffKey?.key}
         environmentId={target.threadRef.environmentId}
         threadId={target.threadRef.threadId}
@@ -272,17 +247,13 @@ export function ThreadRouteView({
 
   return (
     <SidebarInset
-      className={
-        gridPane
-          ? "h-full min-h-0 overflow-hidden overscroll-y-none"
-          : "h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
-      }
+      className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
       inert={background}
     >
-      <BackgroundThreadContext value={background || (gridPane !== undefined && !gridPane.focused)}>
+      <BackgroundThreadContext value={background}>
         <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
       </BackgroundThreadContext>
-      {background || gridPane ? null : redirect}
+      {background ? null : redirect}
     </SidebarInset>
   );
 }

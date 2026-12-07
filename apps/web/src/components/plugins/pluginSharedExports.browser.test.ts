@@ -10,7 +10,7 @@ import * as Recharts from "recharts";
 import { expect, it } from "vite-plus/test";
 
 import * as Ui from "./pluginUiModule";
-import { usePluginChannel, usePluginRefresh, usePluginLayout } from "./pluginViewHooks";
+import { usePluginChannel, usePluginRefresh } from "./pluginViewHooks";
 
 it("preserves the shared exports kept plugin views can import", () => {
   const modules = {
@@ -21,7 +21,6 @@ it("preserves the shared exports kept plugin views can import", () => {
     tonicode: {
       useChannel: usePluginChannel,
       useRefresh: usePluginRefresh,
-      useLayout: usePluginLayout,
     },
     recharts: Recharts,
     "@dnd-kit/core": DndCore,

@@ -1,6 +1,4 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { setThreadLayout, updateThreadGrid } from "../threadGridStore";
-import { INITIAL_THREAD_GRID } from "../threadGrid.logic";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
@@ -1817,36 +1815,6 @@ function OpenCommandPaletteDialog(props: {
   }
 
   actionItems.push(changeThemeItem);
-  actionItems.push({
-    kind: "action",
-    value: "action:layout-grid",
-    searchTerms: ["layout", "four", "grid", "panes"],
-    title: gt`Layout: Four-thread grid`,
-    icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      setThreadLayout("grid");
-    },
-  });
-  actionItems.push({
-    kind: "action",
-    value: "action:layout-classic",
-    searchTerms: ["layout", "classic", "reset"],
-    title: gt`Layout: Classic`,
-    icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      setThreadLayout("classic");
-    },
-  });
-  actionItems.push({
-    kind: "action",
-    value: "action:layout-reset",
-    searchTerms: ["layout", "grid", "reset"],
-    title: gt`Reset grid`,
-    icon: <RotateCcwIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      updateThreadGrid((state) => ({ ...INITIAL_THREAD_GRID, mode: state.mode }));
-    },
-  });
   actionItems.push(changeAppearanceItem);
   if (changeBrandItem) actionItems.push(changeBrandItem);
 

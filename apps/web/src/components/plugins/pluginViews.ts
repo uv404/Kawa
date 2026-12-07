@@ -15,10 +15,8 @@ import { fetchPluginResource } from "../../state/plugins";
 import {
   usePluginChannel,
   usePluginRefresh,
-  usePluginLayout,
   usePluginPreviewRefresh,
   pluginPreviewChannel,
-  pluginPreviewLayout,
 } from "./pluginViewHooks";
 
 export type PluginCall = (method: string, input?: unknown) => Promise<unknown>;
@@ -69,12 +67,10 @@ async function installSharedRuntime(source: string) {
     ? {
         useChannel: pluginPreviewChannel,
         useRefresh: usePluginPreviewRefresh,
-        useLayout: pluginPreviewLayout,
       }
     : {
         useChannel: usePluginChannel,
         useRefresh: usePluginRefresh,
-        useLayout: usePluginLayout,
       };
   const runtime = (globalThis.__tonicodePluginRuntime ??= {
     react: React,

@@ -226,12 +226,11 @@ it.live.skipIf(!chromeExecutable)("renders both plugin fixtures through MCP in C
     yield* fs.writeFileString(
       path.join(draft.folder, "views", "Greeting.tsx"),
       `
-      import { useRefresh, useChannel, useLayout } from "tonicode";
+      import { useRefresh, useChannel } from "tonicode";
       export default function Greeting({ call }) {
         const { value, error } = useRefresh(() => call("greet", { name: "Tonicode" }), 30000);
         const channel = useChannel("status");
-        const layout = useLayout();
-        return <p>{error ?? value?.message ?? "Loading…"} {String(channel)} {layout.focusPart("t1").reason}</p>;
+        return <p>{error ?? value?.message ?? "Loading…"} {String(channel)}</p>;
       }
       `,
     );
@@ -239,7 +238,6 @@ it.live.skipIf(!chromeExecutable)("renders both plugin fixtures through MCP in C
     const branded = yield* call({ pluginId: draft.pluginId });
     expect(branded.report).toContain("River preview");
     expect(branded.report).toContain(`Hello, Tonicode, from ${draft.pluginId}'s server code.`);
-    expect(branded.report).toContain("preview-unavailable");
     expect(branded.report).toContain("View errors\nNone.");
     expect((yield* host.list()).find((plugin) => plugin.id === "hello")?.brand).toBeUndefined();
 
