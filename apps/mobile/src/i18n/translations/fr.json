@@ -12856,6 +12856,7 @@
   "1c86fec6cd534e04": ["Déplacer ", ["item"], " plus tard"],
   "7a9aecbb0df4bf6b": ["Déplacer ", ["item"], " vers ", ["line"]],
   "2c1b72057929c0eb": ["Retirer ", ["item"]],
+  "4ae50f4e814f3569": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Appuyez longuement sur un fil pour l'ajouter à un groupe, ou sur l'en-tête d'un groupe pour le renommer ou le dégrouper.",
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
   "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
@@ -13345,6 +13346,31 @@
   "0b27c2ea7684e0ce": [["project"], ", en échec"],
   "14f5d6a341385b4b": [["project"], ", terminé"],
   "330909a8f9f827e3": [["project"], ", en cours"],
+  "e383e5fef833243b": "Renommer le groupe",
+  "016a8894ec3445da": "Dissocier les fils",
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " fil"],
+        "other": [["shown"], " fils"]
+      }
+    ]
+  ],
+  "079c938b15263152": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " fil avec une pull request"],
+        "other": [["shown"], " fils avec une pull request"]
+      }
+    ]
+  ],
+  "3e9a8eef15d24479": "Affiche les fils du groupe.",
+  "5de57696f3ecc2e5": "Masque les fils du groupe.",
+  "0d3c18666db35887": ["Actions du groupe ", ["name"]],
   "7f26d39b2e4645a9": "Chargement",
   "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
   "2901319785f41e37": ["Supprimer ", ["title"]],
@@ -13363,6 +13389,11 @@
     ]
   ],
   "44cce1ae2a0c6181": "Organiser les fils…",
+  "e94e473de6830d10": "Groupe",
+  "f5abe37d221769d7": "Nouveau groupe…",
+  "78b96e6088c4cb45": "Retirer du groupe",
+  "f5deed8066f7edd5": "Déplacer vers le groupe",
+  "56b266bf0bdd0a1c": "Ajouter au groupe",
   "76381aba1fa60acd": "Essayez de copier à nouveau ce fil.",
   "3f2c947ba5cd21d9": "Ouvre le fil. Balayez vers la gauche pour l’archiver.",
   "efa198520bc8e843": "Ouvre le fil. Balayez vers la gauche pour les actions d’archivage et de report.",
@@ -13521,6 +13552,23 @@
   "f02adc6dc5d40680": "Cette vue de plugin s’affiche uniquement dans les apps de bureau et web.",
   "2a2fa55f8a6965af": "Objectif",
   "a49ef781dc54ea85": "Copier l’objectif",
+  "a65290b28738cfdc": "Impossible de mettre à jour le groupe",
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil n'a pas pu être mis à jour"],
+        "other": [["count"], " fils n'ont pas pu être mis à jour"]
+      }
+    ]
+  ],
+  "c2cb29128044e0d2": "Nouveau groupe",
+  "1055bdbfa8f7525f": "Les fils d'un groupe s'affichent ensemble, y compris entre projets et machines.",
+  "1d712cbfb1c36bc6": "Nom du groupe",
+  "2cec26b48868bb17": "Créer",
+  "24f4b84c739c460f": ["Dégrouper ", ["name"], " ?"],
+  "3399ff8d8652ca56": "Les fils restent dans leurs listes actuelles.",
   "ff14af278ec777a8": ["Ignorer le message de ", ["guestName"]],
   "8f08cbfce09b2162": ["Envoyer le message de ", ["guestName"]],
   "fc276e57fc0e5c99": "Impossible de partager le lien",

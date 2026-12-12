@@ -143,6 +143,7 @@ import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as PluginDistribution from "./plugins/PluginDistribution.ts";
 import * as PluginHost from "./plugins/PluginHost.ts";
@@ -1646,6 +1647,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(PluginHost.PluginHost)({}),
   Layer.mock(PluginDistribution.PluginDistribution)({}),
   Layer.mock(PluginInteractions.PluginInteractions)({}),
+  McpProviderSessions.layer,
   Layer.mock(AgentMcpServers.AgentMcpServers)({}),
   Layer.mock(ModelManifest.ModelManifest)({}),
   Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
