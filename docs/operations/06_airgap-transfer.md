@@ -19,7 +19,15 @@ users: [airgap.md](../user/airgap.md).
 
 Everything is built with `T3CODE_AIRGAP=1`, x64 only, and unsigned.
 
-## Build (outside, Windows x64 with WSL 2)
+## Build on GitHub
+
+Open **Actions → Build Kawa offline package → Run workflow**, choose the branch to build, and
+enter the package version. GitHub runs the Linux and Windows builds and smoke-tests both server
+archives. Download `Kawa-<version>-windows-x64-airgap` from the successful run's **Artifacts**
+section within 30 days. Extract the ZIP, then follow the transfer and installation steps below.
+Run the offline installation smoke test before distributing the package.
+
+## Local build (outside, Windows x64 with WSL 2)
 
 Needs internet. Use two checkouts of the same commit: one inside WSL, one on Windows (their
 `node_modules` differ). Both need Node at the version in the root `package.json` `engines.node`,
