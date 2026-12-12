@@ -41,8 +41,11 @@ const layerTest = Layer.effect(
   Layer.provideMerge(PluginStorage.layer),
   // No GitLab here: publish has to fall back to the create-merge-request link.
   Layer.provideMerge(
-    Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-      resolveLink: () => undefined,
+    Layer.succeed(SourceControlProviderRegistry.SourceControlProviderRegistry, {
+      resolveLink: () => Effect.undefined,
+      get: () => Effect.die("No provider is registered in this fixture"),
+      resolveHandle: () => Effect.die("No provider is registered in this fixture"),
+      discover: Effect.succeed([]),
       resolve: ({ cwd }) =>
         Effect.fail(
           new SourceControlProviderError({

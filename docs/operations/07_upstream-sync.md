@@ -45,16 +45,14 @@ merging into `next`.
 5. Verify, one heavy command at a time (this WSL box runs out of memory with concurrent checks):
    ```sh
    vp i
-   vp run typecheck
    vp test run <test files of every conflicted area>
-   VP_NODE_VERSION="$(node -p 'require("./package.json").engines.node')" vp run --filter t3 build:exe
    vp run check:changed <tag> --concurrency 1
    ```
-   Build the executable before landing: its import guard catches file-backed dependency loading
-   failures that source tests and the dev server cannot. Pin `VP_NODE_VERSION` for nested package
-   commands too; the server package's broader Node range can otherwise select a different runtime.
+   Build the offline package from the sync branch on GitHub before landing. The CLI executable's
+   import guard catches file-backed dependency loading failures that source tests and the dev server
+   cannot. For any local executable build, pin `VP_NODE_VERSION` to the root manifest's Node version.
    Against the tag, `check:changed` covers every fork change on top of the new upstream code.
-   `vp run typecheck` can show a misleading error far from the cause. Run
+   A workspace check can show a misleading error far from the cause. Run
    `../../node_modules/.bin/effect-tsgo tsrs --noEmit` in that package to see every error. One
    trap: Effect's `pipe` takes at most 20 steps, so a fork `Layer.provide` added to a long upstream
    pipe breaks it; fold it into an existing `Layer.provide(Layer.mergeAll(…))`.
@@ -78,5 +76,6 @@ work in these areas should keep its hook points especially small.
 
 ## CI
 
-GitHub Actions are disabled on `uv404/tonicode`: upstream workflows need upstream secrets. Verify
-locally as above. Re-enable a workflow only when it needs no upstream secrets.
+Run **Build Kawa offline package** on the sync branch for hosted Linux and Windows builds and CLI
+smoke tests. See [the airgap transfer runbook](06_airgap-transfer.md). Leave workflows that require
+upstream secrets disabled on `uv404/tonicode`.

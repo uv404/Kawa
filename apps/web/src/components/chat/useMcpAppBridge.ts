@@ -31,7 +31,7 @@ export function useMcpAppBridge(props: {
   readonly onSendMessage: ((text: string) => Promise<void>) | undefined;
   /** The user's answer, or undefined when no dialog can be shown. */
   readonly ask: (message: string) => Promise<boolean> | undefined;
-}): Pick<McpAppHostOptions, "callTool" | "sendMessage" | "updateModelContext"> {
+}) {
   const callToolCommand = useAtomCommand(mcpAppEnvironment.callTool, { reportFailure: false });
   const toolInfo = useAtomCommand(mcpAppEnvironment.toolInfo, { reportFailure: false });
   const updateModelContextCommand = useAtomCommand(mcpAppEnvironment.updateModelContext, {
@@ -47,11 +47,12 @@ export function useMcpAppBridge(props: {
   const scope = { threadId: props.threadId, itemId: props.itemId };
 
   const callTool = useStableCallback<
-    Parameters<McpAppHostOptions["callTool"]>,
+    [Parameters<McpAppHostOptions["callTool"]>[0], assertDocumentCurrent?: () => void],
     ReturnType<McpAppHostOptions["callTool"]>
-  >(async ({ name, arguments: args }) => {
+  >(async ({ name, arguments: args }, assertDocumentCurrent) => {
     const { environmentId, server } = props;
     const info = await toolInfo({ environmentId, input: { ...scope, name } });
+    assertDocumentCurrent?.();
     if (info._tag !== "Success") throw commandFailure(info);
     if (!info.value.callable) {
       throw new McpAppHostRefusal({ message: "This app cannot call that tool." });
@@ -61,6 +62,7 @@ export function useMcpAppBridge(props: {
         `${m(msg`Allow ${{ server }} to run ${{ tool: info.value.title ?? name }}?`)}\n${JSON.stringify(args, null, 2)}`,
       );
     }
+    assertDocumentCurrent?.();
     const result = await callToolCommand({
       environmentId,
       input: { ...scope, name, arguments: args },
@@ -69,19 +71,23 @@ export function useMcpAppBridge(props: {
     return result.value;
   });
 
-  const sendMessage = useStableCallback(async (text: string) => {
-    const send = props.onSendMessage;
-    if (send === undefined) {
-      throw new McpAppHostRefusal({ message: "Messages are not available here." });
-    }
-    await approve(`${m(msg`Send this message from ${{ server: props.server }}?`)}\n${text}`);
-    await send(text);
-  });
+  const sendMessage = useStableCallback(
+    async (text: string, assertDocumentCurrent?: () => void) => {
+      const send = props.onSendMessage;
+      if (send === undefined) {
+        throw new McpAppHostRefusal({ message: "Messages are not available here." });
+      }
+      await approve(`${m(msg`Send this message from ${{ server: props.server }}?`)}\n${text}`);
+      assertDocumentCurrent?.();
+      await send(text);
+    },
+  );
 
   const updateModelContext = useStableCallback<
-    Parameters<McpAppHostOptions["updateModelContext"]>,
+    [Parameters<McpAppHostOptions["updateModelContext"]>[0], assertDocumentCurrent?: () => void],
     ReturnType<McpAppHostOptions["updateModelContext"]>
-  >(async (context) => {
+  >(async (context, assertDocumentCurrent) => {
+    assertDocumentCurrent?.();
     const result = await updateModelContextCommand({
       environmentId: props.environmentId,
       input: { ...scope, ...context, conversationThreadId: props.conversationThreadId },

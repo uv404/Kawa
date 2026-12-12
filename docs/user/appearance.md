@@ -10,6 +10,8 @@ Customize T3 Code's theme, light/dark appearance, math rendering, motion, and cu
 - **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes.
   - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark), and **Material You Layout** controls Material You shapes and spacing independently of the theme.
 
+To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
+
 ## Brand
 
 A brand plugin changes the app's name, logo, browser tab icon, default theme and fonts on web and desktop. Tonicode ships with the Kawa brand turned on. To use plain Tonicode on a device, pick it under **Settings → Appearance → Brand** or with **Change brand** in the command palette; the choice is saved per device. Turning the brand's plugin off, or safe mode, also shows the default brand. If you deleted the Kawa plugin, **Restore** in the same section puts it back. Picking a theme of your own keeps it, whatever brand is on. Mobile always uses the default brand.
@@ -20,11 +22,11 @@ Git-backed projects show branch and worktree controls below the composer before 
 
 ## Math
 
-Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in messages and Markdown previews on web, desktop, and mobile.
+Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
 
 - Supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and fenced `math` blocks outside of code.
 - Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
-- Copying a formula or exporting a table preserves the raw TeX. The composer keeps TeX source editable.
+- Copying a formula or exporting a table preserves the raw TeX. The composer and sent prompts do not typeset math.
 
 ## Motion
 

@@ -261,11 +261,9 @@ function RemoveOldDraftsButton({
   if (!canManage) return null;
   const remove = async () => {
     const message = gt`Delete every draft nobody changed in the last week?`;
-    if (
-      !(
-        (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message)
-      )
-    ) {
+    if (!(
+      (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message)
+    )) {
       return;
     }
     setBusy(true);
