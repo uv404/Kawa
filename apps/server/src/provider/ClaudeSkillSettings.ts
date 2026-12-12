@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest identifies an editor revision.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest identifies an editor revision.
 import * as NodeCrypto from "node:crypto";
 
 import {

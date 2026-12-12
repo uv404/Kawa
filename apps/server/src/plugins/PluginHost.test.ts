@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads /proc to see that a killed process is gone.
+// oxlint-disable effecttsgo/node-builtin-import -- reads /proc to see that a killed process is gone.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

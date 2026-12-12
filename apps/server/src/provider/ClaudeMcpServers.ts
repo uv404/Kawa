@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest for cache keys.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest for cache keys.
 import * as NodeCrypto from "node:crypto";
 
 import {

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - hashes scope ids into folder names.
+// oxlint-disable effecttsgo/node-builtin-import -- hashes scope ids into folder names.
 import * as NodeCrypto from "node:crypto";
 
 import * as Context from "effect/Context";

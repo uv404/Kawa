@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - worker threads for plugin code, and a raw recursive watch that keeps null-filename events.
+// oxlint-disable effecttsgo/node-builtin-import -- worker threads for plugin code, and a raw recursive watch that keeps null-filename events.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
@@ -800,6 +800,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
             }),
             // A terminated worker has nobody left to answer.
             Effect.flatMap((reply) =>
+              // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node worker threads use a transfer list.
               Effect.try({ try: () => thread.postMessage(reply), catch: () => undefined }),
             ),
             Effect.ignore,
@@ -829,6 +830,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
                   error: error.message,
                 }),
               }),
+              // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node worker threads use a transfer list.
               Effect.flatMap((reply) => Effect.sync(() => thread.postMessage(reply))),
               Effect.ignore,
             ),
@@ -1414,6 +1416,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     const reply = Effect.callback<unknown, PluginError>((resume) => {
       worker.pending.set(id, resume);
       if (options.onProgress) worker.progress.set(id, options.onProgress);
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node worker threads use a transfer list.
       worker.thread.postMessage({ id, method, input, threadId: options.threadId });
       return Effect.sync(() => {
         worker.pending.delete(id);
@@ -2109,12 +2112,12 @@ export const make = Effect.fn("PluginHost.make")(function* (
     return yield* connectors.connect({ connectorId, credential });
   });
 
-  const provideApi = Effect.fn("PluginHost.provideApi")(function* (
-    namespace: string,
-    handler: PluginApiHandler,
-  ) {
-    apiProviders.set(namespace, handler);
-  });
+  const provideApi = Effect.fn("PluginHost.provideApi")(
+    (namespace: string, handler: PluginApiHandler) =>
+      Effect.sync(() => {
+        apiProviders.set(namespace, handler);
+      }),
+  );
 
   const declaresEvent = (info: PluginInfo, name: string) =>
     !failures.has(info.id) &&
@@ -2142,6 +2145,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
     const thread = worker.thread;
     // A worker that is stopping has nobody left to notify.
     yield* Effect.try({
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node worker threads use a transfer list.
       try: () => thread.postMessage({ type: "event", name, payload }),
       catch: () => undefined,
     }).pipe(Effect.ignore);

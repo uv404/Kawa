@@ -135,7 +135,11 @@ const make = Effect.gen(function* () {
     }
     const raw = yield* fs
       .readFileString(path.join(folder(connectorId), CONNECTOR_DEFINITION_FILE_NAME))
-      .pipe(Effect.mapError(() => new ConnectorError({ connectorId, reason: "not-found" })));
+      .pipe(
+        Effect.mapError(
+          (cause) => new ConnectorError({ connectorId, reason: "not-found", detail: cause._tag }),
+        ),
+      );
     const definition = yield* decodeDefinition(raw).pipe(
       Effect.mapError(
         (error) =>
@@ -216,11 +220,18 @@ const make = Effect.gen(function* () {
       return yield* new ConnectorError({ connectorId, reason: "wrong-credential-type" });
     }
     const text = yield* encodeCredential(credential).pipe(
-      Effect.mapError(() => new ConnectorError({ connectorId, reason: "write-failed" })),
+      Effect.mapError(
+        (cause) => new ConnectorError({ connectorId, reason: "write-failed", detail: cause._tag }),
+      ),
     );
     yield* secrets
       .set(connectorSecretName(connectorId), new TextEncoder().encode(text))
-      .pipe(Effect.mapError(() => new ConnectorError({ connectorId, reason: "write-failed" })));
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new ConnectorError({ connectorId, reason: "write-failed", detail: cause._tag }),
+        ),
+      );
     expired.delete(connectorId);
     PubSub.publishUnsafe(changed, undefined);
   });
@@ -231,7 +242,12 @@ const make = Effect.gen(function* () {
     }
     yield* secrets
       .remove(connectorSecretName(connectorId))
-      .pipe(Effect.mapError(() => new ConnectorError({ connectorId, reason: "write-failed" })));
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new ConnectorError({ connectorId, reason: "write-failed", detail: cause._tag }),
+        ),
+      );
     expired.delete(connectorId);
     PubSub.publishUnsafe(changed, undefined);
   });
@@ -305,7 +321,11 @@ const make = Effect.gen(function* () {
     }
     const raw = yield* fs
       .readFileString(path.join(sourceFolder, CONNECTOR_DEFINITION_FILE_NAME))
-      .pipe(Effect.mapError(() => new ConnectorError({ connectorId, reason: "not-found" })));
+      .pipe(
+        Effect.mapError(
+          (cause) => new ConnectorError({ connectorId, reason: "not-found", detail: cause._tag }),
+        ),
+      );
     const definition = yield* decodeDefinition(raw).pipe(
       Effect.mapError(
         (error) =>

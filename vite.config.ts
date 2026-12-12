@@ -388,6 +388,9 @@ export default defineConfig({
   },
   lint: {
     ignorePatterns: [
+      // Standalone plugin sources use host-provided imports and workflow globals.
+      "apps/server/bundled-plugins/**",
+      "apps/server/test/fixtures/plugins/**",
       ".repos",
       ".repos/**",
       "infra/task-cache/vendor/**",
