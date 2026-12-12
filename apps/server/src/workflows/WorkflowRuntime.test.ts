@@ -14,7 +14,6 @@ import * as Queue from "effect/Queue";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
-import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
@@ -912,28 +911,22 @@ it.effect(
   "a plugin's workflow file runs as <plugin>/<name>, and a plugin that is off starts no new runs",
   () =>
     Effect.gen(function* () {
-      const plugins = yield* SubscriptionRef.make<
-        ReadonlyArray<WorkflowRuntime.PluginWorkflowFile>
-      >([]);
-      const { runtime } = yield* setup(undefined, undefined, undefined, undefined, [], plugins);
       const path = yield* Path.Path;
       const file = path.join(
         import.meta.dirname,
         "../../test/fixtures/plugins/workflow-demo/workflows/review.ts",
       );
+      const plugins = yield* SubscriptionRef.make<
+        ReadonlyArray<WorkflowRuntime.PluginWorkflowFile>
+      >([{ pluginId: "workflow-demo", file }]);
+      const { runtime } = yield* setup(undefined, undefined, undefined, undefined, [], plugins);
       yield* Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
-        yield* SubscriptionRef.set(plugins, [{ pluginId: "workflow-demo", file }]);
-        // The file loads once the plugin list settles.
-        const started = yield* workflows
-          .start("workflow-demo/review", { topic: "docs" }, { idempotencyKey: "p1" })
-          .pipe(
-            Effect.retry({
-              while: (error) => error._tag === "WorkflowNotRegisteredError",
-              times: 30,
-              schedule: Schedule.spaced("100 millis"),
-            }),
-          );
+        const started = yield* workflows.start(
+          "workflow-demo/review",
+          { topic: "docs" },
+          { idempotencyKey: "p1" },
+        );
         yield* workflows.waitFor(started.runId, (run) => run.status === "waiting");
         // The bare name is the file's own, not the plugin's.
         const bare = yield* workflows

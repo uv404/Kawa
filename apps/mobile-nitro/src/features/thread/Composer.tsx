@@ -818,6 +818,7 @@ export function Composer(props: {
     usageLimits: local.offersUsageLimits,
     codexFeedback: local.codexFeedback && !redirectsApproval,
     freshSession: local.offersFreshSession && !redirectsApproval,
+    mcpSettings: false,
   });
   const presentation = resolveComposerSendPresentation(
     {

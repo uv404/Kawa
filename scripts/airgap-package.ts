@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalFetch:off - A sequential build runner over the release scripts.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-fetch -- This standalone runner sequences the release scripts.
 /**
  * Tonicode airgap: builds the offline transfer package with `T3CODE_AIRGAP=1`.
  * Run it in WSL (Linux runtime), then on Windows (installer, Windows `t3`), with the same `--out`.

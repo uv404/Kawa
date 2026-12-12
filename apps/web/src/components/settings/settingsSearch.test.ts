@@ -216,7 +216,7 @@ describe("searchSettings", () => {
       )
       .map((item) => item.id);
 
-    expect(blockedInAllScope).toEqual(["worktree-fast-checkout"]);
+    expect(blockedInAllScope).toEqual(["linked-environments-beta", "worktree-fast-checkout"]);
   });
 
   it("opens commit and pull request writing targets from project and checkout scopes", () => {
