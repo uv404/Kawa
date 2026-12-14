@@ -377,3 +377,25 @@ describe("default project selection", () => {
     ).toEqual({ environmentId: "first", projectId: "project" });
   });
 });
+
+it("creates a separate pane draft before navigating when the project has an empty draft", async () => {
+  testState.reset(
+    {
+      draftId: "draft-existing",
+      environmentId: "environment-ssh",
+      promotedTo: null,
+      threadId: "thread-existing",
+    },
+    { envMode: null, startFromOrigin: false },
+  );
+  const onCreateSeparateDraft = vi.fn(() => {
+    expect(testState.router.navigate).not.toHaveBeenCalled();
+  });
+  const opened = await useNewThreadHandler()(
+    { environmentId: "environment-ssh", projectId: "project-remote" } as never,
+    { onCreateSeparateDraft },
+  );
+  expect(onCreateSeparateDraft).toHaveBeenCalledExactlyOnceWith("draft-delayed");
+  expect(opened?.draftId).toBe("draft-delayed");
+  testState.completeProjectFileRead(null);
+});

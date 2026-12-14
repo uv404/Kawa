@@ -1,0 +1,304 @@
+.spatial-workspace {
+  isolation: isolate;
+  --spatial-compact-toolbar-height: 52px;
+  --spatial-stage: color-mix(in oklch, var(--background) 94%, var(--foreground));
+  --spatial-navigation-bar: var(--card);
+}
+
+/* T3's dark canvas is true black; the stage keeps the grey it had over neutral-950. */
+.dark .spatial-workspace {
+  --spatial-stage: color-mix(in oklch, var(--color-neutral-950) 95.75%, var(--foreground));
+  --spatial-navigation-bar: color-mix(in oklch, var(--color-neutral-950) 98%, var(--foreground));
+}
+
+@media (pointer: fine) {
+  .spatial-workspace {
+    --spatial-compact-toolbar-height: 40px;
+  }
+}
+
+.spatial-workspace :is(.onirigiri-workspace, .onirigiri-workspace__desktop-controls) {
+  --onirigiri-background: var(--spatial-stage);
+  --onirigiri-pane: var(--background);
+  --onirigiri-pane-raised: var(--card);
+  --onirigiri-titlebar: var(--background);
+  --onirigiri-text: var(--foreground);
+  --onirigiri-muted: var(--muted-foreground);
+  --onirigiri-edge: var(--border);
+  --onirigiri-divider: var(--border);
+  --onirigiri-focus: color-mix(in oklch, var(--muted-foreground) 40%, transparent);
+  --onirigiri-focus-ring-size: 0px;
+  --onirigiri-control: transparent;
+  --onirigiri-control-hover: var(--accent);
+  --onirigiri-control-size: 24px;
+  --onirigiri-control-icon-size: 14px;
+  --onirigiri-toolbar: transparent;
+  --onirigiri-toolbar-padding: 0px;
+  --onirigiri-compact-toolbar-min-height: var(--spatial-compact-toolbar-height);
+  --onirigiri-z-toolbar: 35;
+  --onirigiri-minimap-background: var(--card);
+  --onirigiri-minimap-border: var(--border);
+  --onirigiri-minimap-pane: color-mix(in oklch, var(--foreground) 20%, transparent);
+  --onirigiri-minimap-pane-focused: color-mix(in oklch, var(--foreground) 55%, transparent);
+}
+
+.spatial-workspace:not(.dark *) :is(.onirigiri-workspace, .onirigiri-workspace__desktop-controls) {
+  --onirigiri-focus: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+}
+
+.spatial-workspace-controls {
+  position: absolute;
+  inset-block-end: max(8px, env(safe-area-inset-bottom));
+  inset-inline-end: max(8px, env(safe-area-inset-right));
+  width: max-content;
+  max-width: calc(100% - 16px);
+  z-index: 40;
+  --workspace-reveal-duration: 180ms;
+  --workspace-reveal-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.spatial-workspace:not([data-spatial-show-grid="true"]) .onirigiri-workspace__world-grid {
+  display: none;
+}
+
+.spatial-workspace[data-spatial-compact="true"] > .spatial-workspace-controls,
+.spatial-workspace[data-spatial-navigation-bar="true"] > .spatial-workspace-controls {
+  inset-block-end: calc(
+    env(safe-area-inset-bottom) + (var(--spatial-compact-toolbar-height) - 40px) / 2
+  );
+}
+
+.spatial-workspace[data-spatial-navigation-bar="true"]
+  .onirigiri-workspace[data-compact-layout="false"] {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.spatial-workspace[data-spatial-navigation-bar="true"]
+  .onirigiri-workspace[data-compact-layout="false"]
+  > .onirigiri-workspace__stage {
+  grid-row: 1;
+}
+
+.spatial-workspace[data-spatial-navigation-bar="true"]
+  .onirigiri-workspace[data-compact-layout="false"]
+  > .onirigiri-workspace__toolbar {
+  display: flex;
+  grid-row: 2;
+  justify-content: center;
+  justify-self: stretch;
+  gap: var(--onirigiri-compact-toolbar-gap);
+  margin: 0;
+  min-height: calc(var(--spatial-compact-toolbar-height) + env(safe-area-inset-bottom));
+  padding-block: var(--onirigiri-compact-toolbar-padding-block)
+    calc(var(--onirigiri-compact-toolbar-padding-block) + env(safe-area-inset-bottom));
+  padding-inline: var(--onirigiri-compact-toolbar-padding-inline);
+  border-radius: 0;
+  background: var(--spatial-navigation-bar);
+}
+
+.spatial-workspace-controls__surface {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition:
+    background-color var(--workspace-reveal-duration),
+    border-color var(--workspace-reveal-duration);
+}
+
+.spatial-workspace-controls__surface[data-expanded="true"] {
+  background: var(--card);
+  border-color: var(--border);
+}
+
+.spatial-workspace[data-spatial-navigation-bar="true"]
+  .spatial-workspace-controls__surface[data-expanded="true"],
+.spatial-workspace[data-spatial-compact="true"]
+  .spatial-workspace-controls__surface[data-expanded="true"] {
+  border-color: transparent;
+  background-clip: padding-box;
+}
+
+.spatial-workspace[data-spatial-compact="true"]
+  .spatial-workspace-controls__surface[data-expanded="true"] {
+  background: var(--spatial-stage);
+}
+
+.spatial-workspace[data-spatial-navigation-bar="true"]:not([data-spatial-compact="true"])
+  .spatial-workspace-controls__surface[data-expanded="true"] {
+  background: var(--spatial-navigation-bar);
+}
+
+.spatial-workspace-controls__reveal {
+  interpolate-size: allow-keywords;
+  width: 0;
+  min-width: 0;
+  overflow: clip;
+  opacity: 0;
+  transform: translateX(8px);
+  visibility: hidden;
+  transition:
+    width var(--workspace-reveal-duration) var(--workspace-reveal-ease),
+    opacity var(--workspace-reveal-duration) ease-out,
+    transform var(--workspace-reveal-duration) var(--workspace-reveal-ease),
+    visibility 0s var(--workspace-reveal-duration);
+}
+
+.spatial-workspace-controls__reveal[data-expanded="true"] {
+  width: max-content;
+  opacity: 1;
+  transform: translateX(0);
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.spatial-workspace-controls__actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: max-content;
+  max-width: 100%;
+  padding-inline: 3px;
+}
+
+.spatial-workspace-controls__actions > *,
+.spatial-workspace-controls__advanced > * {
+  flex-shrink: 0;
+}
+
+.spatial-workspace-controls__advanced {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  padding-inline-end: 6px;
+  margin-inline-end: 3px;
+  border-inline-end: 1px solid var(--border);
+}
+
+.spatial-workspace-controls__options {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.spatial-workspace-controls__field {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.spatial-workspace-controls__text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding-inline: 6px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.spatial-workspace-controls__text-button:hover,
+.spatial-workspace-controls__text-button[data-popup-open] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.spatial-workspace-controls__text-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.spatial-workspace-controls__text-value {
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.spatial-workspace-controls__choices {
+  display: flex;
+  gap: 2px;
+}
+
+.spatial-workspace-controls__choices > [aria-checked="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.spatial-workspace-controls__popover {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.spatial-workspace-controls__height {
+  display: flex;
+  width: 140px;
+}
+
+.spatial-workspace-controls__height-value {
+  width: 56px;
+  font-variant-numeric: tabular-nums;
+}
+
+.spatial-workspace-controls__actions > .spatial-workspace-controls__settings {
+  order: -1;
+  flex-shrink: 1;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spatial-workspace-controls {
+    --workspace-reveal-duration: 0s;
+  }
+}
+
+.spatial-workspace .onirigiri-workspace__desktop-controls {
+  --onirigiri-focus-outline-offset: 1px;
+}
+
+.spatial-workspace {
+  container-type: inline-size;
+}
+
+.spatial-workspace
+  .onirigiri-workspace[data-compact-layout="true"]
+  > .onirigiri-workspace__toolbar {
+  background: var(--spatial-navigation-bar);
+}
+
+@container (width < 900px) {
+  .spatial-workspace-controls__surface {
+    max-width: 100%;
+  }
+  .spatial-workspace-controls__reveal[data-expanded="true"] {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+}
+
+.spatial-workspace > .onirigiri-workspace {
+  isolation: isolate;
+}
+@container (width < 900px) {
+  .spatial-workspace[data-spatial-navigation-bar="true"] > .onirigiri-workspace,
+  .spatial-workspace[data-spatial-compact="true"] > .onirigiri-workspace {
+    margin-block-end: 40px;
+  }
+}
+
+.spatial-workspace
+  .onirigiri-workspace[data-presentation-mode="normal"]
+  .onirigiri-pane:has([data-chat-header] [data-spatial-pane-controls])
+  > .onirigiri-pane__titlebar {
+  display: none;
+}

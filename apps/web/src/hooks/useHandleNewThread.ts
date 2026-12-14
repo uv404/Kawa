@@ -111,6 +111,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       envMode?: DraftThreadEnvMode;
       startFromOrigin?: boolean;
       replace?: boolean;
+      onCreateSeparateDraft?: (draftId: DraftId) => void;
       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
       prompt?: string;
     },
@@ -282,6 +283,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       markPromotedDraftThreadByRef(storedDraftThreadRef);
     }
     const emptyStoredDraftThread =
+      !options?.onCreateSeparateDraft &&
       reusableStoredDraftThread &&
       !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))
         ? reusableStoredDraftThread
@@ -369,6 +371,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     }
 
     if (
+      !options?.onCreateSeparateDraft &&
       latestActiveDraftThread &&
       currentRouteTarget?.kind === "draft" &&
       latestActiveDraftThread.logicalProjectKey === logicalProjectKey &&
@@ -423,6 +426,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       }
       seedPrompt(draftId);
       defaultEnvMode?.applyProjectFile(draftId);
+      options?.onCreateSeparateDraft?.(draftId);
       await router.navigate({
         to: "/draft/$draftId",
         params: { draftId },

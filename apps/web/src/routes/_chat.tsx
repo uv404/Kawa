@@ -1,6 +1,9 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { ThreadRouteView } from "../components/ThreadRouteView";
+import { Button } from "../components/ui/button";
+import { T } from "gt-react";
+import { lazy, Suspense, useState } from "react";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { SidebarInset } from "../components/ui/sidebar";
@@ -9,21 +12,64 @@ import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
 import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 
+const SpatialThreadWorkspace = lazy(() =>
+  import("../components/SpatialThreadWorkspace").then((module) => ({
+    default: module.SpatialThreadWorkspace,
+  })),
+);
+
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
   const { shownTarget, modalOpen } = useShownThreadRouteTarget();
+  const [spatial, setSpatial] = useState(() => {
+    try {
+      return localStorage.getItem("kawa.spatial.enabled") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const setLayout = (enabled: boolean) => {
+    setSpatial(enabled);
+    try {
+      localStorage.setItem("kawa.spatial.enabled", String(enabled));
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  };
   return (
     <>
       {shownTarget?.kind === "server" && !modalOpen ? (
         <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
       ) : null}
-      {shownTarget ? (
+      {spatial && (shownTarget || !modalOpen) ? (
+        shownTarget ? (
+          <Suspense fallback={<SidebarInset className="h-dvh" />}>
+            <SpatialThreadWorkspace
+              target={shownTarget}
+              background={modalOpen}
+              onExit={() => setLayout(false)}
+            />
+          </Suspense>
+        ) : (
+          <Outlet />
+        )
+      ) : shownTarget ? (
         <ThreadRouteView target={shownTarget} background={modalOpen} />
       ) : modalOpen ? (
         <SidebarInset className="h-dvh" />
       ) : (
         <Outlet />
       )}
+      {!spatial && shownTarget && !modalOpen ? (
+        <Button
+          className="fixed right-3 bottom-3 z-40"
+          size="xs"
+          variant="outline"
+          onClick={() => setLayout(true)}
+        >
+          <T>Spatial workspace</T>
+        </Button>
+      ) : null}
       {modalOpen ? <Outlet /> : null}
       <GlobalVoiceInputIndicator hidden={modalOpen} />
     </>

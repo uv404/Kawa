@@ -9,13 +9,15 @@ import {
 
 import { type ServerProviderSkill } from "@t3tools/contracts";
 import type { Editor } from "@tiptap/core";
-import { createElement, createRef, useEffect, useState } from "react";
+import { createElement, createRef, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, fakeTimers, render } from "../../test/render";
 
+import { SpatialEngine, type SpatialPane } from "~/spatial-engine/SpatialEngine";
+import { usePaneComposerNavigation } from "~/spatial-engine/usePaneComposerNavigation";
 import { serializeEditorDoc } from "~/composer-rich-text-doc";
 import { isMacPlatform } from "~/lib/utils";
 import { registerCommands } from "~/shortcuts/dispatcher";
@@ -136,6 +138,42 @@ async function mountEditor(...props: Parameters<typeof composer>) {
   });
 }
 
+function TearDownEditorBeforeComposer({ editor }: { editor?: Editor | undefined }) {
+  // The first sibling tears down Tiptap before the composer?s layout effect runs.
+  useLayoutEffect(() => {
+    editor?.destroy();
+  }, [editor]);
+  return null;
+}
+
+it("restores a changed draft when the old editor is destroyed during the pane commit", async () => {
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  const pane = (value: string, cursor: number, tearingDown?: Editor) => (
+    <>
+      <TearDownEditorBeforeComposer editor={tearingDown} />
+      <ComposerPromptEditor
+        editorRef={editorRef}
+        value={value}
+        cursor={cursor}
+        richTextEnabled
+        contextRecords={new Map()}
+        skills={[]}
+        disabled={false}
+        placeholder=""
+        onChange={() => {}}
+        onPaste={() => {}}
+        onCommandKeyDown={() => false}
+      />
+    </>
+  );
+
+  await using screen = await render(pane("Original draft", 0));
+  const original = editorIn(screen.container);
+  await screen.rerender(pane("Updated draft", 7, original));
+  expect(original.isDestroyed).toBe(true);
+  await vi.waitFor(() => expect(editorIn(screen.container).getText()).toBe("Updated draft"));
+  expect(editorRef.current?.readSnapshot().cursor).toBe(7);
+});
 async function replaceDomText(editor: Editor, text: string, isComposing = false) {
   await act(async () => {
     const node = editor.view.dom.querySelector("p")?.firstChild;
@@ -757,3 +795,84 @@ it.each([true])(
     await vi.waitFor(() => expect(editor.getText()).toBe("DrXaft"));
   },
 );
+
+const NAVIGATION_PANES = [
+  { id: "first", title: "First thread" },
+  { id: "middle", title: "Middle thread" },
+  { id: "last", title: "Last thread" },
+];
+
+function NavigableComposer({ id, focused }: { id: string; focused: boolean }) {
+  const editorRef = useRef<ComposerPromptEditorHandle>(null);
+  const arrivalRef = useRef({ focusAtEnd: () => editorRef.current?.focusAtEnd() });
+  usePaneComposerNavigation(focused, arrivalRef);
+  return (
+    <div data-testid={id}>
+      <Composer value={`Draft in ${id}`} richTextEnabled skills={[]} editorRef={editorRef} />
+    </div>
+  );
+}
+
+function ComposerPaneWorkspace({
+  panes = NAVIGATION_PANES,
+  start = "last",
+}: { panes?: readonly SpatialPane[]; start?: string } = {}) {
+  const [activePaneId, setActivePaneId] = useState(start);
+  return (
+    <div style={{ width: 1100, height: 640 }}>
+      <SpatialEngine
+        panes={panes}
+        activePaneId={activePaneId}
+        onFocusPane={setActivePaneId}
+        onClosePane={() => {}}
+        onExit={() => {}}
+        onNewThread={() => {}}
+        storageKey="composer-navigation-browser-test"
+        renderPane={(id, { focused }) => <NavigableComposer id={id} focused={focused} />}
+      />
+    </div>
+  );
+}
+
+it("moves left twice through live thread composers with text", async () => {
+  localStorage.removeItem("composer-navigation-browser-test");
+  await using screen = await render(<ComposerPaneWorkspace />);
+  const last = screen.getByTestId("last").getByTestId("composer-editor");
+  const status = screen.getByRole("region", { name: "Thread workspace" }).getByRole("status");
+  await expect.element(status).toHaveTextContent("Grid cell (2, 0), split 1: Last thread.");
+  await userEvent.click(last);
+  await userEvent.keyboard("{End}");
+  const left = isMacPlatform(navigator.platform)
+    ? "{Alt>}{Shift>}{ArrowLeft}{/Shift}{/Alt}"
+    : "{Alt>}{ArrowLeft}{/Alt}";
+  await userEvent.keyboard(left);
+  await expect.element(screen.getByTestId("middle").getByTestId("composer-editor")).toHaveFocus();
+
+  await userEvent.keyboard(left);
+  await expect.element(screen.getByTestId("first").getByTestId("composer-editor")).toHaveFocus();
+  await expect.element(status).toHaveTextContent("Grid cell (0, 0), split 1: First thread.");
+});
+
+it("moves up and down from inside drafts in different rows", async () => {
+  localStorage.removeItem("composer-navigation-browser-test");
+  localStorage.setItem("kawa:spatial-toolbar:layout-mode", "rows");
+  const panes = [
+    { id: "upper", title: "Upper thread", projectKey: "upper-project" },
+    { id: "lower", title: "Lower thread", projectKey: "lower-project" },
+  ];
+  await using screen = await render(<ComposerPaneWorkspace panes={panes} start="lower" />);
+  const status = screen.getByRole("region", { name: "Thread workspace" }).getByRole("status");
+  const up = isMacPlatform(navigator.platform)
+    ? "{Alt>}{Shift>}{ArrowUp}{/Shift}{/Alt}"
+    : "{Alt>}{ArrowUp}{/Alt}";
+  const down = isMacPlatform(navigator.platform)
+    ? "{Alt>}{Shift>}{ArrowDown}{/Shift}{/Alt}"
+    : "{Alt>}{ArrowDown}{/Alt}";
+  await expect.element(status).toHaveTextContent("Grid cell (0, 1), split 1: Lower thread.");
+  await userEvent.click(screen.getByTestId("lower").getByTestId("composer-editor"));
+  await userEvent.keyboard("{End}" + up);
+  await expect.element(screen.getByTestId("upper").getByTestId("composer-editor")).toHaveFocus();
+  await userEvent.keyboard("{Home}{ArrowRight}" + down);
+  await expect.element(screen.getByTestId("lower").getByTestId("composer-editor")).toHaveFocus();
+  await expect.element(status).toHaveTextContent("Grid cell (0, 1), split 1: Lower thread.");
+});
