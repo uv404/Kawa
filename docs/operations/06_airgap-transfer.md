@@ -21,10 +21,14 @@ Everything is built with `T3CODE_AIRGAP=1`, x64 only, and unsigned.
 
 ## Build on GitHub
 
-Open **Actions → Build Kawa offline package → Run workflow**, choose the branch to build, and
-enter the package version. GitHub runs the Linux and Windows builds and smoke-tests both server
-archives. Download `Kawa-<version>-windows-x64-airgap` from the successful run's **Artifacts**
-section within 30 days. Extract the ZIP, then follow the transfer and installation steps below.
+Run **Actions → Build Kawa offline package** with the ref and package version you want to build.
+The workflow links to a draft release with the verified installer, checksums, and offline TAR.
+To publish a stable release, dispatch from the matching `kawa-v<version>` tag with **Publish**
+enabled. The final job removes the temporary Linux handoff asset and publishes the release once
+both runtime smoke tests pass. For a build that stops before the final job, rerun the failed jobs
+or remove its draft release if you no longer need it.
+
+Extract the ZIP from the release TAR and follow the transfer and installation steps below.
 Run the offline installation smoke test before distributing the package.
 
 ## Local build (outside, Windows x64 with WSL 2)

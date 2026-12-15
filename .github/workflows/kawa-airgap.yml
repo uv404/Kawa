@@ -7,19 +7,49 @@ on:
         description: Package version, for example 0.1.17
         required: true
         type: string
+      publish:
+        description: Publish from the matching kawa-v tag (otherwise keep a draft)
+        type: boolean
+        default: false
+
+concurrency:
+  group: kawa-airgap-${{ inputs.version }}
 
 permissions:
   contents: read
 
 env:
   APP_VERSION: ${{ inputs.version }}
+  GH_REPO: ${{ github.repository }}
+  LINUX_STAGE: kawa-linux-x64-stage.tar
 
 jobs:
   linux:
     name: Build Linux x64 runtime
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      stage_sha256: ${{ steps.stage.outputs.sha256 }}
     steps:
+      - name: Resolve release destination
+        id: release
+        shell: bash
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          [[ "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          if [[ "$PUBLISH" == true ]]; then
+            tag="kawa-v$APP_VERSION"
+            [[ "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            [[ "$GITHUB_REF" == "refs/tags/$tag" ]]
+          else
+            tag="kawa-build-$GITHUB_RUN_ID"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       # actions/checkout's credential cleanup walks orphaned submodules in .repos.
       - &checkout
         name: Checkout
@@ -57,20 +87,38 @@ jobs:
           node scripts/airgap-package.ts
           node scripts/smoke-cli-archive.ts --archive "release-airgap/runtime/t3-$APP_VERSION-linux-x64.tar.gz" --expect-version "$APP_VERSION"
 
-      - name: Upload Linux package for Windows to use
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: kawa-linux-x64-stage
-          path: release-airgap/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
+      - name: Stage Linux package on draft release
+        id: stage
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            [[ "$draft" == true ]]
+          else
+            options=(--target "$GITHUB_SHA" --prerelease)
+            if [[ "$PUBLISH" == true ]]; then
+              options=(--verify-tag)
+            fi
+            gh release create "$RELEASE_TAG" --draft "${options[@]}" --title "Kawa $APP_VERSION" \
+              --notes 'Windows x64 installer and offline package. The TAR contains a ZIP with the installer, Windows and Linux runtimes, and offline browser tooling.'
+          fi
+          tar -cf "$LINUX_STAGE" -C release-airgap .
+          gh release upload "$RELEASE_TAG" "$LINUX_STAGE" --clobber
+          sha256=$(sha256sum "$LINUX_STAGE" | cut -d ' ' -f 1)
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
 
   windows:
     name: Assemble Windows x64 offline package
     needs: linux
     runs-on: windows-2025
     timeout-minutes: 55
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ needs.linux.outputs.tag }}
     steps:
       - *checkout
 
@@ -79,16 +127,28 @@ jobs:
         with:
           install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
 
+      - name: Export the native Windows path to Vite+
+        shell: bash
+        run: |
+          vp_path=$(command -v vp)
+          cygpath -aw "$(dirname "$vp_path")" >> "$GITHUB_PATH"
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
 
       - name: Download Linux package
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: kawa-linux-x64-stage
-          path: release-airgap/
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE_SHA256: ${{ needs.linux.outputs.stage_sha256 }}
+        run: |
+          gh release download "$RELEASE_TAG" --pattern "$LINUX_STAGE"
+          printf '%s  %s\n' "$STAGE_SHA256" "$LINUX_STAGE" | sha256sum -c -
+          mkdir -p release-airgap
+          tar -xf "$LINUX_STAGE" -C release-airgap
+          (cd release-airgap && sha256sum -c SHA256SUMS)
 
       - name: Build the installer and smoke-test the Windows runtime
         shell: bash
@@ -97,16 +157,51 @@ jobs:
           node scripts/airgap-package.ts
           node scripts/smoke-cli-archive.ts --archive "release-airgap/runtime/t3-$APP_VERSION-win32-x64.zip" --expect-version "$APP_VERSION"
 
-      - name: Verify transfer checksums
+      - name: Upload verified installer and offline archive
         shell: bash
-        working-directory: release-airgap
-        run: sha256sum -c SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="Kawa-$APP_VERSION-windows-x64-airgap"
+          installers=(release-airgap/desktop/*-x64.exe)
+          [[ "${#installers[@]}" == 1 ]]
+          installer="${installers[0]}"
+          checksums="Kawa-$APP_VERSION-SHA256SUMS.txt"
+          test -s "$installer"
+          (
+            cd release-airgap
+            sha256sum -c SHA256SUMS
+            python -m zipfile -c "../$base.zip" .
+          )
+          tar -cf "$base.tar" "$base.zip"
+          python -c 'import sys, zipfile; sys.exit(zipfile.ZipFile(sys.argv[1]).testzip())' "$base.zip"
+          sha256sum "$installer" "$base.tar" | sed 's|release-airgap/desktop/||' > "$checksums"
 
-      - name: Upload complete offline package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Kawa-${{ inputs.version }}-windows-x64-airgap
-          path: release-airgap/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 30
+          [[ "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" == true ]]
+          gh release upload "$RELEASE_TAG" "$installer" "$base.tar" "$checksums" --clobber
+
+  finish:
+    name: Finalize Kawa release
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Remove staging asset and finalize release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
+          RELEASE_TAG: ${{ needs.linux.outputs.tag }}
+        run: |
+          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          if grep -Fxq "$LINUX_STAGE" <<< "$assets"; then
+            gh release delete-asset "$RELEASE_TAG" "$LINUX_STAGE" --yes
+          fi
+          draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)
+          if [[ "$PUBLISH" == true && "$draft" == true ]]; then
+            gh release edit "$RELEASE_TAG" --draft=false --latest
+          fi
+          url=$(gh release view "$RELEASE_TAG" --json url --jq .url)
+          echo "[Kawa $APP_VERSION downloads]($url)" >> "$GITHUB_STEP_SUMMARY"
