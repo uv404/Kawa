@@ -62,7 +62,7 @@ const layerConnection = BackgroundActivityReporter.layer.pipe(
 const layerForPage = Layer.unwrap(
   Effect.suspend((): Effect.Effect<typeof layerConnection> =>
     isGuestPage() ||
-    (globalThis.__tonicodePluginPreview !== undefined &&
+    (globalThis.__kawaPluginPreview !== undefined &&
       window.location.pathname === PLUGIN_PREVIEW_PATH)
       ? Effect.die(new Error("This page has no environment connection."))
       : Effect.succeed(layerConnection),

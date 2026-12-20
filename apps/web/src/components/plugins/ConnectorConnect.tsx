@@ -96,8 +96,8 @@ function ConnectorConnectDialog({
           </DialogTitle>
           <DialogDescription>
             <T>
-              Saved in this machine's secret store. Plugins call the API through Tonicode and never
-              see it.
+              Saved in this machine's secret store. Plugins call the API through Kawa and never see
+              it.
             </T>
           </DialogDescription>
         </DialogHeader>

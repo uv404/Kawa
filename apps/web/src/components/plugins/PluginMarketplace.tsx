@@ -120,7 +120,7 @@ export function PluginMarketplaceSection({
               <Input
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
-                placeholder="https://gitlab.example.com/team/tonicode-plugins.git"
+                placeholder="https://gitlab.example.com/team/kawa-plugins.git"
                 spellCheck={false}
                 disabled={busy}
                 aria-label={gt`Marketplace URL`}

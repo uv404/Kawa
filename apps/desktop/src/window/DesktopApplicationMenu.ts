@@ -43,7 +43,7 @@ type DesktopApplicationMenuRuntimeServices =
   | DesktopWindow.DesktopWindow
   | ElectronDialog.ElectronDialog;
 
-/** Starts Tonicode with every plugin off; the server reads it as `T3CODE_SAFE_MODE`. */
+/** Starts Kawa with every plugin off; the server reads it as `T3CODE_SAFE_MODE`. */
 const SAFE_MODE_FLAG = "--safe-mode";
 
 const { logInfo: logUpdaterInfo } = makeComponentLogger("desktop-updater");

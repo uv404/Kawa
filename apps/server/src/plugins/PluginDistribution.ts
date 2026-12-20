@@ -673,12 +673,12 @@ export const make = Effect.fn("PluginDistribution.make")(function* (
           Effect.mapError(fail(pluginId, "write-failed")),
         );
     }
-    // Edit marketplace.json as plain JSON, so keys Tonicode does not know survive.
+    // Edit marketplace.json as plain JSON, so keys Kawa does not know survive.
     const marketplaceFile = path.join(checkoutDir, MARKETPLACE_FILE_NAME);
     const existing = yield* fs.readFileString(marketplaceFile).pipe(
       Effect.flatMap(decodeJsonObject),
       Effect.orElseSucceed((): Record<string, unknown> => ({
-        name: "tonicode-plugins",
+        name: "kawa-plugins",
         owner: { name: "" },
         plugins: [],
       })),
@@ -706,12 +706,7 @@ export const make = Effect.fn("PluginDistribution.make")(function* (
     // A machine without a git identity still publishes; the merge request shows who pushed.
     const identity = yield* git(["config", "user.email"], url).pipe(
       Effect.as([] as ReadonlyArray<string>),
-      Effect.orElseSucceed(() => [
-        "-c",
-        "user.name=Tonicode",
-        "-c",
-        "user.email=tonicode@localhost",
-      ]),
+      Effect.orElseSucceed(() => ["-c", "user.name=Kawa", "-c", "user.email=kawa@localhost"]),
     );
     const title = `Publish ${manifest.name} ${manifest.version}`;
     yield* git([...identity, "commit", "-m", title], url);
@@ -725,7 +720,7 @@ export const make = Effect.fn("PluginDistribution.make")(function* (
         const bodyFile = yield* fs.makeTempFileScoped({ prefix: "plugin-publish-" });
         yield* fs.writeFileString(
           bodyFile,
-          `${manifest.description}\n\nPublished from Tonicode. Merging publishes ${manifest.name} ${manifest.version} to everyone on this marketplace.`,
+          `${manifest.description}\n\nPublished from Kawa. Merging publishes ${manifest.name} ${manifest.version} to everyone on this marketplace.`,
         );
         const provider = yield* sourceControl.resolve({ cwd: checkoutDir });
         yield* provider.createChangeRequest({

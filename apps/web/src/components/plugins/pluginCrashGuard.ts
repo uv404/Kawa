@@ -2,7 +2,7 @@ import { Atom } from "effect/reactivity";
 
 // Set while plugin views are open and cleared when the page closes normally. A view stuck in a loop
 // freezes the window before `pagehide` can run, so the key survives a freeze or crash.
-const VIEWS_OPEN_KEY = "tonicode:plugin-views-open";
+const VIEWS_OPEN_KEY = "kawa:plugin-views-open";
 
 const readMarker = () => {
   try {

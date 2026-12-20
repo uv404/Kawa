@@ -1,8 +1,8 @@
 /**
- * How to build a Tonicode plugin, returned by `plugin_draft` so an agent reads it only when it
+ * How to build a Kawa plugin, returned by `plugin_draft` so an agent reads it only when it
  * starts one. Model-facing text: change it with the plugin evals in `evals/mcp-tool-use`.
  */
-export const PLUGIN_AUTHORING_GUIDE = `# Building a Tonicode plugin
+export const PLUGIN_AUTHORING_GUIDE = `# Building a Kawa plugin
 
 A draft shows only in this thread until the user keeps it. Pass the returned pluginId to every plugin tool.
 
@@ -40,7 +40,7 @@ A brand renames and restyles the app on devices that pick it in Settings > Appea
 - api.storage.plugin / .project(id) / .thread(id): get, set, delete, keys, readFile, writeFile, listFiles, fileUrl. Large data goes in storage files; return a fileUrl, not the data.
 - api.publish(channel, value) pushes to views that use useChannel(channel).
 - api.settings() returns each declared setting's saved value, or its default.
-- api.connectors.fetch(id, path, init) calls a connector's API; the host adds the credential. api.mcp.tools(server, { projectId }) and api.mcp.call(server, tool, args, { projectId }) call MCP servers; pass the projectId a view sends to reach that project's servers too. api.tonicode.projects(), threads(), issues(), pullRequests() read the app's data; each thread has id, projectId, title, branch, worktreePath, archived and status (idle, or its latest run's status such as running, waiting, completed or failed).
+- api.connectors.fetch(id, path, init) calls a connector's API; the host adds the credential. api.mcp.tools(server, { projectId }) and api.mcp.call(server, tool, args, { projectId }) call MCP servers; pass the projectId a view sends to reach that project's servers too. api.kawa.projects(), threads(), issues(), pullRequests() read the app's data; each thread has id, projectId, title, branch, worktreePath, archived and status (idle, or its latest run's status such as running, waiting, completed or failed).
 - api.on(name, handler) handles "thread.created", "thread.deleted" and "turn.finished"; list them in plugin.json "events" so they arrive even when nothing of the plugin is open.
 - api.spawn(...) starts processes that are stopped with the plugin; use it for every child process.
 - Agent tools get progress(text) and threadId, and stop after 3 minutes; longer work belongs in a workflow.
@@ -51,7 +51,7 @@ A brand renames and restyles the app on devices that pick it in Settings > Appea
 ## Views
 
 A view default-exports a React component with props { call, fetchFile, input }. call(method, input) runs a server method. input is undefined outside chat, so render well with none, and show a loading state while data loads.
-- Import shared modules instead of bundling them: react, tonicode (useChannel, useRefresh), tonicode/ui (Button, Badge, Table, Select, Dialog, ChartContainer and the app's other components, cn), lucide-react, recharts, @dnd-kit/*.
+- Import shared modules instead of bundling them: react, kawa (useChannel, useRefresh), kawa/ui (Button, Badge, Table, Select, Dialog, ChartContainer and the app's other components, cn), lucide-react, recharts, @dnd-kit/*.
 - Style with the app's Tailwind classes and var(--…) tokens so light and dark both work.
 - Charts: Recharts 3 inside ChartContainer with a height class (h-40), config colours var(--chart-1) … var(--chart-5), series as fill="var(--color-<key>)".
 `;

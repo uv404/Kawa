@@ -13,7 +13,7 @@ export default function eventsDemo(api: PluginApi) {
   api.on("turn.finished", (event) => {
     finished.push(event);
   });
-  // A slow handler and a failing one: neither delays Tonicode or the handler above.
+  // A slow handler and a failing one: neither delays Kawa or the handler above.
   api.on("turn.finished", () => new Promise((resolve) => setTimeout(resolve, 60_000)));
   api.on("turn.finished", () => {
     throw new Error("handler failed on purpose");

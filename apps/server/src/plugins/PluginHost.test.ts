@@ -180,8 +180,8 @@ describe("PluginHost", () => {
       const { pluginsDir, pluginCacheDir } = yield* ServerConfig.ServerConfig;
 
       const view = yield* host.buildView("hello", "greeting");
-      expect(view).toContain('globalThis.__tonicodePluginRuntime["react"]');
-      expect(view).toContain('globalThis.__tonicodePluginRuntime["react/jsx-runtime"]');
+      expect(view).toContain('globalThis.__kawaPluginRuntime["react"]');
+      expect(view).toContain('globalThis.__kawaPluginRuntime["react/jsx-runtime"]');
       expect(view).not.toContain("react.production");
       expect(yield* fs.exists(path.join(pluginCacheDir, "hello", "view-greeting.js"))).toBe(true);
 
@@ -190,7 +190,7 @@ describe("PluginHost", () => {
         path.join(pluginsDir, "live-demo"),
       );
       const live = yield* host.buildView("live-demo", "live");
-      expect(live).toContain('globalThis.__tonicodePluginRuntime["tonicode"]');
+      expect(live).toContain('globalThis.__kawaPluginRuntime["kawa"]');
 
       yield* fs.copy(
         path.join(import.meta.dirname, "../../test/fixtures/plugins/kitchen-sink"),
@@ -198,14 +198,14 @@ describe("PluginHost", () => {
       );
       const board = yield* host.buildView("kitchen-sink", "board");
       for (const shared of [
-        "tonicode/ui",
+        "kawa/ui",
         "recharts",
         "@dnd-kit/core",
         "@dnd-kit/sortable",
         "@dnd-kit/utilities",
         "lucide-react",
       ]) {
-        expect(board).toContain(`globalThis.__tonicodePluginRuntime[${JSON.stringify(shared)}]`);
+        expect(board).toContain(`globalThis.__kawaPluginRuntime[${JSON.stringify(shared)}]`);
       }
       // Shared, not bundled: the view carries none of the libraries' own code.
       expect(board).not.toContain("recharts-surface");
@@ -225,7 +225,7 @@ describe("PluginHost", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.live("server code calls a connector it declares, with Tonicode adding the credential", () =>
+  it.live("server code calls a connector it declares, with Kawa adding the credential", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

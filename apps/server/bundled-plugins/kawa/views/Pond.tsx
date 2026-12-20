@@ -1,4 +1,4 @@
-import { useRefresh } from "tonicode";
+import { useRefresh } from "kawa";
 
 type Call = (method: string, input?: unknown) => Promise<unknown>;
 type Pond = { readonly koi: number; readonly caught: number };

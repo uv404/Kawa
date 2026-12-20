@@ -1,4 +1,4 @@
-// `tonicode/ui` for plugin views: the app's own components, so views match the app and its theme.
+// `kawa/ui` for plugin views: the app's own components, so views match the app and its theme.
 // shortcut: a hand-picked subset; add a component here when a plugin needs it (#74 owns the full list).
 export { Alert, AlertTitle, AlertDescription, AlertAction } from "../ui/alert";
 export { Badge } from "../ui/badge";

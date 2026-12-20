@@ -7,7 +7,7 @@ export default function Greeting({ call, input }: { call: Call; input?: { name?:
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    call("greet", { name: input?.name ?? "Tonicode" }).then(
+    call("greet", { name: input?.name ?? "Kawa" }).then(
       (result) => setMessage((result as { message: string }).message),
       (cause: unknown) => setError(String(cause)),
     );

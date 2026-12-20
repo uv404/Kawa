@@ -83,7 +83,7 @@ export function BrandSettingsSection() {
         <SettingsRow
           // oxlint-disable-next-line t3code/no-untranslated-copy -- product name
           title="Kawa"
-          description={gt`Kawa ships with Tonicode. Put the plugin back after deleting it.`}
+          description={gt`Restore the bundled Kawa plugin if you deleted it.`}
           control={
             <Button
               size="sm"

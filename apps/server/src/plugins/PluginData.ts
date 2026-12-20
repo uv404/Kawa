@@ -17,7 +17,7 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PluginHost from "./PluginHost.ts";
 
 const ThreadsInput = Schema.Struct({ projectId: Schema.optionalKey(ProjectId) });
-// Plugins list the first page; a default state keeps `api.tonicode.issues()` a one-liner.
+// Plugins list the first page; a default state keeps `api.kawa.issues()` a one-liner.
 const PluginIssueListInput = IssueListInput.mapFields((fields) => ({
   ...fields,
   state: fields.state.pipe(Schema.withDecodingDefaultKey(Effect.succeed("open" as const))),
@@ -33,7 +33,7 @@ const encodeThread = Schema.encodeEffect(OrchestrationV2ThreadShell);
 const encodeIssues = Schema.encodeEffect(IssueListResult);
 const encodePullRequests = Schema.encodeEffect(PullRequestListResult);
 
-/** The thread fields a plugin needs to list and link threads; the rest stays in Tonicode. */
+/** The thread fields a plugin needs to list and link threads; the rest stays in Kawa. */
 const threadSummary = (thread: typeof OrchestrationV2ThreadShell.Encoded, archived: boolean) => ({
   id: thread.id,
   projectId: thread.projectId,
@@ -45,7 +45,7 @@ const threadSummary = (thread: typeof OrchestrationV2ThreadShell.Encoded, archiv
 });
 
 /**
- * `api.tonicode.*` for plugin server code: read-only lists of projects, threads, and the issues
+ * `api.kawa.*` for plugin server code: read-only lists of projects, threads, and the issues
  * and pull/merge requests from the built-in integrations, with the integrations' own sign-in.
  * Answers are JSON-encoded, since they cross into the worker by structured clone.
  */
@@ -57,9 +57,9 @@ export const layer = Layer.effectDiscard(
     const issues = yield* IssueService.IssueService;
     const pullRequests = yield* PullRequestService.PullRequestService;
     const failed = (op: string) => (error: { readonly message: string }) =>
-      `tonicode.${op}: ${error.message}`;
+      `kawa.${op}: ${error.message}`;
 
-    yield* host.provideApi("tonicode", (op, args) => {
+    yield* host.provideApi("kawa", (op, args) => {
       switch (op) {
         case "projects":
           return projects.snapshot.pipe(
@@ -100,7 +100,7 @@ export const layer = Layer.effectDiscard(
             Effect.mapError(failed(op)),
           );
         default:
-          return Effect.fail(`Unknown plugin API "tonicode.${op}"`);
+          return Effect.fail(`Unknown plugin API "kawa.${op}"`);
       }
     });
   }),

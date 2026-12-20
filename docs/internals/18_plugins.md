@@ -14,7 +14,7 @@ Wrapping (a plugin takes over a part but renders the built-in one inside it) sta
 
 A brand is a `brand` block in `plugin.json` naming local files: an SVG logo, a favicon, a theme file in the format the theme library imports, and font files. Airgapped machines cannot fetch anything, so `plugin_check` rejects URLs and theme CSS that loads remote files, and the server serves only the files a kept plugin's brand names. The plugin list carries URLs, not file contents, because it is pushed again on every plugin change.
 
-Which brand shows is client state per device, like the theme: one resolver (`brand.logic.ts`) takes the plugin list, the device's choice and safe mode. Only the plugin Tonicode ships (Kawa, seeded into the plugins folder on first start) applies to a device that never chose; any other brand needs a pick, so installing a plugin never rebrands someone by surprise. A seed marker keeps a deleted Kawa deleted, and Settings → Appearance restores it. Agents cannot change a device's brand in v1: there is no server relay to devices, and the theme MCP tools keep working.
+Which brand shows is client state per device, like the theme: one resolver (`brand.logic.ts`) takes the plugin list, the device's choice and safe mode. Only the bundled Kawa plugin (installed on first start) applies to a device that never chose; any other brand needs a pick, so installing a plugin never rebrands someone by surprise. A seed marker keeps a deleted Kawa deleted, and Settings → Appearance restores it. Agents cannot change a device's brand in v1: there is no server relay to devices, and the theme MCP tools keep working.
 
 The brand's theme joins the published themes, so the theme library lists and selects it with no second theme mechanism, and it stands in for "system" only while the device has no theme choice of its own. Fonts load as `FontFace` objects from bytes, which the desktop's font CSP allows without a URL, and set `--font-sans` in a stylesheet so the user's own font still wins. The last active brand (name, logo and favicon as data URLs, theme id) is cached so a start paints it before connecting.
 
@@ -22,9 +22,9 @@ The brand's theme joins the published themes, so the theme library lists and sel
 
 Plugin views are React components rendered in the app's own window with its component library and theme, inside an error boundary. Sandboxed iframes (how `html_render` works) were rejected because views need the real components, drag and drop across the app, and to stay cheap when many are always on (home widgets, status items). This is full trust, acceptable only where every plugin comes from a trusted team.
 
-A view shares the host's React through `globalThis.__tonicodePluginRuntime`, so the server builds it with those modules left out. Bundling a second React breaks hooks in a way that only shows at runtime.
+A view shares the host's React through `globalThis.__kawaPluginRuntime`, so the server builds it with those modules left out. Bundling a second React breaks hooks in a way that only shows at runtime.
 
-The shared set (React, `tonicode`, `tonicode/ui`, `lucide-react`, `recharts`, `@dnd-kit/*`) is the plugins' contract with the app: an upstream bump of one of these libraries reaches every kept plugin. The heavy ones load the first time a view imports one; the client reads the runtime lookups in the built source before it runs the view, so the app's own bundle does not grow. Charts use the theme's `--chart-1…5` tokens, which are built on semantic colors, so they follow light, dark and custom themes.
+The shared set (React, `kawa`, `kawa/ui`, `lucide-react`, `recharts`, `@dnd-kit/*`) is the plugins' contract with the app: an upstream bump of one of these libraries reaches every kept plugin. The heavy ones load the first time a view imports one; the client reads the runtime lookups in the built source before it runs the view, so the app's own bundle does not grow. Charts use the theme's `--chart-1…5` tokens, which are built on semantic colors, so they follow light, dark and custom themes.
 
 An error boundary catches thrown errors, not hangs: a view with an infinite loop freezes the window. Safe mode and crash detection on the next start are the way out, and the agent's text-only check loop is meant to catch problems before the user sees them.
 
@@ -76,7 +76,7 @@ A zip or folder carries the plugin's files without `node_modules`, symlinks or a
 
 ## The marketplace is a git checkout, and main is current
 
-The team marketplace is one git repo (`marketplace.json` plus `plugins/<id>/`). The server keeps a checkout of it next to the plugin build cache and runs the user's own `git`, so whatever credential helper they already use (Git Credential Manager on Windows) signs in; Tonicode stores no marketplace credential. Install and update copy a plugin folder from main through the same steps as a zip import. Update means "match main" in either direction, so reverting a merge request on main shows as a rollback. Only the URL and each plugin's `fromMarketplace` flag are stored, in the `plugins` settings key; the version comes from `plugin.json`.
+The team marketplace is one git repo (`marketplace.json` plus `plugins/<id>/`). The server keeps a checkout of it next to the plugin build cache and runs the user's own `git`, so whatever credential helper they already use (Git Credential Manager on Windows) signs in; Kawa stores no marketplace credential. Install and update copy a plugin folder from main through the same steps as a zip import. Update means "match main" in either direction, so reverting a merge request on main shows as a rollback. Only the URL and each plugin's `fromMarketplace` flag are stored, in the `plugins` settings key; the version comes from `plugin.json`.
 
 Publish pushes `publish/<id>-<version>` and opens the merge request through the source control provider that the checkout's remote resolves to. When that fails, the user still gets GitLab's create-merge-request link, built from the remote URL with any user or token removed. `t3 plugin` calls the `plugin_marketplace` MCP tool on the running server, so the CLI, agents and the Plugins tab share one service.
 
@@ -90,7 +90,7 @@ Data lives as long as what owns it. Deleting a thread or project deletes every p
 
 ## Live data reaches only views that are showing
 
-Server code publishes with `api.publish(channel, value)`; a view reads it with `useChannel` from the shared `tonicode` module, or polls with `useRefresh` (30 s floor). Both run only while the view is shown and the window is visible, and the channel subscription drops at once on unmount (`idleTtlMs: 0`), so hidden views cost no wire traffic. The host keeps only each channel's last value and sends it at most four times a second per viewer; a burst collapses into one send. Hooks come from a module rather than view props because React's rules reject hooks passed as values.
+Server code publishes with `api.publish(channel, value)`; a view reads it with `useChannel` from the shared `kawa` module, or polls with `useRefresh` (30 s floor). Both run only while the view is shown and the window is visible, and the channel subscription drops at once on unmount (`idleTtlMs: 0`), so hidden views cost no wire traffic. The host keeps only each channel's last value and sends it at most four times a second per viewer; a burst collapses into one send. Hooks come from a module rather than view props because React's rules reject hooks passed as values.
 
 `PubSub.publishUnsafe` ignores the sliding strategy and drops the new item when full, so channels publish a void signal and viewers read the last value when they send.
 
@@ -112,9 +112,9 @@ A plugin lists workflow files in `workflows`; nothing is copied to `~/.t3/workfl
 
 `browser` auth takes a Cookie header the user pastes after signing in at `loginUrl`; a 401 or 403 marks it signed out until they paste a fresh one. Capturing the cookie from the preview browser was left for later.
 
-## Tonicode's own data reaches plugins read-only, through `provideApi`
+## Kawa's own data reaches plugins read-only, through `provideApi`
 
-`api.tonicode.projects()`, `threads({ projectId })`, `issues(input)` and `pullRequests(input)` list what the built-in integrations already show, with their own sign-in, so a plugin needs no connector for them. They are list calls only: nothing a plugin calls can change Tonicode. `PluginHost` cannot depend on the issue and pull request services (they are built later in the server's layer graph), so `PluginData` registers the `tonicode` namespace with `PluginHost.provideApi` when it starts. Answers are JSON-encoded with their contract schemas, because dates and other class values do not survive the structured clone into the worker.
+`api.kawa.projects()`, `threads({ projectId })`, `issues(input)` and `pullRequests(input)` list what the built-in integrations already show, with their own sign-in, so a plugin needs no connector for them. They are list calls only: nothing a plugin calls can change Kawa. `PluginHost` cannot depend on the issue and pull request services (they are built later in the server's layer graph), so `PluginData` registers the `kawa` namespace with `PluginHost.provideApi` when it starts. Answers are JSON-encoded with their contract schemas, because dates and other class values do not survive the structured clone into the worker.
 
 ## Skills install into the server's Claude home, only when asked
 
@@ -130,4 +130,4 @@ How to build a plugin is text in `packages/shared/src/pluginAuthoring.ts`, retur
 
 ## Events notify; they never wait
 
-Server code subscribes with `api.on(name, handler)` (`thread.created`, `thread.deleted`, `turn.finished`). The host follows live application events and only posts a message to each subscribed worker: it never waits for a handler, and a handler's result or error stays in the worker, so a slow or broken plugin cannot delay or change Tonicode. `turn.finished` is a run reaching a terminal status; runs are updated again after they end, so recent run ids are de-duplicated. Server code subscribes when it starts, so a plugin lists the events it handles in `"events"` in `plugin.json`, and the host starts its server code to deliver one when nothing of it is running, as it does for agent tools. Each delivery waits for the worker to finish starting, because its `api.on` subscriptions are only known then, and the event stream forks each emit so a slow start holds up nobody.
+Server code subscribes with `api.on(name, handler)` (`thread.created`, `thread.deleted`, `turn.finished`). The host follows live application events and only posts a message to each subscribed worker: it never waits for a handler, and a handler's result or error stays in the worker, so a slow or broken plugin cannot delay or change Kawa. `turn.finished` is a run reaching a terminal status; runs are updated again after they end, so recent run ids are de-duplicated. Server code subscribes when it starts, so a plugin lists the events it handles in `"events"` in `plugin.json`, and the host starts its server code to deliver one when nothing of it is running, as it does for agent tools. Each delivery waits for the worker to finish starting, because its `api.on` subscriptions are only known then, and the event stream forks each emit so a slow start holds up nobody.

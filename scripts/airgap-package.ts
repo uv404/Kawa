@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalFetch:off - A sequential build runner over the release scripts.
 /**
- * Tonicode airgap: builds the offline transfer package with `T3CODE_AIRGAP=1`.
+ * Kawa airgap: builds the offline transfer package with `T3CODE_AIRGAP=1`.
  * Run it in WSL (Linux runtime), then on Windows (installer, Windows `t3`), with the same `--out`.
  * See docs/operations/06_airgap-transfer.md.
  */

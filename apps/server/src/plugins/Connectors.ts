@@ -98,7 +98,7 @@ export const connectorRequestUrl = (baseUrl: string, path: string): URL | undefi
   return url;
 };
 
-/** The header Tonicode adds for the credential; plugin headers of the same name are replaced. */
+/** The header Kawa adds for the credential; plugin headers of the same name are replaced. */
 export const connectorAuthHeader = (
   definition: ConnectorDefinition,
   credential: ConnectorCredential,

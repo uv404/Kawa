@@ -123,7 +123,7 @@ export const PluginPublishResult = Schema.Struct({
   branch: Schema.String,
   version: Schema.String,
   mergeRequestOpened: Schema.Boolean,
-  /** GitLab's page to open the merge request by hand, when Tonicode could not open it. */
+  /** GitLab's page to open the merge request by hand, when Kawa could not open it. */
   createMergeRequestUrl: Schema.optionalKey(Schema.String),
   /** Why opening the merge request failed. */
   mergeRequestError: Schema.optionalKey(Schema.String),

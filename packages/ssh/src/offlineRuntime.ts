@@ -1,5 +1,5 @@
 /**
- * Tonicode airgap: the remote host cannot download the t3 runtime archive, so the desktop copies the
+ * Kawa airgap: the remote host cannot download the t3 runtime archive, so the desktop copies the
  * archive it ships over SSH, and the remote runner installs it from that local copy.
  */
 import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";

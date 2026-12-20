@@ -13152,7 +13152,7 @@
       "v": "v"
     }
   ],
-  "608910e359cb6793": "Enregistré dans le coffre de secrets de cette machine. Les plugins appellent l’API via Tonicode et ne le voient jamais.",
+  "467159cc34fb218c": "Enregistré dans le coffre de secrets de cette machine. Les plugins appellent l’API via Kawa et ne le voient jamais.",
   "6498bf7f6fb1554a": "Nom d’utilisateur",
   "81f4dd9973774d67": "Mot de passe",
   "0838429cb8f0c5f1": "Ouvrir la page de connexion",
@@ -15864,7 +15864,7 @@
   "28c2cefe1a239bc2": "Brand",
   "8be0a6a66dff1775": "The app's name, logo, fonts and default theme on this device.",
   "5908af812ae17d90": "Reset brand to default",
-  "66ec740d6a5ca797": "Kawa ships with Tonicode. Put the plugin back after deleting it.",
+  "9efd10cf99557795": "Restaurez le plugin Kawa fourni si vous l’avez supprimé.",
   "881c72d8481ff3d4": "Restore",
   "39960648c227d717": "aucun cookie",
   "71d689a2e5a69553": [

@@ -1,6 +1,6 @@
 import type { PluginBrandInfo, PluginInfo } from "@t3tools/contracts";
 
-/** The plugin Tonicode ships and seeds; its brand is on for a device that has not chosen. */
+/** The plugin Kawa ships and seeds; its brand is on for a device that has not chosen. */
 export const DEFAULT_INSTALLED_BRAND_PLUGIN_ID = "kawa";
 /** The device chose the built-in brand: today's name, logo and theme. */
 export const DEFAULT_BRAND_CHOICE = "default";

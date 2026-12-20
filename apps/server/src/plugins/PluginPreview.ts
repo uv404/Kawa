@@ -21,7 +21,7 @@ import { consoleText, withoutDataPayload } from "../preview/ServerBrowserPage.ts
 import * as PluginHost from "./PluginHost.ts";
 import { inspectPluginView } from "./PluginViewChecks.ts";
 
-const ORIGIN = "https://tonicode-plugin-preview.invalid";
+const ORIGIN = "https://kawa-plugin-preview.invalid";
 const PAGE_URL = `${ORIGIN}${PLUGIN_PREVIEW_PATH}`;
 const ROOT_SELECTOR = "[data-plugin-preview-root]";
 const SETTLE_TIMEOUT_MS = 12_000;
@@ -157,7 +157,7 @@ const make = Effect.gen(function* () {
         });
 
         await page.exposeBinding(
-          "__tonicodePreviewCall",
+          "__kawaPreviewCall",
           async ({ frame }, method: unknown, value: unknown) => {
             if (
               frame !== page.mainFrame() ||
@@ -181,7 +181,7 @@ const make = Effect.gen(function* () {
             }
           },
         );
-        await page.exposeBinding("__tonicodePreviewViewError", ({ frame }, message: unknown) => {
+        await page.exposeBinding("__kawaPreviewViewError", ({ frame }, message: unknown) => {
           if (
             frame === page.mainFrame() &&
             frame.url() === PAGE_URL &&
@@ -192,7 +192,7 @@ const make = Effect.gen(function* () {
         });
 
         await page.addInitScript((preview) => {
-          Object.assign(globalThis, { __tonicodePluginPreview: preview });
+          Object.assign(globalThis, { __kawaPluginPreview: preview });
         }, input);
         if (input.appearance !== undefined)
           await page.emulateMedia({ colorScheme: input.appearance });
@@ -227,11 +227,11 @@ const make = Effect.gen(function* () {
           .waitForFunction(
             `(() => {
               const ready = document.querySelector("[data-plugin-preview-ready]") &&
-                document.fonts.status === "loaded" && !window.__tonicodePreviewPending;
-              window.__tonicodePreviewReadyFrames = ready
-                ? (window.__tonicodePreviewReadyFrames ?? 0) + 1
+                document.fonts.status === "loaded" && !window.__kawaPreviewPending;
+              window.__kawaPreviewReadyFrames = ready
+                ? (window.__kawaPreviewReadyFrames ?? 0) + 1
                 : 0;
-              return window.__tonicodePreviewReadyFrames >= 3;
+              return window.__kawaPreviewReadyFrames >= 3;
             })()`,
             undefined,
             { timeout: SETTLE_TIMEOUT_MS },

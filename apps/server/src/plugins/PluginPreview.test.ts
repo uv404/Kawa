@@ -189,7 +189,7 @@ it.live.skipIf(!chromeExecutable)("renders both plugin fixtures through MCP in C
     );
 
     const hello = yield* call({});
-    expect(hello.report).toContain("Hello, Tonicode, from hello's server code.");
+    expect(hello.report).toContain("Hello, Kawa, from hello's server code.");
     expect(hello.report).toContain("View errors\nNone.");
     expect(hello.report).toContain("Failed data calls\nNone.");
 

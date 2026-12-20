@@ -1,4 +1,4 @@
-// Tonicode airgap builds: `T3CODE_AIRGAP=1` at build time. See docs/user/airgap.md.
+// Kawa airgap builds: `T3CODE_AIRGAP=1` at build time. See docs/user/airgap.md.
 
 type Environment = Record<string, string | undefined>;
 

@@ -1,4 +1,4 @@
-import { useChannel, useRefresh } from "tonicode";
+import { useChannel, useRefresh } from "kawa";
 
 type Call = (method: string, input?: unknown) => Promise<unknown>;
 

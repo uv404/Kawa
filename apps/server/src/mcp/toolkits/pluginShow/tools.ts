@@ -10,7 +10,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 // Listing reads only, so read-only sandboxes and plan mode may use it.
 const PluginListTool = Tool.make("plugin_list", {
   description:
-    "List the Tonicode plugins installed here (a Tonicode plugin is not a Claude Code plugin or mod): each one's pluginId, its views with the placements each allows, and its agent tools. Call it before plugin_show or any plugin tool when you don't already have the exact pluginId and viewId; don't search the file system for them.",
+    "List the Kawa plugins installed here (a Kawa plugin is not a Claude Code plugin or mod): each one's pluginId, its views with the placements each allows, and its agent tools. Call it before plugin_show or any plugin tool when you don't already have the exact pluginId and viewId; don't search the file system for them.",
   parameters: Schema.Struct({
     pluginId: Schema.optional(
       Schema.String.annotate({ description: "Only this plugin. Omit to list them all." }),
@@ -52,7 +52,7 @@ const PluginListTool = Tool.make("plugin_list", {
 // Showing a view changes nothing but the caller's own thread, so read-only sandboxes and plan mode may use it.
 const PluginShowTool = Tool.make(PLUGIN_SHOW_TOOL_NAME, {
   description:
-    'Show a Tonicode plugin\'s view inline in this thread, above your final reply. The view must allow the "chat" placement; plugin_list gives the pluginId, viewId and placements. Do not describe what the view shows.',
+    'Show a Kawa plugin\'s view inline in this thread, above your final reply. The view must allow the "chat" placement; plugin_list gives the pluginId, viewId and placements. Do not describe what the view shows.',
   parameters: Schema.Struct({
     pluginId: Schema.String,
     viewId: Schema.String,

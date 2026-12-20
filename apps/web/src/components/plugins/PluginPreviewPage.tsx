@@ -10,27 +10,27 @@ import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { fetchPluginFile, pluginViewLoad, type PluginCall } from "./pluginViews";
 
 declare global {
-  var __tonicodePluginPreview: PluginPreviewInput | undefined;
-  var __tonicodePreviewPending: number | undefined;
-  var __tonicodePreviewCall:
+  var __kawaPluginPreview: PluginPreviewInput | undefined;
+  var __kawaPreviewPending: number | undefined;
+  var __kawaPreviewCall:
     | ((
         method: string,
         input?: unknown,
       ) => Promise<{ ok: true; value: unknown } | { ok: false; error: string }>)
     | undefined;
-  var __tonicodePreviewViewError: ((message: string) => Promise<void>) | undefined;
+  var __kawaPreviewViewError: ((message: string) => Promise<void>) | undefined;
 }
 
 const call: PluginCall = async (method, input) => {
-  const invoke = globalThis.__tonicodePreviewCall;
+  const invoke = globalThis.__kawaPreviewCall;
   if (!invoke) throw new Error("Plugin preview call binding is unavailable.");
-  globalThis.__tonicodePreviewPending = (globalThis.__tonicodePreviewPending ?? 0) + 1;
+  globalThis.__kawaPreviewPending = (globalThis.__kawaPreviewPending ?? 0) + 1;
   try {
     const result = await invoke(method, input);
     if (!result.ok) throw new Error(result.error);
     return result.value;
   } finally {
-    globalThis.__tonicodePreviewPending--;
+    globalThis.__kawaPreviewPending--;
   }
 };
 
@@ -67,7 +67,7 @@ function PluginPreviewPage(input: PluginPreviewInput) {
         <main
           data-plugin-preview-root
           data-placement={input.placement}
-          data-tonicode-plugin={input.pluginId}
+          data-kawa-plugin={input.pluginId}
           className={`flex h-dvh w-dvw min-h-0 flex-col text-foreground ${placementClasses[input.placement]}`}
         >
           <RenderErrorBoundary fallback={<span hidden data-plugin-preview-ready />}>
@@ -87,7 +87,7 @@ export function mountPluginPreview(input: PluginPreviewInput) {
   startI18n();
   createRoot(container, {
     onCaughtError: (error) =>
-      void globalThis.__tonicodePreviewViewError?.(
+      void globalThis.__kawaPreviewViewError?.(
         error instanceof Error ? error.message : String(error),
       ),
   }).render(<PluginPreviewPage {...input} />);

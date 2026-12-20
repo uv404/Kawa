@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "tonicode/ui";
+import { Button } from "kawa/ui";
 
 type Interaction = { payload?: { options?: ReadonlyArray<string> } };
 

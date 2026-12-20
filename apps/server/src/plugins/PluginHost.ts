@@ -91,7 +91,7 @@ export class PluginHost extends Context.Service<
     readonly changes: Stream.Stream<ReadonlyArray<PluginInfo>>;
     /**
      * Builds a view into one ES module. The view default-exports a React component that receives
-     * `call(method, input)`; react and the jsx runtime come from `globalThis.__tonicodePluginRuntime`.
+     * `call(method, input)`; react and the jsx runtime come from `globalThis.__kawaPluginRuntime`.
      */
     readonly buildView: (
       pluginId: string,
@@ -103,7 +103,7 @@ export class PluginHost extends Context.Service<
     readonly call: (input: PluginCallInput) => Effect.Effect<unknown, PluginError>;
     /**
      * Safe mode: every plugin is off until it is turned off or the server restarts. Starts on with
-     * `T3CODE_SAFE_MODE=1` (the desktop's `--safe-mode`), so a plugin that breaks Tonicode can be fixed.
+     * `T3CODE_SAFE_MODE=1` (the desktop's `--safe-mode`), so a plugin that breaks Kawa can be fixed.
      */
     readonly setSafeMode: (enabled: boolean) => Effect.Effect<void>;
     /** Each setting in plugin.json `settings` with its saved value, or its default. */
@@ -193,7 +193,7 @@ export class PluginHost extends Context.Service<
     /**
      * Sends an event to server code that subscribed with `api.on(name, handler)`, starting code that
      * declares it in `events` when it is not running. Completes once posted; never waits for a
-     * handler, so plugins cannot delay or change Tonicode.
+     * handler, so plugins cannot delay or change Kawa.
      */
     readonly emit: (name: string, payload: unknown) => Effect.Effect<void>;
     /** Copies a plugin shipped with the build into the plugins folder again, after a delete. */
@@ -241,7 +241,7 @@ const pluginFolderOfKey = (key: string): ReadonlyArray<string> | undefined => {
 
 const CONNECTOR_SKILL_PREFIX = "connector-";
 // In the plugin's own storage, so settings live and go with its other data.
-const SETTINGS_STORAGE_KEY = "tonicode:settings";
+const SETTINGS_STORAGE_KEY = "kawa:settings";
 
 const DETAIL_MAX_LENGTH = 2_000;
 const detailOf = (cause: unknown) => {
@@ -250,20 +250,20 @@ const detailOf = (cause: unknown) => {
 };
 
 // Modules a view shares with the host instead of bundling its own copy.
-// `tonicode` holds the view hooks (`useChannel`, `useRefresh`); `tonicode/ui` the app's components
+// `kawa` holds the view hooks (`useChannel`, `useRefresh`); `kawa/ui` the app's components
 // and chart wrapper. The client loads the heavy ones only when a view imports them.
 const SHARED_RUNTIME_MODULES =
-  /^(?:react|react\/jsx-runtime|react-dom|tonicode|tonicode\/ui|lucide-react|recharts|@dnd-kit\/(?:core|sortable|utilities|modifiers))$/;
-const SHARED_RUNTIME_NAMESPACE = "tonicode-runtime";
+  /^(?:react|react\/jsx-runtime|react-dom|kawa|kawa\/ui|lucide-react|recharts|@dnd-kit\/(?:core|sortable|utilities|modifiers))$/;
+const SHARED_RUNTIME_NAMESPACE = "kawa-runtime";
 const sharedRuntimeModules: EsbuildPlugin = {
-  name: "tonicode-shared-runtime",
+  name: "kawa-shared-runtime",
   setup(build) {
     build.onResolve({ filter: SHARED_RUNTIME_MODULES }, (args) => ({
       path: args.path,
       namespace: SHARED_RUNTIME_NAMESPACE,
     }));
     build.onLoad({ filter: /.*/, namespace: SHARED_RUNTIME_NAMESPACE }, (args) => ({
-      contents: `module.exports = globalThis.__tonicodePluginRuntime[${JSON.stringify(args.path)}];`,
+      contents: `module.exports = globalThis.__kawaPluginRuntime[${JSON.stringify(args.path)}];`,
       loader: "js",
     }));
   },
@@ -325,11 +325,11 @@ const api = {
   storage: { plugin: storageScope("plugin"), project: scopeOf("project"), thread: scopeOf("thread") },
   publish: (channel, value) => parentPort.postMessage({ type: "publish", channel: String(channel), value }),
   settings: () => request("settings.get", {}),
-  tonicode: {
-    projects: () => request("tonicode.projects", {}),
-    threads: (input = {}) => request("tonicode.threads", input),
-    issues: (input = {}) => request("tonicode.issues", input),
-    pullRequests: (input = {}) => request("tonicode.pullRequests", input),
+  kawa: {
+    projects: () => request("kawa.projects", {}),
+    threads: (input = {}) => request("kawa.threads", input),
+    issues: (input = {}) => request("kawa.issues", input),
+    pullRequests: (input = {}) => request("kawa.pullRequests", input),
   },
   ui: { requestInput: (input) => request("ui.requestInput", input) },
   workflows: {
@@ -388,7 +388,7 @@ methodsReady.then(
 );
 parentPort.on("message", async (request) => {
   if (request.type === "event") {
-    // Notification only: what a handler returns or throws never reaches Tonicode.
+    // Notification only: what a handler returns or throws never reaches Kawa.
     for (const handler of eventHandlers.get(request.name) ?? []) {
       Promise.resolve()
         .then(() => handler(request.payload))

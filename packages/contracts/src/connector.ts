@@ -10,7 +10,7 @@ export const ConnectorId = Schema.String.check(
   }),
 );
 
-/** How Tonicode adds the user's credential to each request. */
+/** How Kawa adds the user's credential to each request. */
 export const ConnectorAuth = Schema.Union([
   /** `header: prefix + token`, e.g. `Authorization: Bearer …` or `PRIVATE-TOKEN: …`. */
   Schema.Struct({

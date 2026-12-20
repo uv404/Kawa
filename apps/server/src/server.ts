@@ -977,7 +977,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerStaticAndDevRoute,
     Ws.layer,
     speechStreamRouteLayer,
-    // Read-only Tonicode data for plugin server code; needs the issue and pull request services.
+    // Read-only Kawa data for plugin server code; needs the issue and pull request services.
     PluginData.layer,
     PluginMcp.layer,
   ),

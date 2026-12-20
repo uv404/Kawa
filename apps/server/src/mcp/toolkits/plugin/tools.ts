@@ -25,7 +25,7 @@ const PluginId = Schema.String.annotate({
 const PluginDraftTool = Tool.make("plugin_draft", {
   ...shared,
   description:
-    "Start or reopen this thread's draft of a Tonicode plugin. Returns the folder to write it in (a copy of the kept plugin with this id, if any), the pluginId to pass to the other plugin tools, and the guide to building it. A draft shows only in this thread until the user keeps it.",
+    "Start or reopen this thread's draft of a Kawa plugin. Returns the folder to write it in (a copy of the kept plugin with this id, if any), the pluginId to pass to the other plugin tools, and the guide to building it. A draft shows only in this thread until the user keeps it.",
   parameters: Schema.Struct({
     pluginId: Schema.String.annotate({ description: 'Kebab-case id, such as "team-board".' }),
   }),
@@ -37,7 +37,7 @@ const PluginDraftTool = Tool.make("plugin_draft", {
 const PluginCheckTool = Tool.make("plugin_check", {
   ...shared,
   description:
-    "Check a Tonicode plugin after editing it: plugin.json, view and server builds, declared server methods, agent tools, dependencies, file paths. Returns a text report, one line per error or warning naming the field or file. Fix them all.",
+    "Check a Kawa plugin after editing it: plugin.json, view and server builds, declared server methods, agent tools, dependencies, file paths. Returns a text report, one line per error or warning naming the field or file. Fix them all.",
   parameters: Schema.Struct({ pluginId: PluginId }),
   success: Schema.Struct({
     folder: Schema.String,

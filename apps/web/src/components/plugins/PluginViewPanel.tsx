@@ -177,7 +177,7 @@ export function PluginViewPanel(props: {
     );
   }
   return (
-    <div data-tonicode-plugin={pluginId} className="flex min-h-0 flex-1 flex-col overflow-auto">
+    <div data-kawa-plugin={pluginId} className="flex min-h-0 flex-1 flex-col overflow-auto">
       {plugin?.draftThreadId !== undefined && props.fallback === undefined ? (
         <div className="sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b bg-card px-3 py-1 text-muted-foreground text-xs">
           <span className="min-w-0 truncate">

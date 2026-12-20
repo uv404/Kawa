@@ -1,6 +1,6 @@
 # Upstream sync
 
-How Tonicode takes a newer T3 Code nightly. `origin` is `uv404/tonicode`; `upstream` is
+How Kawa takes a newer T3 Code nightly. `origin` is `uv404/Kawa`; `upstream` is
 `pingdotgg/t3code`.
 
 ## Rule for fork work
@@ -78,5 +78,5 @@ work in these areas should keep its hook points especially small.
 
 ## CI
 
-GitHub Actions are disabled on `uv404/tonicode`: upstream workflows need upstream secrets. Verify
+GitHub Actions are disabled on `uv404/Kawa`: upstream workflows need upstream secrets. Verify
 locally as above. Re-enable a workflow only when it needs no upstream secrets.

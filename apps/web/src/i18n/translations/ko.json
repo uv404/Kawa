@@ -12366,7 +12366,7 @@
       "v": "v"
     }
   ],
-  "608910e359cb6793": "이 컴퓨터의 시크릿 저장소에 저장됩니다. 플러그인은 Tonicode를 통해 API를 호출하며 자격 증명을 볼 수 없습니다.",
+  "467159cc34fb218c": "이 컴퓨터의 시크릿 저장소에 저장됩니다. 플러그인은 Kawa를 통해 API를 호출하며 자격 증명을 볼 수 없습니다.",
   "6498bf7f6fb1554a": "사용자 이름",
   "81f4dd9973774d67": "비밀번호",
   "0838429cb8f0c5f1": "로그인 페이지 열기",
@@ -14912,7 +14912,7 @@
   "28c2cefe1a239bc2": "Brand",
   "8be0a6a66dff1775": "The app's name, logo, fonts and default theme on this device.",
   "5908af812ae17d90": "Reset brand to default",
-  "66ec740d6a5ca797": "Kawa ships with Tonicode. Put the plugin back after deleting it.",
+  "9efd10cf99557795": "기본 제공 Kawa 플러그인을 삭제한 경우 복원하세요.",
   "881c72d8481ff3d4": "Restore",
   "39960648c227d717": "쿠키 없음",
   "71d689a2e5a69553": [

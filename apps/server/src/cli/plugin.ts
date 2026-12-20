@@ -143,6 +143,6 @@ const publishCommand = Command.make("publish", {
 );
 
 export const pluginCommand = Command.make("plugin").pipe(
-  Command.withDescription("Install, update and publish Tonicode plugins on the team marketplace."),
+  Command.withDescription("Install, update and publish Kawa plugins on the team marketplace."),
   Command.withSubcommands([marketplaceCommand, installCommand, updateCommand, publishCommand]),
 );

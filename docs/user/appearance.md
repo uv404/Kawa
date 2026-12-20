@@ -12,7 +12,7 @@ Customize T3 Code's theme, light/dark appearance, math rendering, motion, and cu
 
 ## Brand
 
-A brand plugin changes the app's name, logo, browser tab icon, default theme and fonts on web and desktop. Tonicode ships with the Kawa brand turned on. To use plain Tonicode on a device, pick it under **Settings → Appearance → Brand** or with **Change brand** in the command palette; the choice is saved per device. Turning the brand's plugin off, or safe mode, also shows the default brand. If you deleted the Kawa plugin, **Restore** in the same section puts it back. Picking a theme of your own keeps it, whatever brand is on. Mobile always uses the default brand.
+A brand plugin changes the app's name, logo, browser tab icon, default theme and fonts on web and desktop. The Kawa brand is on by default. To use the built-in brand on a device, select it under **Settings → Appearance → Brand** or with **Change brand** in the command palette; the choice is saved per device. Turning the brand's plugin off, or safe mode, also shows the default brand. If you deleted the Kawa plugin, **Restore** in the same section puts it back. Picking a theme of your own keeps it, whatever brand is on. Mobile always uses the default brand.
 
 ## Composer context
 

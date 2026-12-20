@@ -213,15 +213,15 @@ it.live("rejects invalid input and anything that is not a read", () =>
     yield* fs.writeFileString(
       path.join(folder, "server.ts"),
       `export default (api) => ({
-        badInput: () => api.tonicode.issues({ state: "sideways" }),
-        keys: () => Object.keys(api.tonicode),
+        badInput: () => api.kawa.issues({ state: "sideways" }),
+        keys: () => Object.keys(api.kawa),
       });`,
     );
     const host = yield* PluginHost.PluginHost;
     const error = yield* host
       .call({ pluginId: "prober", method: "badInput" })
       .pipe(Effect.asVoid, Effect.flip);
-    expect(error.message).toContain("tonicode.issues");
+    expect(error.message).toContain("kawa.issues");
     expect(yield* host.call({ pluginId: "prober", method: "keys" })).toEqual([
       "projects",
       "threads",
@@ -250,7 +250,7 @@ it.live("thread summaries carry each thread's status, so a widget can count runn
     );
     yield* fs.writeFileString(
       path.join(folder, "server.ts"),
-      `export default (api) => ({ threads: () => api.tonicode.threads() });`,
+      `export default (api) => ({ threads: () => api.kawa.threads() });`,
     );
     const host = yield* PluginHost.PluginHost;
     expect(yield* host.call({ pluginId: "pond", method: "threads" })).toEqual([

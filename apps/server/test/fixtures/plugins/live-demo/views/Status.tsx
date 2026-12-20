@@ -1,4 +1,4 @@
-import { useChannel } from "tonicode";
+import { useChannel } from "kawa";
 
 export default function Status() {
   const count = useChannel("count");

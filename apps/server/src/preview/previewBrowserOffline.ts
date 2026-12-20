@@ -1,5 +1,5 @@
 /**
- * Tonicode airgap: install chrome-headless-shell from a zip on disk instead of downloading it.
+ * Kawa airgap: install chrome-headless-shell from a zip on disk instead of downloading it.
  * Looks for `chrome-headless-shell-<platform>.zip` in `$T3CODE_CHROME_HEADLESS_SHELL_DIR`, then in
  * `<t3 home>/tools`. In airgap mode the network is never used, so a missing zip fails with the path
  * to copy it to. The offline package (scripts/airgap-package.ts) carries the zips.

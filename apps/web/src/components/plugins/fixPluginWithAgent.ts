@@ -11,7 +11,7 @@ import { toastManager } from "../ui/toast";
 // Sent to the agent, so it stays English.
 export const fixPluginPrompt = (plugin: Pick<PluginInfo, "id" | "folder" | "error" | "manifest">) =>
   [
-    `The plugin "${plugin.manifest?.name ?? plugin.id}" (${plugin.id}) failed in Tonicode. Find the cause and fix it.`,
+    `The plugin "${plugin.manifest?.name ?? plugin.id}" (${plugin.id}) failed in Kawa. Find the cause and fix it.`,
     ...(plugin.folder === undefined ? [] : [`Plugin folder: ${plugin.folder}`]),
     `Error:\n\`\`\`\n${(plugin.error ?? "unknown").slice(-6_000)}\n\`\`\``,
     `Saving a file reloads the plugin. Run plugin_check on "${plugin.id}" until it reports no problems.`,

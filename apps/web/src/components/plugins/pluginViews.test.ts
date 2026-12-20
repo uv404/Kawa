@@ -29,10 +29,10 @@ it("asks for a project's view with projectId as a query, not in the path", async
 
 it("finds the shared modules a built view reads, once each", () => {
   const source = [
-    'var r = globalThis.__tonicodePluginRuntime["react"];',
-    'var c = globalThis.__tonicodePluginRuntime["recharts"];',
-    'var s = globalThis.__tonicodePluginRuntime["@dnd-kit/sortable"];',
-    'var again = globalThis.__tonicodePluginRuntime["recharts"];',
+    'var r = globalThis.__kawaPluginRuntime["react"];',
+    'var c = globalThis.__kawaPluginRuntime["recharts"];',
+    'var s = globalThis.__kawaPluginRuntime["@dnd-kit/sortable"];',
+    'var again = globalThis.__kawaPluginRuntime["recharts"];',
   ].join("\n");
   expect(sharedModulesOf(source)).toEqual(["react", "recharts", "@dnd-kit/sortable"]);
   expect(sharedModulesOf("export default () => null;")).toEqual([]);

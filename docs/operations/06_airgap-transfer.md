@@ -1,6 +1,6 @@
 # Airgap transfer package
 
-How to build the Tonicode offline package outside the airgap and install it inside. Nothing in the
+How to build the Kawa offline package outside the airgap and install it inside. Nothing in the
 package needs npm, pnpm, or any other download once it is inside. What airgap mode changes for
 users: [airgap.md](../user/airgap.md).
 

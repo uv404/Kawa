@@ -13020,7 +13020,7 @@
       "v": "v"
     }
   ],
-  "608910e359cb6793": "Sparas i den här datorns hemlighetsarkiv. Plugin anropar API:t via Tonicode och ser den aldrig.",
+  "467159cc34fb218c": "Sparas i den här datorns hemlighetsarkiv. Plugin anropar API:t via Kawa och ser den aldrig.",
   "6498bf7f6fb1554a": "Användarnamn",
   "81f4dd9973774d67": "Lösenord",
   "0838429cb8f0c5f1": "Öppna inloggningssidan",
@@ -15716,7 +15716,7 @@
   "28c2cefe1a239bc2": "Brand",
   "8be0a6a66dff1775": "The app's name, logo, fonts and default theme on this device.",
   "5908af812ae17d90": "Reset brand to default",
-  "66ec740d6a5ca797": "Kawa ships with Tonicode. Put the plugin back after deleting it.",
+  "9efd10cf99557795": "Återställ det medföljande Kawa-tillägget om du har tagit bort det.",
   "881c72d8481ff3d4": "Restore",
   "39960648c227d717": "inga cookies",
   "71d689a2e5a69553": [

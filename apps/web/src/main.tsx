@@ -55,7 +55,7 @@ function startApp() {
     });
 }
 
-const preview = globalThis.__tonicodePluginPreview;
+const preview = globalThis.__kawaPluginPreview;
 export const startup =
   preview && window.location.pathname === PLUGIN_PREVIEW_PATH
     ? import("./components/plugins/PluginPreviewPage").then(({ mountPluginPreview }) =>

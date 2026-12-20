@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
   type ChartConfig,
-} from "tonicode/ui";
+} from "kawa/ui";
 
 const data = [
   { month: "Jan", open: 12, done: 8 },

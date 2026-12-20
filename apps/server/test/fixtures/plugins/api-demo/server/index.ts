@@ -13,7 +13,7 @@ interface PluginApi {
 export default function apiDemo(api: PluginApi) {
   return {
     status: async () => {
-      // Tonicode adds the credential; this code never sees it.
+      // Kawa adds the credential; this code never sees it.
       const response = await api.connectors.fetch("demo-api", "status");
       return { status: response.status, body: response.text().slice(0, 500) };
     },

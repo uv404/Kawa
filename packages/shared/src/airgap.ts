@@ -1,5 +1,5 @@
 /**
- * Tonicode airgap mode: no outbound internet calls. A `T3CODE_AIRGAP=1` build bakes it into every
+ * Kawa airgap mode: no outbound internet calls. A `T3CODE_AIRGAP=1` build bakes it into every
  * bundle (scripts/lib/airgap.ts); a server or desktop app also turns it on with `T3CODE_AIRGAP=1`.
  */
 import * as Config from "effect/Config";
